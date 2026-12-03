@@ -5,7 +5,9 @@ import { supabase, isConfigured } from '../lib/supabase';
 /**
  * Published class notes for one course: a course rep's upload (often OCR'd from
  * a photo or scan) that an admin corrected and approved on /admin. Read from
- * the class_notes_published view (migration 20261203010000_class_notes.sql).
+ * the class_notes_published view (migrations 20261203010000_class_notes.sql and
+ * 20261203020000_class_notes_editing.sql). One note may merge several uploads —
+ * the pages of one lecture — and disappears if any of them is hidden or deleted.
  *
  * Deliberately separate from <LectureNotes>: those are transcribed from the
  * lecturer's workbook and ship in the bundle; these come from a classmate and

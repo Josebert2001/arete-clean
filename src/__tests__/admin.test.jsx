@@ -77,9 +77,16 @@ vi.mock('../lib/supabase', () => ({
           ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
           : { data: mocks.state.classCandidates, error: null };
       }
-      if (name === 'admin_list_class_notes') return { data: mocks.state.classPublished, error: null };
-      if (name === 'admin_review_class_note') return { data: [{ ok: true, message: args.p_publish ? 'Published. Students on CYB 224 can read it now.' : 'Rejected. It will not be offered again.' }], error: null };
-      if (name === 'admin_withdraw_class_note') return { data: [{ ok: true, message: 'Withdrawn. Students no longer see these notes.' }], error: null };
+      if (name === 'admin_class_notes_overview') {
+        return mocks.state.classOverviewMissing
+          ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
+          : { data: mocks.state.classNotes, error: null };
+      }
+      if (name === 'admin_publish_class_note') return { data: [{ ok: true, message: 'Published. Students on CYB 224 can read it now.' }], error: null };
+      if (name === 'admin_reject_class_note_candidate') return { data: [{ ok: true, message: 'Rejected. You can send it back to the queue from the reviewed list.' }], error: null };
+      if (name === 'admin_edit_class_note') return { data: [{ ok: true, message: 'Saved.' }], error: null };
+      if (name === 'admin_set_class_note_status') return { data: [{ ok: true, message: args.p_status === 'withdrawn' ? 'Withdrawn. Students no longer see these notes.' : 'Republished.' }], error: null };
+      if (name === 'admin_reopen_class_note') return { data: [{ ok: true, message: 'Back in the review queue.' }], error: null };
       if (name === 'admin_decide_removal') return { data: [{ ok: true, message: args.p_approve ? 'Approved. Lecturer removed from the course.' : 'Removal request rejected.' }], error: null };
       return { data: null, error: null };
     },
@@ -94,12 +101,25 @@ beforeEach(() => {
   mocks.state.removalListError = null;
   mocks.state.reps = [];
   mocks.state.classNotesMissing = false;
+  mocks.state.classOverviewMissing = false;
   mocks.state.classCandidates = [{
     material_id: 'mat-1', course_code: 'CYB 224', course_slug: 'cyb-224', department: 'cybersecurity',
     display_name: 'week3-board.jpg', description: 'Board after lecture', extracted_text: 'Risk = threat x vulnerafility',
     uploaded_at: '2026-12-01T10:00:00Z',
+  }, {
+    material_id: 'mat-2', course_code: 'CYB 224', course_slug: 'cyb-224', department: 'cybersecurity',
+    display_name: 'week3-board-2.jpg', description: null, extracted_text: 'Controls reduce vulnerability',
+    uploaded_at: '2026-12-01T10:05:00Z',
+  }, {
+    material_id: 'mat-3', course_code: 'GST 111', course_slug: 'gst-111', department: 'general',
+    display_name: 'gst-week2.pdf', description: null, extracted_text: 'Communication skills',
+    uploaded_at: '2026-12-01T11:00:00Z',
   }];
-  mocks.state.classPublished = [{ id: 'note-1', course_code: 'GST 111', title: 'Week 1 summary', published_at: '2026-11-30T10:00:00Z' }];
+  mocks.state.classNotes = [
+    { id: 'note-1', course_code: 'GST 111', title: 'Week 1 summary', body: 'Week 1 text', status: 'published', published_at: '2026-11-30T10:00:00Z', reviewed_at: '2026-11-30T10:00:00Z', source_names: 'gst-week1.jpg' },
+    { id: 'note-2', course_code: 'CYB 224', title: 'Old draft', body: 'Old text', status: 'withdrawn', published_at: '2026-11-20T10:00:00Z', reviewed_at: '2026-11-25T10:00:00Z', source_names: 'old.jpg' },
+    { id: 'note-3', course_code: 'CYB 224', title: 'blurry.jpg', body: 'Rejected', status: 'rejected', published_at: null, reviewed_at: '2026-11-26T10:00:00Z', source_names: 'blurry.jpg' },
+  ];
   mocks.state.invites[0].is_reinstatement = false;
   mocks.state.billingError = null;
   mocks.state.billingReject = false;
@@ -284,37 +304,92 @@ describe('Admin page', () => {
   });
 
   describe('class notes review', () => {
+    const panel = () => screen.getByRole('heading', { name: 'Class notes to review' }).closest('section');
+
     it('publishes a rep upload with the admin’s corrected title and text', async () => {
       render(<Admin />);
-      const title = await screen.findByLabelText('Title');
+      const [title] = await screen.findAllByLabelText('Title');
       expect(title).toHaveValue('week3-board');
-      const body = screen.getByLabelText(/Notes text/);
+      const [body] = screen.getAllByLabelText(/Notes text/);
       expect(body).toHaveValue('Risk = threat x vulnerafility');
       fireEvent.change(title, { target: { value: 'Week 3 — Risk' } });
       fireEvent.change(body, { target: { value: 'Risk = threat x vulnerability' } });
       fireEvent.click(screen.getByRole('button', { name: 'Publish to CYB 224' }));
       await waitFor(() => expect(screen.getByText('Published. Students on CYB 224 can read it now.')).toBeInTheDocument());
       expect(mocks.state.rpcCalls).toContainEqual({
-        name: 'admin_review_class_note',
-        args: { p_material_id: 'mat-1', p_title: 'Week 3 — Risk', p_body: 'Risk = threat x vulnerability', p_publish: true },
+        name: 'admin_publish_class_note',
+        args: { p_material_ids: ['mat-1'], p_title: 'Week 3 — Risk', p_body: 'Risk = threat x vulnerability' },
       });
     });
 
-    it('rejects a candidate and withdraws a published note', async () => {
+    it('groups uploads by course and merges ticked photos into one note, in upload order', async () => {
       render(<Admin />);
-      const panel = () => screen.getByRole('heading', { name: 'Class notes to review' }).closest('section');
-      await screen.findByRole('heading', { name: 'Class notes to review' });
-      fireEvent.click(await within(panel()).findByRole('button', { name: 'Reject' }));
-      await waitFor(() => expect(mocks.state.rpcCalls.some(c => c.name === 'admin_review_class_note' && c.args.p_publish === false)).toBe(true));
-      fireEvent.click(await within(panel()).findByRole('button', { name: 'Withdraw' }));
-      await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({ name: 'admin_withdraw_class_note', args: { p_id: 'note-1' } }));
+      await screen.findByText('CYB 224 · 2 uploads');
+      expect(screen.getByText('GST 111 · 1 upload')).toBeInTheDocument();
+      // The second page of the lecture is not ticked by default.
+      expect(screen.getByLabelText(/Include week3-board-2\.jpg/)).not.toBeChecked();
+      fireEvent.click(screen.getByLabelText(/Include week3-board-2\.jpg/));
+      const [body] = screen.getAllByLabelText(/Notes text/);
+      expect(body).toHaveValue('Risk = threat x vulnerafility\n\nControls reduce vulnerability');
+      fireEvent.click(screen.getByRole('button', { name: 'Publish 2 uploads as one note to CYB 224' }));
+      await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({
+        name: 'admin_publish_class_note',
+        args: { p_material_ids: ['mat-1', 'mat-2'], p_title: 'week3-board', p_body: 'Risk = threat x vulnerafility\n\nControls reduce vulnerability' },
+      }));
     });
 
-    it('hides the panel until the migration is applied', async () => {
+    it('keeps the admin’s edits when another upload is ticked, until they ask to rebuild', async () => {
+      render(<Admin />);
+      const [body] = await screen.findAllByLabelText(/Notes text/);
+      fireEvent.change(body, { target: { value: 'Hand-fixed text' } });
+      fireEvent.click(screen.getByLabelText(/Include week3-board-2\.jpg/));
+      expect(screen.getAllByLabelText(/Notes text/)[0]).toHaveValue('Hand-fixed text');
+      fireEvent.click(screen.getByRole('button', { name: 'Rebuild text from ticked uploads' }));
+      expect(screen.getAllByLabelText(/Notes text/)[0]).toHaveValue('Risk = threat x vulnerafility\n\nControls reduce vulnerability');
+    });
+
+    it('rejects one upload by name', async () => {
+      render(<Admin />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Reject week3-board-2.jpg' }));
+      await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({ name: 'admin_reject_class_note_candidate', args: { p_material_id: 'mat-2' } }));
+    });
+
+    it('edits, withdraws, republishes and reopens reviewed notes', async () => {
+      render(<Admin />);
+      await screen.findByText('Reviewed (3)');
+      const published = within(panel()).getByText(/GST 111 · Week 1 summary/).closest('li');
+      fireEvent.click(within(published).getByRole('button', { name: 'Edit' }));
+      fireEvent.change(within(published).getByLabelText('Notes text'), { target: { value: 'Week 1 text, corrected' } });
+      fireEvent.click(within(published).getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({
+        name: 'admin_edit_class_note', args: { p_id: 'note-1', p_title: 'Week 1 summary', p_body: 'Week 1 text, corrected' },
+      }));
+
+      fireEvent.click(within(published).getByRole('button', { name: 'Withdraw' }));
+      await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({ name: 'admin_set_class_note_status', args: { p_id: 'note-1', p_status: 'withdrawn' } }));
+
+      const withdrawn = within(panel()).getByText(/CYB 224 · Old draft/).closest('li');
+      fireEvent.click(within(withdrawn).getByRole('button', { name: 'Republish' }));
+      await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({ name: 'admin_set_class_note_status', args: { p_id: 'note-2', p_status: 'published' } }));
+
+      const rejected = within(panel()).getByText(/CYB 224 · blurry\.jpg/).closest('li');
+      expect(within(rejected).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+      fireEvent.click(within(rejected).getByRole('button', { name: 'Back to review queue' }));
+      await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({ name: 'admin_reopen_class_note', args: { p_id: 'note-3' } }));
+    });
+
+    it('hides the panel until the class-notes migration is applied', async () => {
       mocks.state.classNotesMissing = true;
       render(<Admin />);
       await waitFor(() => expect(mocks.state.rpcCalls.some(c => c.name === 'admin_class_note_candidates')).toBe(true));
       await waitFor(() => expect(screen.queryByText('Class notes to review')).not.toBeInTheDocument());
+    });
+
+    it('asks for the editing migration when only the first one is applied', async () => {
+      mocks.state.classOverviewMissing = true;
+      render(<Admin />);
+      expect(await screen.findByText('20261203020000_class_notes_editing.sql')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Publish/ })).not.toBeInTheDocument();
     });
   });
 });
