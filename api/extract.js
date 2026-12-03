@@ -4,7 +4,9 @@
 //  Downloads that object, extracts its plain text where it can, and WRITES THE
 //  course_materials ROW ITSELF.
 //
-//  Supported for extraction: .txt (native), .docx (mammoth), .pdf (pdf-parse 2)
+//  Supported for extraction: .txt (native), .docx (mammoth), .pdf (pdf-parse 2),
+//  plus OCR via Gemini for .png/.jpg/.jpeg and scanned PDFs (api/_lib/ocr.js)
+//  when GEMINI_API_KEY is set.
 //  Anything else still gets a row — just with extracted_text NULL.
 //
 //  WHY THE SERVER WRITES THE ROW
@@ -31,7 +33,8 @@
 //  `authenticated`, so the browser cannot write the row at all any more.
 // ============================================================================
 
-import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited } from './_lib/request-policy.js';
+import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, enforceUserRateLimit } from './_lib/request-policy.js';
+import { ocrAvailable, needsOcr, ocrText, OCR_DAILY_LIMIT } from './_lib/ocr.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { serviceRoleClient, serviceRoleConfigured } from './_lib/serviceRole.js';
 import { findCourseBySlug } from './_lib/courseData.js';
@@ -238,12 +241,17 @@ export default async function handler(req, res) {
   // be read into memory for nothing. The bytes come through the service-role
   // client because the bucket is public anyway; which object they belong to is
   // pinned by the object_id re-check below.
+  //
+  // Photos (and scanned PDFs, decided after the text layer is read) are also
+  // downloaded when OCR is configured — see api/_lib/ocr.js.
   let text = null;
-  if (EXTRACTABLE.has(pathExt)) {
+  let buffer = null;
+  const ocrConfigured = ocrAvailable();
+  if (EXTRACTABLE.has(pathExt) || (ocrConfigured && needsOcr(pathExt, null, size))) {
     try {
       const { data, error } = await db.storage.from(BUCKET).download(filePath);
       if (error || !data) throw error || new Error('storage returned no object');
-      const buffer = Buffer.from(await data.arrayBuffer());
+      buffer = Buffer.from(await data.arrayBuffer());
       if (pathExt === 'txt') {
         text = buffer.toString('utf-8');
       } else if (pathExt === 'docx') {
@@ -266,6 +274,24 @@ export default async function handler(req, res) {
     } catch (err) {
       console.error('extract: download or text extraction failed:', err);
       text = null;
+    }
+  }
+
+  // OCR when the file had no usable text layer: always for a photo, and for a
+  // PDF whose layer came back (near-)empty, i.e. a scan. Budgeted per student
+  // per day; past the budget the upload is still registered, just without OCR.
+  let ocrUsed = false;
+  let ocrSkipped = null;
+  if (buffer && ocrConfigured && needsOcr(pathExt, text, size)) {
+    const budget = await enforceUserRateLimit(student, OCR_DAILY_LIMIT);
+    if (budget.allowed) {
+      const transcript = await ocrText(buffer, pathExt);
+      if (transcript) {
+        text = transcript;
+        ocrUsed = true;
+      }
+    } else {
+      ocrSkipped = 'daily_limit';
     }
   }
 
@@ -324,5 +350,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not save the material. Please try again.' });
   }
 
-  return res.status(200).json({ material: inserted, extracted: Boolean(text) });
+  return res.status(200).json({ material: inserted, extracted: Boolean(text), ocr: ocrUsed, ocrSkipped });
 }

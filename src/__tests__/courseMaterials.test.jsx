@@ -202,6 +202,27 @@ describe('CourseMaterials loads', () => {
     expect(screen.queryByText(/Material uploaded and now visible/)).not.toBeInTheDocument();
   });
 
+  it('tells the uploader when the text in a photo was read, or the daily OCR limit was reached', async () => {
+    fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ material: { id: 'm1' }, extracted: true, ocr: true, ocrSkipped: null }) });
+    const view = render(<CourseMaterials {...props} />);
+    await waitFor(() => expect(mocks.requests).toHaveLength(1));
+    await act(async () => mocks.requests[0]({ data: [], error: null }));
+    const uploadPhoto = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+      fireEvent.change(view.container.querySelector('input[type="file"]'), {
+        target: { files: [new File(['img'], 'board.jpg', { type: 'image/jpeg' })] },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Upload to CSC 101' }));
+    };
+    uploadPhoto();
+    await waitFor(() => expect(screen.getByText(/We read the text in your photo or scan/)).toBeInTheDocument());
+
+    fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ material: { id: 'm2' }, extracted: false, ocr: false, ocrSkipped: 'daily_limit' }) });
+    uploadPhoto();
+    await waitFor(() => expect(screen.getByText(/reached today’s limit for reading photos and scans/)).toBeInTheDocument());
+    expect(screen.queryByText(/We read the text in your photo or scan/)).not.toBeInTheDocument();
+  });
+
   it('loads newly uploaded files after a delete wins over an in-flight upload refresh', async () => {
     const view = render(<CourseMaterials {...props} />);
     await waitFor(() => expect(mocks.requests).toHaveLength(1));

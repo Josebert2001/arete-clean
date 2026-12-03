@@ -52,6 +52,14 @@ function FileIcon({ type, className }) {
 // for a database where that migration has not been applied yet — there the
 // bucket is still public and signing someone else's file is refused. Once the
 // bucket is private the fallback simply stops resolving, which is the point.
+// What the uploader is told about a photo or scan after registration
+// (api/extract.js reports `ocr` / `ocrSkipped`). Nothing for an ordinary file.
+function ocrNote(payload) {
+  if (payload?.ocr) return 'We read the text in your photo or scan, so the AI Tutor can use it for this course.';
+  if (payload?.ocrSkipped === 'daily_limit') return 'You have reached today’s limit for reading photos and scans, so the AI Tutor will not see this file’s text.';
+  return '';
+}
+
 function materialUrl(filePath, signedUrls) {
   if (!filePath) return null;
   return signedUrls?.[filePath] || supabase.storage.from(BUCKET).getPublicUrl(filePath).data.publicUrl;
@@ -81,6 +89,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [doneNote, setDoneNote] = useState('');
   // Two-step delete: the first click arms the confirmation inline, the second
   // performs it. An inline arm rather than window.confirm — a native modal
   // blocks the whole page and looks nothing like the rest of the app.
@@ -289,6 +298,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
 
       if (isCurrentCourse(uploadCourseSlug, uploadDepartment)) {
         setDone(true);
+        setDoneNote(ocrNote(payload));
         setFile(null);
         setDesc('');
         setShowForm(false);
@@ -417,7 +427,10 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
       {done && (
         <div className="flex items-center gap-2 px-4 py-3 bg-moss/10 border border-moss/20 rounded-lg text-sm text-moss font-medium">
           <CheckCircle2 size={15} />
-          Material uploaded and now visible to all students in {courseCode}.
+          <span>
+            Material uploaded and now visible to all students in {courseCode}.
+            {doneNote && <span className="block mt-0.5 font-normal text-coffee-700">{doneNote}</span>}
+          </span>
         </div>
       )}
 
