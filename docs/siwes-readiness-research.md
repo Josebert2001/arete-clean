@@ -1,6 +1,6 @@
 # SIWES readiness for 300 Level Cybersecurity: research, gaps and recommendation
 
-Date: 3 December 2026. Status: research and proposal. Nothing is built yet. Facts below come from public sources (listed at the end); where a source is a commercial blog or aggregator it is marked, and where nothing official was found it says so. **Nothing here is a University of Uyo rule until the SIWES Directorate or the department confirms it.**
+Date: 3 December 2026. Status: research and proposal. The checklist in §3.1–3.2 is built at `/siwes` (signed-in 300L Cybersecurity only); §3.3 is not built yet. Facts below come from public sources (listed at the end); where a source is a commercial blog or aggregator it is marked, and where nothing official was found it says so. **Nothing here is a University of Uyo rule until the SIWES Directorate or the department confirms it.**
 
 Related: [career pathway plan](career-pathway-implementation-plan.md), [partner research](career-partners-research.md) (already names the UniUyo SIWES Directorate as a P1 prospect), [pilot proposal](career-pilot-proposal.md).
 
