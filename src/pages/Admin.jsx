@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLecturer } from '../components/useLecturer';
 import { getDepartment } from '../data/departments';
 import NewOfferingForm from '../components/NewOfferingForm';
+import SchemaHealth from '../components/SchemaHealth';
 import { rpcAction } from '../utils/rpcAction';
 import { FEATURE_LABELS, formatNaira } from '../data/plans';
 
@@ -89,6 +90,7 @@ export default function Admin() {
 
       {staffError && <Alert>{staffError}</Alert>}
 
+      <SchemaHealth />
       <StaffPanel staff={staff} reps={reps} onChange={changed} />
       <RepsPanel reps={reps} onChange={changed} />
       <OfferingsPanel staff={staff} version={version} />

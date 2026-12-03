@@ -3,6 +3,7 @@ import { Loader2, Lock, Mail, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLecturer } from '../components/useLecturer';
 import NewOfferingForm from '../components/NewOfferingForm';
+import RepUploads from '../components/RepUploads';
 import { getDepartment } from '../data/departments';
 import { rpcAction } from '../utils/rpcAction';
 import { currentAcademicSession } from '../utils/academicSession';
@@ -36,7 +37,13 @@ export default function CourseRep() {
   }
 
   if (repScope.active === false) {
-    return <Centered><p className="text-coffee-700">Your course rep term for {repScope.academic_session} has ended. Ask the admin to renew it.</p></Centered>;
+    // Notes shared during the term are still reviewed after it ends.
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <p className="text-center text-coffee-700">Your course rep term for {repScope.academic_session} has ended. Ask the admin to renew it.</p>
+        <RepUploads />
+      </div>
+    );
   }
 
   return <RepConsole scope={repScope} />;
@@ -148,6 +155,8 @@ function RepConsole({ scope }) {
           </ul>
         )
       )}
+
+      <RepUploads />
     </div>
   );
 }

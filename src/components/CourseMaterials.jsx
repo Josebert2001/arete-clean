@@ -314,7 +314,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
       if (isCurrentCourse(uploadCourseSlug, uploadDepartment)) {
         setDone(true);
         setDoneNote([
-          payload?.asRep ? 'It carries your course rep badge and is listed first.' : '',
+          payload?.asRep ? 'It carries your course rep badge and is listed first. Follow its review under “Your shared notes” on your course rep page.' : '',
           ocrNote(payload),
         ].filter(Boolean).join(' '));
         setFile(null);
