@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, CalendarDays, CheckCircle2, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useProgress } from '../components/useProgress';
+import SiwesLocked from '../components/SiwesLocked';
 import { usePageTitle } from '../utils/usePageTitle';
 import { trackMeta } from '../data/trackMeta';
 import {
@@ -23,25 +24,12 @@ const formatDate = (date) =>
 export default function Siwes() {
   usePageTitle('SIWES checklist');
   const { profile, authLoading } = useAuth();
-  const checklist = useProgress(SIWES_STORAGE_KEY);
+  const checklist = useProgress(SIWES_STORAGE_KEY, { timestamped: true });
   const rooms = useProgress(SECURITY.storageKey);
 
   if (authLoading) return null;
 
-  if (!canSeeSiwes(profile)) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6">
-        <h1 className="display-heading text-3xl text-ink">SIWES checklist</h1>
-        <p className="mt-3 text-coffee-700">
-          This checklist is for 300 Level Cybersecurity students. You can change your
-          department or level any time in your profile.
-        </p>
-        <Link to="/profile" className="mt-5 inline-block text-sm font-semibold text-ember underline">
-          Open my profile
-        </Link>
-      </div>
-    );
-  }
+  if (!canSeeSiwes(profile)) return <SiwesLocked title="SIWES checklist" />;
 
   const steps = allSiwesSteps();
   const doneCount = steps.filter(s => checklist.isComplete(s.id)).length;

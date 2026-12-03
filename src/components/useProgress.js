@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { applyReviews, MAX_BOX } from '../utils/reviewSchedule';
@@ -83,6 +83,20 @@ export function sanitizeProgress(raw) {
     clean.items = items;
   }
 
+  // `marks` only exists on records opened with { timestamped: true } (the SIWES
+  // checklist and project kits): one { d: 1 | 0, t } per tick, so an untick on
+  // one device beats an older tick on another instead of being unioned back.
+  if (raw.marks && typeof raw.marks === 'object' && !Array.isArray(raw.marks)) {
+    const marks = {};
+    for (const [id, mark] of Object.entries(raw.marks)) {
+      if (Object.keys(marks).length >= MAX_ENTRIES) break;
+      if (!validId(id) || !mark || typeof mark !== 'object') continue;
+      if ((mark.d !== 0 && mark.d !== 1) || !finite(mark.t)) continue;
+      marks[id] = { d: mark.d, t: mark.t };
+    }
+    clean.marks = marks;
+  }
+
   return clean;
 }
 
@@ -116,7 +130,74 @@ export function mergeProgress(local, cloud) {
     merged.items = items;
   }
 
+  // Timestamped ticks: the newer mark for an id wins, whichever device made it,
+  // and decides that id's place in completedModules. Ids with no mark keep the
+  // plain union above.
+  if (local?.marks || cloud?.marks) {
+    const marks = { ...(cloud.marks || {}) };
+    for (const [id, mark] of Object.entries(local.marks || {})) {
+      if (!marks[id] || (mark?.t || 0) >= (marks[id]?.t || 0)) {
+        marks[id] = mark;
+      }
+    }
+    merged.marks = marks;
+    merged.completedModules = [...new Set([
+      ...completedModules.filter(id => !marks[id] || marks[id].d === 1),
+      ...Object.keys(marks).filter(id => marks[id].d === 1),
+    ])];
+  }
+
   return merged;
+}
+
+// Order-independent fingerprint, so "nothing changed" is not mistaken for a
+// change just because a merge listed the same ids in a different order.
+export function progressFingerprint(p) {
+  if (!p) return '';
+  const sortKeys = obj => Object.fromEntries(Object.entries(obj || {}).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify({
+    c: [...(p.completedModules || [])].sort(),
+    q: sortKeys(p.quizScores),
+    i: p.items ? sortKeys(p.items) : null,
+    m: p.marks ? sortKeys(p.marks) : null,
+  });
+}
+
+// Read the cloud row, merge it with local, and write the result back only if it
+// differs from what the cloud already holds. Used by timestamped records, so a
+// device that has been open for hours cannot overwrite ticks another device
+// made in the meantime: it merges them in first. Returns the merged record, or
+// null when the read failed (local state is then left untouched and the next
+// change or refocus tries again).
+export async function pullMergePush(client, userId, storageKey, local) {
+  const { data, error } = await client
+    .from('user_progress')
+    .select('progress')
+    .eq('user_id', userId)
+    .eq('storage_key', storageKey)
+    .maybeSingle();
+  if (error) {
+    console.warn('Progress cloud sync failed:', error.message);
+    return null;
+  }
+  const cloud = data?.progress ? sanitizeProgress(data.progress) : null;
+  const merged = mergeProgress(local, cloud);
+  if (cloud && progressFingerprint(merged) === progressFingerprint(cloud)) return merged;
+  const { error: writeError } = await client
+    .from('user_progress')
+    .upsert(
+      { user_id: userId, storage_key: storageKey, progress: merged, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,storage_key' }
+    );
+  if (writeError) console.warn('Progress cloud sync failed:', writeError.message);
+  return merged;
+}
+
+// Attach `marks` only when there are some, so untimestamped records never grow
+// the key.
+function withMarks(p, marks) {
+  if (!marks) return p;
+  return { ...p, marks };
 }
 
 export function readProgress(storageKey) {
@@ -134,12 +215,39 @@ export function readProgress(storageKey) {
   }
 }
 
-export function useProgress(storageKey = 'cos222-progress-v1') {
+// `timestamped: true` is for records a student ticks AND unticks (the SIWES
+// checklist and project kits). Each tick carries a time, so the newer choice
+// wins across devices, and the record syncs more carefully: every push reads
+// and merges the cloud row first, it re-syncs when the tab comes back into view
+// or the connection returns, and a pending push is sent at once when the tab is
+// hidden instead of waiting out the debounce. Other records keep the plain
+// union-and-overwrite behaviour; their shape is read by the dashboards and the
+// tutor, so it does not change.
+export function useProgress(storageKey = 'cos222-progress-v1', { timestamped = false } = {}) {
   const { user } = useAuth();
   const [progress, setProgress] = useState(() => readProgress(storageKey));
   const [loadedKey, setLoadedKey] = useState(storageKey);
   const [pulledKey, setPulledKey] = useState(null);
   const syncKey = user && storageKey ? `${user.id}:${storageKey}` : null;
+  const latest = useRef(progress);
+  const lastSynced = useRef(null);
+  const pending = useRef(false);
+
+  useEffect(() => { latest.current = progress; }, [progress]);
+
+  // Timestamped records only: merge-then-write, and fold anything the cloud
+  // had into local state.
+  const syncNow = useCallback(() => {
+    if (!timestamped || !user || !supabase || !storageKey) return;
+    pending.current = false;
+    pullMergePush(supabase, user.id, storageKey, latest.current).then(merged => {
+      if (!merged) return;
+      lastSynced.current = progressFingerprint(merged);
+      if (progressFingerprint(merged) !== progressFingerprint(latest.current)) {
+        setProgress(current => mergeProgress(current, merged));
+      }
+    });
+  }, [timestamped, user, storageKey]);
 
   // Pull cloud progress once per user/track and merge it into local state.
   useEffect(() => {
@@ -166,6 +274,12 @@ export function useProgress(storageKey = 'cos222-progress-v1') {
   // stale local state can't overwrite newer cloud progress.
   useEffect(() => {
     if (!user || !supabase || !storageKey || pulledKey !== syncKey) return;
+    if (timestamped) {
+      if (progressFingerprint(progress) === lastSynced.current) return;
+      pending.current = true;
+      const timer = setTimeout(syncNow, 1000);
+      return () => clearTimeout(timer);
+    }
     const timer = setTimeout(() => {
       supabase
         .from('user_progress')
@@ -178,7 +292,27 @@ export function useProgress(storageKey = 'cos222-progress-v1') {
         });
     }, 1000);
     return () => clearTimeout(timer);
-  }, [progress, user, storageKey, pulledKey, syncKey]);
+  }, [progress, user, storageKey, pulledKey, syncKey, timestamped, syncNow]);
+
+  // Timestamped records: pick up another device's changes when the student
+  // comes back to this tab or reconnects, and don't lose a tick made in the
+  // last second before the tab is closed or backgrounded.
+  useEffect(() => {
+    if (!timestamped || !syncKey || pulledKey !== syncKey || typeof document === 'undefined') return;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (pending.current) syncNow();
+      } else {
+        syncNow();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', syncNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', syncNow);
+    };
+  }, [timestamped, syncKey, pulledKey, syncNow]);
 
   // If the storageKey changes on a mounted instance (e.g. switching tracks
   // within the same route), reload from the new key during render — before any
@@ -197,17 +331,20 @@ export function useProgress(storageKey = 'cos222-progress-v1') {
     }
   }, [progress, storageKey, loadedKey]);
 
+  const mark = (p, moduleId, done) =>
+    timestamped ? { ...p.marks, [moduleId]: { d: done ? 1 : 0, t: Date.now() } } : p.marks;
+
   const markComplete = (moduleId) => {
     setProgress(p => p.completedModules.includes(moduleId)
       ? p
-      : { ...p, completedModules: [...p.completedModules, moduleId] });
+      : withMarks({ ...p, completedModules: [...p.completedModules, moduleId] }, mark(p, moduleId, true)));
   };
 
   const markIncomplete = (moduleId) => {
-    setProgress(p => ({
+    setProgress(p => withMarks({
       ...p,
       completedModules: p.completedModules.filter(id => id !== moduleId)
-    }));
+    }, mark(p, moduleId, false)));
   };
 
   const setQuizScore = (moduleId, score, total) => {

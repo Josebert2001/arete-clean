@@ -44,7 +44,7 @@ describe('SIWES checklist data', () => {
 
   it('only links internal pages that exist', () => {
     const slugs = new Set(courses.map(c => c.slug));
-    const known = new Set(['/careers', '/tracks/security']);
+    const known = new Set(['/careers', '/tracks/security', '/siwes/projects']);
     for (const s of steps) {
       for (const { to } of s.links || []) {
         const ok = known.has(to) || (to.startsWith('/courses/') && slugs.has(to.slice('/courses/'.length)));

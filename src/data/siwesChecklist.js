@@ -193,7 +193,8 @@ export const SIWES_PHASES = [
       {
         id: 'propose-security-task',
         title: 'In week two, ask for one security task',
-        detail: 'Offer to help with something safe your supervisor approves in writing: an inventory of computers and software, checking which machines are missing updates, a password-policy review, testing that a backup really restores, or phishing-awareness posters for staff.',
+        detail: 'Offer to help with something safe your supervisor approves in writing: an inventory of computers and software, checking which machines are missing updates, a password-policy review, testing that a backup really restores, or phishing-awareness posters for staff. Each project kit comes with a permission request to get signed and a write-up template.',
+        links: [{ to: '/siwes/projects', label: 'SIWES project kits' }],
       },
       {
         id: 'monthly-check',

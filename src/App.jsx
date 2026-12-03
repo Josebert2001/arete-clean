@@ -46,6 +46,8 @@ const CheckIn = lazy(() => import('./pages/CheckIn'));
 const MyAttendance = lazy(() => import('./pages/MyAttendance'));
 const Timetable = lazy(() => import('./pages/Timetable'));
 const Siwes = lazy(() => import('./pages/Siwes'));
+const SiwesProjects = lazy(() => import('./pages/SiwesProjects'));
+const SiwesProjectKit = lazy(() => import('./pages/SiwesProjectKit'));
 const TeachSession = lazy(() => import('./pages/TeachSession'));
 const Register = lazy(() => import('./pages/Register'));
 const Admin = lazy(() => import('./pages/Admin'));
@@ -311,6 +313,8 @@ export default function App() {
             <Route path="/my-attendance" element={<RequireAuth><MyAttendance /></RequireAuth>} />
             <Route path="/timetable" element={<RequireAuth><Timetable /></RequireAuth>} />
             <Route path="/siwes" element={<RequireAuth><Siwes /></RequireAuth>} />
+            <Route path="/siwes/projects" element={<RequireAuth><SiwesProjects /></RequireAuth>} />
+            <Route path="/siwes/projects/:kitId" element={<RequireAuth><SiwesProjectKit /></RequireAuth>} />
             <Route path="/teach" element={<RequireAuth><TeachSession /></RequireAuth>} />
             <Route path="/register" element={<RequireAuth><Register /></RequireAuth>} />
             <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
