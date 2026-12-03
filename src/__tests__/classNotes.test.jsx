@@ -40,7 +40,7 @@ describe('ClassNotes', () => {
     };
     const view = render(<ClassNotes courseSlug="gst-111" department="general" />);
     await waitFor(() => expect(screen.getByText('Week 3 — Use of English')).toBeInTheDocument());
-    expect(screen.getByText(/Shared by a course rep and checked by an Areté admin/)).toBeInTheDocument();
+    expect(screen.getByText(/Shared by your class and checked for readability by its academic aide or an Areté admin/)).toBeInTheDocument();
     expect(screen.getByText(/not the lecturer’s own notes|not the lecturer's own notes/)).toBeInTheDocument();
     const paras = [...view.container.querySelectorAll('details p')].map((p) => p.textContent);
     expect(paras).toEqual(['Para one\nline two', 'Para <b>two</b>']);

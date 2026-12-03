@@ -102,7 +102,7 @@ export default function Navbar() {
   // lecturer data.
   const { user, profile } = useAuth();
   const independent = profile?.learning_mode === 'independent';
-  const { isLecturer, role, repScope } = useLecturer();
+  const { isLecturer, role, repScope, aideScope } = useLecturer();
   const plan = usePlan();
 
   useEffect(() => {
@@ -139,7 +139,8 @@ export default function Navbar() {
   //  - lecturer / admin  → Take Attendance + Register (never the student links),
   //                        plus Admin for an admin
   //  - student           → Check In (the actual check-in form) + My Attendance,
-  //                        plus Course Rep for a student appointed rep
+  //                        plus Course Rep for a student appointed rep, and
+  //                        Academic Aide for one appointed aide (in-term only)
   const roleLinks = !user
     ? []
     : isLecturer
@@ -152,6 +153,7 @@ export default function Navbar() {
           { to: '/attendance', label: 'Check In' },
           { to: '/my-attendance', label: 'My Attendance' },
           ...(repScope?.active !== false && repScope ? [{ to: '/rep', label: 'Course Rep' }] : []),
+          ...(aideScope?.active ? [{ to: '/aide', label: 'Academic Aide' }] : []),
         ];
   const secondaryLinks = [
     ...roleLinks,

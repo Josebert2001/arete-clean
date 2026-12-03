@@ -394,6 +394,18 @@ export const SCHEMA_MANIFEST = [
     missing: 'Reps get no review status on their course rep page.',
     checks: [{ kind: 'function', name: 'my_rep_uploads' }],
   },
+  {
+    file: '20261203050000_academic_aides.sql', risk: 'feature',
+    what: 'Academic aides: appointed students who publish and edit their class\'s notes',
+    missing: 'Aides cannot be appointed, uploads carry no aide badge, and only admins can review class notes.',
+    checks: [
+      { kind: 'relation', name: 'public.academic_aides' },
+      { kind: 'function', name: 'is_aide_for' },
+      { kind: 'function', name: 'can_curate_class_notes' },
+      { kind: 'column', table: 'public.course_materials', column: 'uploaded_as_aide' },
+      { kind: 'source', name: 'admin_publish_class_note', snippet: 'NOT public.can_curate_class_notes(department, course_code)' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

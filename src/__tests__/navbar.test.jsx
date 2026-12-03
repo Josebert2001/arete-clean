@@ -3,13 +3,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 
-const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null }));
+const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null, aideScope: null }));
 vi.mock('../context/PlanContext', () => ({ usePlan: () => mocks.plan }));
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, profile: mocks.profile, authEnabled: false }),
 }));
 vi.mock('../components/useLecturer', () => ({
-  useLecturer: () => ({ isLecturer: false, role: null, repScope: null }),
+  useLecturer: () => ({ isLecturer: false, role: null, repScope: null, aideScope: mocks.aideScope }),
 }));
 vi.mock('../components/ThemeToggle', () => ({ default: () => null }));
 
@@ -17,6 +17,7 @@ beforeEach(() => {
   mocks.plan = { status: 'ready', enabled: true, isPremium: false };
   mocks.user = { id: 'student' };
   mocks.profile = null;
+  mocks.aideScope = null;
 });
 
 describe('Navbar Premium link', () => {
@@ -71,6 +72,19 @@ describe('Navbar Premium link', () => {
 });
 
 describe('Navbar layout', () => {
+  it.each([
+    [{ department: 'cybersecurity', level: '200L', academic_session: '2026/2027', active: true }, true],
+    [{ department: 'cybersecurity', level: '200L', academic_session: '2025/2026', active: false }, false],
+    [null, false],
+  ])('lists Academic Aide under More only during an aide\'s term (%j)', (scope, shown) => {
+    mocks.aideScope = scope;
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    const link = screen.queryByRole('link', { name: 'Academic Aide' });
+    if (shown) expect(link).toHaveAttribute('href', '/aide');
+    else expect(link).not.toBeInTheDocument();
+  });
+
   it('keeps occasional links out of the main row, under More', () => {
     render(<MemoryRouter><Navbar /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Courses' })).toBeInTheDocument();

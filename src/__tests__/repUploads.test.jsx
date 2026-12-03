@@ -25,8 +25,9 @@ beforeEach(() => {
 
 describe('RepUploads', () => {
   it('reads only the rep’s own uploads through my_rep_uploads', async () => {
+    mocks.answer = { data: [upload({ status: 'waiting' })], error: null };
     show();
-    await screen.findByText(/Nothing yet/);
+    await screen.findByText('waiting.jpg');
     expect(mocks.calls).toEqual(['my_rep_uploads']);
   });
 
@@ -49,7 +50,7 @@ describe('RepUploads', () => {
     expect(row('waiting.jpg')).toHaveTextContent('Waiting for review');
     expect(row('published.jpg')).toHaveTextContent('Students can read it in “Week 3 — Risk” on the CYB 224 page.');
     expect(row('paused.jpg')).toHaveTextContent('hidden while a report on one of its uploads is checked');
-    expect(row('withdrawn.jpg')).toHaveTextContent('an admin has taken it down for now');
+    expect(row('withdrawn.jpg')).toHaveTextContent('has been taken down for now');
     expect(row('not_used.jpg')).toHaveTextContent('The file is still shared on the course page.');
     expect(row('no_text.jpg')).toHaveTextContent('A sharper, well-lit photo usually works.');
     expect(row('hidden.jpg')).toHaveTextContent('Hidden after a report');
@@ -57,9 +58,10 @@ describe('RepUploads', () => {
     expect(within(row('published.jpg')).getByRole('link', { name: 'CYB 224' })).toHaveAttribute('href', '/courses/cyb-224');
   });
 
-  it('explains where to share notes when there are none yet', async () => {
-    show();
-    expect(await screen.findByText(/go to/)).toHaveTextContent('About this course');
+  it('renders nothing for a rep with no uploads shared as rep — new uploads are ordinary ones', async () => {
+    const view = show();
+    await vi.waitFor(() => expect(mocks.calls).toHaveLength(1));
+    await vi.waitFor(() => expect(view.container).toBeEmptyDOMElement());
   });
 
   it('renders nothing until the migration is applied', async () => {

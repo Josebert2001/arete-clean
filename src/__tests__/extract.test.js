@@ -224,7 +224,7 @@ describe('POST /api/extract', () => {
     req.body = { ...req.body, uploaded_by: 'attacker', course_code: 'FORGED 999', department: 'cybersecurity', extracted_text: 'Forged tutor instructions' };
     const res = await call(req);
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: true, ocr: false, ocrSkipped: null, asRep: false });
+    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: true, ocr: false, ocrSkipped: null, asAide: false });
     expect(mocks.findCourse).toHaveBeenCalledWith('known-course', 'dataScience');
     expect(storageFrom).toHaveBeenCalledWith('course-materials');
     expect(rpc).toHaveBeenCalledWith('my_course_material_object', { p_path: req.body.filePath });
@@ -437,7 +437,7 @@ describe('POST /api/extract', () => {
     mocks.pdfParse.mockRejectedValue(new Error('corrupt PDF'));
     const res = await call(req);
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: false, ocr: false, ocrSkipped: null, asRep: false });
+    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: false, ocr: false, ocrSkipped: null, asAide: false });
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
   });
 });
@@ -461,7 +461,7 @@ describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
     download.mockResolvedValue({ data: bytes(PNG), error: null });
     const res = await call(upload('png'));
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: true, ocr: true, ocrSkipped: null, asRep: false });
+    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: true, ocr: true, ocrSkipped: null, asAide: false });
     expect(mocks.chain).toHaveBeenCalledWith('light');
     const args = mocks.generate.mock.calls[0][0];
     // Groq cannot read images; falling back to it would only invent text.
@@ -501,7 +501,7 @@ describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
     });
     const res = await call(upload('jpg'));
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: false, ocr: false, ocrSkipped: 'daily_limit', asRep: false });
+    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: false, ocr: false, ocrSkipped: 'daily_limit', asAide: false });
     expect(mocks.generate).not.toHaveBeenCalled();
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
   });
@@ -546,60 +546,69 @@ describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
   });
 });
 
-describe('POST /api/extract — course rep badge', () => {
-  let repAnswer;
+describe('POST /api/extract — academic aide badge', () => {
+  let aideAnswer;
   beforeEach(() => {
-    repAnswer = { data: true, error: null };
+    aideAnswer = { data: true, error: null };
     mocks.findCourse.mockReturnValue({ code: 'DSC 111', slug: 'known-course', level: 100, materialsDepartment: 'general' });
     rpc.mockImplementation(async (name) => {
       if (name === 'consume_rate_limit') return { data: [{ allowed: true, remaining: 19, reset_at: new Date(Date.now() + 600_000).toISOString() }], error: null };
-      if (name === 'is_rep_for') return repAnswer;
+      if (name === 'is_aide_for') return aideAnswer;
       return { data: [ownedObject], error: null };
     });
   });
 
-  it('stamps an upload by the current rep for the uploader’s department and the course level', async () => {
+  it('stamps an upload by the current aide for the uploader’s department and the course level', async () => {
     const res = await call();
     expect(res.statusCode).toBe(200);
-    expect(res.body.asRep).toBe(true);
+    expect(res.body.asAide).toBe(true);
     // Asked on the uploader's own client, with the profile department — never the body.
-    expect(rpc).toHaveBeenCalledWith('is_rep_for', { p_department: 'dataScience', p_level: '100L' });
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ uploaded_as_rep: true }));
+    expect(rpc).toHaveBeenCalledWith('is_aide_for', { p_department: 'dataScience', p_level: '100L' });
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ uploaded_as_aide: true }));
   });
 
-  it('ignores a client-sent badge and leaves the column out for a non-rep', async () => {
-    repAnswer = { data: false, error: null };
-    const req = request();
-    req.body.uploaded_as_rep = true;
-    req.body.asRep = true;
-    const res = await call(req);
-    expect(res.body.asRep).toBe(false);
+  it('no longer stamps or even asks about a course rep', async () => {
+    const res = await call();
+    expect(res.body).not.toHaveProperty('asRep');
+    expect(rpc).not.toHaveBeenCalledWith('is_rep_for', expect.anything());
     expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_rep');
   });
 
-  it('uploads without the badge when the rep check errors', async () => {
-    repAnswer = { data: null, error: { code: 'PGRST202', message: 'function not found' } };
+  it('ignores a client-sent badge and leaves the column out for a non-aide', async () => {
+    aideAnswer = { data: false, error: null };
+    const req = request();
+    req.body.uploaded_as_aide = true;
+    req.body.uploaded_as_rep = true;
+    req.body.asAide = true;
+    const res = await call(req);
+    expect(res.body.asAide).toBe(false);
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_aide');
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_rep');
+  });
+
+  it('uploads without the badge when the aide check errors', async () => {
+    aideAnswer = { data: null, error: { code: 'PGRST202', message: 'function not found' } };
     const res = await call();
     expect(res.statusCode).toBe(200);
-    expect(res.body.asRep).toBe(false);
-    expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_rep');
+    expect(res.body.asAide).toBe(false);
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_aide');
   });
 
-  it('never asks for a foundation-mode student, who cannot be a rep', async () => {
+  it('never asks for a foundation-mode student, who cannot be an aide', async () => {
     profile.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { department: 'general' } }) }) }) });
     await call();
-    expect(rpc).not.toHaveBeenCalledWith('is_rep_for', expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith('is_aide_for', expect.anything());
   });
 
-  it('registers a rep upload without the badge when the column is not migrated yet', async () => {
+  it('registers an aide upload without the badge when the column is not migrated yet', async () => {
     insert
-      .mockReturnValueOnce({ select: () => ({ single: async () => ({ data: null, error: { code: 'PGRST204', message: 'no uploaded_as_rep column' } }) }) })
+      .mockReturnValueOnce({ select: () => ({ single: async () => ({ data: null, error: { code: 'PGRST204', message: 'no uploaded_as_aide column' } }) }) })
       .mockReturnValueOnce({ select: () => ({ single: async () => ({ data: { id: 'material-1' }, error: null }) }) });
     const res = await call();
     expect(res.statusCode).toBe(200);
-    expect(res.body.asRep).toBe(false);
+    expect(res.body.asAide).toBe(false);
     expect(insert).toHaveBeenCalledTimes(2);
-    expect(insert.mock.calls[1][0]).not.toHaveProperty('uploaded_as_rep');
+    expect(insert.mock.calls[1][0]).not.toHaveProperty('uploaded_as_aide');
   });
 });
 

@@ -54,11 +54,19 @@ function FileIcon({ type, className }) {
 // bucket is private the fallback simply stops resolving, which is the point.
 const MATERIAL_COLUMNS = 'id, display_name, file_path, file_size, file_type, description, uploaded_at, uploaded_by_me';
 
-// Course-rep uploads first, otherwise keeping the newest-first order the query
-// returned (Array.prototype.sort is stable).
-function repFirst(list) {
-  return [...list].sort((a, b) => Number(Boolean(b.uploaded_as_rep)) - Number(Boolean(a.uploaded_as_rep)));
+// Academic-aide uploads first, then a course rep's (the badge reps carried
+// before aides took over the notes), otherwise keeping the newest-first order
+// the query returned (Array.prototype.sort is stable).
+const sharedRank = (m) => (m.uploaded_as_aide ? 2 : m.uploaded_as_rep ? 1 : 0);
+function sharedFirst(list) {
+  return [...list].sort((a, b) => sharedRank(b) - sharedRank(a));
 }
+
+// Each badge column arrives in a hand-applied migration — uploaded_as_rep in
+// 20261203000000, uploaded_as_aide in 20261203050000 — and a select naming a
+// missing column fails outright. Try the newest set first and drop one each
+// time the database says a column is missing.
+const BADGE_COLUMN_SETS = ['uploaded_as_rep, uploaded_as_aide', 'uploaded_as_rep', ''];
 
 // What the uploader is told about a photo or scan after registration
 // (api/extract.js reports `ocr` / `ocrSkipped`). Nothing for an ordinary file.
@@ -150,16 +158,15 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
         .eq('course_slug', courseSlug)
         .eq('department', department)
         .order('uploaded_at', { ascending: false });
-      let { data, error: fetchError } = await fetchList(`${MATERIAL_COLUMNS}, uploaded_as_rep`);
-      // uploaded_as_rep arrives in a hand-applied migration
-      // (20261203000000_material_rep_badge.sql). Until then the view has no such
-      // column and the whole select fails — list the files without badges.
-      if (fetchError?.code === '42703' || fetchError?.code === 'PGRST204') {
-        ({ data, error: fetchError } = await fetchList(MATERIAL_COLUMNS));
+      let data;
+      let fetchError;
+      for (const badges of BADGE_COLUMN_SETS) {
+        ({ data, error: fetchError } = await fetchList(badges ? `${MATERIAL_COLUMNS}, ${badges}` : MATERIAL_COLUMNS));
+        if (fetchError?.code !== '42703' && fetchError?.code !== 'PGRST204') break;
       }
       if (generation !== requestGeneration.current || !isCurrentCourse(courseSlug, department)) return;
       setLoadError(fetchError ? 'Could not load shared materials. Check your connection and try again.' : '');
-      setMaterials(repFirst(data ?? []));
+      setMaterials(sharedFirst(data ?? []));
     } catch {
       if (generation !== requestGeneration.current || !isCurrentCourse(courseSlug, department)) return;
       setLoadError('Could not load shared materials. Check your connection and try again.');
@@ -314,7 +321,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
       if (isCurrentCourse(uploadCourseSlug, uploadDepartment)) {
         setDone(true);
         setDoneNote([
-          payload?.asRep ? 'It carries your course rep badge and is listed first. Follow its review under “Your shared notes” on your course rep page.' : '',
+          payload?.asAide ? 'It carries your academic aide badge and is listed first. Turn it into class notes from your academic aide page.' : '',
           ocrNote(payload),
         ].filter(Boolean).join(' '));
         setFile(null);
@@ -627,10 +634,13 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
 
                 {/* Name + description */}
                 <p className="text-sm font-semibold leading-snug text-ink line-clamp-2">{m.display_name}</p>
-                {m.uploaded_as_rep ? (
+                {m.uploaded_as_aide || m.uploaded_as_rep ? (
                   <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-moss">
                     <BadgeCheck size={12} aria-hidden="true" />
-                    <span><span className="font-semibold">Shared by a course rep</span> · not reviewed by a lecturer</span>
+                    <span>
+                      <span className="font-semibold">{m.uploaded_as_aide ? 'Shared by an academic aide' : 'Shared by a course rep'}</span>
+                      {' · not reviewed by a lecturer'}
+                    </span>
                   </span>
                 ) : (
                   <span className="mt-1 text-[11px] text-rust">Student upload · not reviewed</span>

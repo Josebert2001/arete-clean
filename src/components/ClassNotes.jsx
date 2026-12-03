@@ -3,8 +3,9 @@ import { NotebookPen, ChevronDown } from 'lucide-react';
 import { supabase, isConfigured } from '../lib/supabase';
 
 /**
- * Published class notes for one course: a course rep's upload (often OCR'd from
- * a photo or scan) that an admin corrected and approved on /admin. Read from
+ * Published class notes for one course: an academic aide's upload (often OCR'd
+ * from a photo or scan) that the aide or an admin corrected and published on
+ * /aide or /admin (earlier ones came from course reps). Read from
  * the class_notes_published view (migrations 20261203010000_class_notes.sql and
  * 20261203020000_class_notes_editing.sql). One note may merge several uploads —
  * the pages of one lecture — and disappears if any of them is hidden or deleted.
@@ -64,7 +65,7 @@ export default function ClassNotes({ courseSlug, department }) {
         <div>
           <h2 id="class-notes-heading" className="font-display text-xl font-bold text-ink">Class notes</h2>
           <p className="mt-1 text-xs leading-relaxed text-coffee-600">
-            Shared by a course rep and checked by an Areté admin for readability before publishing.
+            Shared by your class and checked for readability by its academic aide or an Areté admin before publishing.
             They are not the lecturer&apos;s own notes, and no lecturer has checked them, so compare with your lectures.
           </p>
         </div>

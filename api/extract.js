@@ -335,24 +335,26 @@ export default async function handler(req, res) {
     return res.status(409).json({ error: 'This upload changed while it was being registered. Please upload it again.' });
   }
 
-  // Course-rep badge. Asked on the uploader's OWN token, so is_rep_for() sees
-  // their auth.uid() and the current academic session — nothing here comes
-  // from the body. A rep is appointed for a department + level, so the badge
-  // needs both: the uploader's profile department (which also chose the
+  // Academic-aide badge. Asked on the uploader's OWN token, so is_aide_for()
+  // sees their auth.uid() and the current academic session — nothing here
+  // comes from the body. An aide is appointed for a department + level, so the
+  // badge needs both: the uploader's profile department (which also chose the
   // catalogue the course was found in) and the course's own catalogue level.
-  // Fails closed: the badge is a trust claim, so any doubt means no badge,
-  // never a failed upload.
-  let uploadedAsRep = false;
+  // Fails closed: the badge is a trust claim and puts the upload in the
+  // class-notes review queue, so any doubt means no badge, never a failed
+  // upload. Course reps no longer get a badge: their uploads are ordinary
+  // student uploads (migration 20261203050000_academic_aides.sql).
+  let uploadedAsAide = false;
   if (departmentSlug !== 'general' && Number.isInteger(course.level)) {
     try {
-      const { data, error } = await student.db.rpc('is_rep_for', {
+      const { data, error } = await student.db.rpc('is_aide_for', {
         p_department: departmentSlug,
         p_level: `${course.level}L`,
       });
-      if (error) console.error('extract: rep check failed, uploading without the badge:', error);
-      else uploadedAsRep = data === true;
+      if (error) console.error('extract: aide check failed, uploading without the badge:', error);
+      else uploadedAsAide = data === true;
     } catch (err) {
-      console.error('extract: rep check failed, uploading without the badge:', err);
+      console.error('extract: aide check failed, uploading without the badge:', err);
     }
   }
 
@@ -372,8 +374,8 @@ export default async function handler(req, res) {
     extracted_text: text,
   };
   // Only sent when TRUE: the column defaults to FALSE, so an ordinary upload
-  // never depends on 20261203000000_material_rep_badge.sql having been applied.
-  if (uploadedAsRep) row.uploaded_as_rep = true;
+  // never depends on 20261203050000_academic_aides.sql having been applied.
+  if (uploadedAsAide) row.uploaded_as_aide = true;
   const insertRow = (values) => db
     .from('course_materials')
     .insert(values)
@@ -381,12 +383,12 @@ export default async function handler(req, res) {
     .single();
 
   let { data: inserted, error: insertError } = await insertRow(row);
-  // A rep's upload on a database without the badge column yet: register the
+  // An aide's upload on a database without the badge column yet: register the
   // file without the badge rather than refusing it. PGRST204 is PostgREST's
   // "column not in the schema cache".
-  if (insertError && uploadedAsRep && (insertError.code === 'PGRST204' || insertError.code === '42703')) {
-    const { uploaded_as_rep: _badge, ...withoutBadge } = row;
-    uploadedAsRep = false;
+  if (insertError && uploadedAsAide && (insertError.code === 'PGRST204' || insertError.code === '42703')) {
+    const { uploaded_as_aide: _badge, ...withoutBadge } = row;
+    uploadedAsAide = false;
     ({ data: inserted, error: insertError } = await insertRow(withoutBadge));
   }
 
@@ -398,5 +400,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not save the material. Please try again.' });
   }
 
-  return res.status(200).json({ material: inserted, extracted: Boolean(text), ocr: ocrUsed, ocrSkipped, asRep: uploadedAsRep });
+  return res.status(200).json({ material: inserted, extracted: Boolean(text), ocr: ocrUsed, ocrSkipped, asAide: uploadedAsAide });
 }

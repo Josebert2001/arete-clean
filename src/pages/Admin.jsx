@@ -6,6 +6,7 @@ import { useLecturer } from '../components/useLecturer';
 import { getDepartment } from '../data/departments';
 import NewOfferingForm from '../components/NewOfferingForm';
 import SchemaHealth from '../components/SchemaHealth';
+import ClassNoteReview from '../components/ClassNoteReview';
 import { rpcAction } from '../utils/rpcAction';
 import { FEATURE_LABELS, formatNaira } from '../data/plans';
 
@@ -23,26 +24,37 @@ import { FEATURE_LABELS, formatNaira } from '../data/plans';
  * their own cohort's lecturers; the invite log below is the admin's view of
  * everything they do.
  */
+const missingFn = (e) => e?.code === 'PGRST202' || e?.code === '42883';
+
 export default function Admin() {
   const { status: roleStatus, role } = useLecturer();
   const [staff, setStaff]         = useState([]);
   const [reps, setReps]           = useState([]);
+  const [aides, setAides]         = useState([]);
+  const [aidesReady, setAidesReady] = useState(false);
   const [staffError, setStaffError] = useState('');
 
   const loadStaff = useCallback(async () => {
-    const [staffRes, repRes] = await Promise.all([
+    const [staffRes, repRes, aideRes] = await Promise.all([
       supabase.rpc('admin_list_staff'),
       supabase.rpc('admin_list_course_reps'),
+      supabase.rpc('admin_list_academic_aides'),
     ]);
     // Handled separately: the staff list feeds the lecturer picker, and must
     // not go blank just because the course-reps function is missing (the
     // frontend can deploy before its migration is run by hand).
     if (!staffRes.error) setStaff(staffRes.data ?? []);
     if (!repRes.error) setReps(repRes.data ?? []);
+    // Aides arrive in 20261203050000_academic_aides.sql. Until it is applied
+    // the panel says so instead of offering appointments that would fail.
+    const aidesMissing = missingFn(aideRes.error);
+    if (!aideRes.error) setAides(aideRes.data ?? []);
+    setAidesReady(!aideRes.error);
     setStaffError(
       staffRes.error ? 'Could not load the staff list. Please reload.'
         : repRes.error ? 'Could not load course reps. Please reload.'
-          : '',
+          : aideRes.error && !aidesMissing ? 'Could not load academic aides. Please reload.'
+            : '',
     );
   }, []);
 
@@ -81,24 +93,26 @@ export default function Admin() {
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <header className="mb-8">
         <p className="mb-2 font-mono text-xs uppercase tracking-widest text-coffee-500">Admin</p>
-        <h1 className="display-heading text-3xl text-ink sm:text-4xl">Attendance setup</h1>
+        <h1 className="display-heading text-3xl text-ink sm:text-4xl">Staff and class setup</h1>
         <p className="mt-2 text-coffee-700">
-          Make someone a lecturer, create the courses they teach, then assign them. Or appoint
-          a course rep to invite their class's lecturers, and review what they did below.
+          Make someone a lecturer, create the courses they teach, then assign them. Appoint a
+          course rep to invite their class's lecturers, and an academic aide to publish their
+          class's notes. Review what they did below.
         </p>
       </header>
 
       {staffError && <Alert>{staffError}</Alert>}
 
       <SchemaHealth />
-      <StaffPanel staff={staff} reps={reps} onChange={changed} />
+      <StaffPanel staff={staff} reps={reps} aides={aidesReady ? aides : null} onChange={changed} />
       <RepsPanel reps={reps} onChange={changed} />
+      <AidesPanel aides={aides} ready={aidesReady} onChange={changed} />
       <OfferingsPanel staff={staff} version={version} />
       <RemovalRequests version={version} onChange={changed} />
       <InviteLog version={version} onChange={changed} />
       <AttendanceChanges />
       <ReportedMaterials />
-      <ClassNoteReview />
+      <ClassNoteReview asAdmin />
       <BillingSummary />
     </div>
   );
@@ -295,7 +309,7 @@ function RemovalRequests({ version, onChange }) {
 }
 
 // ── Lecturers ──────────────────────────────────────────────────────────────
-function StaffPanel({ staff, reps, onChange }) {
+function StaffPanel({ staff, reps, aides, onChange }) {
   const { user } = useAuth();
   const [query, setQuery]     = useState('');
   const [results, setResults] = useState(null);
@@ -341,11 +355,43 @@ function StaffPanel({ staff, reps, onChange }) {
     if (res.ok) onChange();
   }
 
+  async function makeAide(person) {
+    setMessage(null);
+    setBusy(true);
+    const res = await rpcAction('admin_set_academic_aide', {
+      p_user_id: person.id, p_department: person.department, p_level: person.level,
+    }, 'Could not appoint the academic aide. Please try again.');
+    setBusy(false);
+    setMessage(res);
+    if (res.ok) onChange();
+  }
+
   const repIds = new Set(reps.map(r => r.id));
+  // null until the aides migration is applied: no button then.
+  const aideIds = aides ? new Set(aides.map(a => a.id)) : null;
+
+  // Aides, like reps, are scoped to the class on their own profile. A rep can
+  // also be an aide; a lecturer or admin cannot (the database refuses it too).
+  function aideButton(person) {
+    if (!aideIds || person.role || !person.department || person.department === 'general' || !person.level) return null;
+    if (aideIds.has(person.id)) return <span className="text-xs text-coffee-500">Academic aide</span>;
+    return (
+      <button type="button" disabled={busy} onClick={() => makeAide(person)} className="btn-ghost text-xs">
+        Make academic aide ({getDepartment(person.department).name} {person.level})
+      </button>
+    );
+  }
 
   function roleButtons(person) {
     if (person.id === user?.id) return <span className="text-xs text-coffee-500">You</span>;
-    if (repIds.has(person.id)) return <span className="text-xs text-coffee-500">Course rep</span>;
+    if (repIds.has(person.id)) {
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-coffee-500">Course rep</span>
+          {aideButton(person)}
+        </div>
+      );
+    }
     if (confirmRemove === person.id) {
       return (
         <div className="flex flex-wrap items-center gap-2">
@@ -370,6 +416,7 @@ function StaffPanel({ staff, reps, onChange }) {
             Make course rep ({getDepartment(person.department).name} {person.level})
           </button>
         )}
+        {aideButton(person)}
         {person.role && (
           <button type="button" disabled={busy} onClick={() => setConfirmRemove(person.id)} className="btn-ghost text-xs text-rust">Remove role</button>
         )}
@@ -379,7 +426,7 @@ function StaffPanel({ staff, reps, onChange }) {
 
   return (
     <section className="mb-10 rounded-2xl border border-coffee-200 bg-cream p-5 sm:p-6">
-      <h2 className="font-display text-xl font-bold text-ink">Lecturers and course reps</h2>
+      <h2 className="font-display text-xl font-bold text-ink">Lecturers, course reps and academic aides</h2>
       <p className="mb-4 text-sm text-coffee-700">
         The lecturer must have signed in to Areté once before you can find them.
       </p>
@@ -524,6 +571,90 @@ function RepsPanel({ reps, onChange }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+// ── Academic aides ─────────────────────────────────────────────────────────
+// Same term rules as reps: one department + level for one academic session,
+// renewed here. Removing an aide keeps the notes they published; withdraw any
+// of them under "Class notes to review".
+function AidesPanel({ aides, ready, onChange }) {
+  const [busy, setBusy]       = useState(false);
+  const [message, setMessage] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+
+  async function run(name, args, failText) {
+    setBusy(true);
+    setMessage(null);
+    setConfirmId(null);
+    const res = await rpcAction(name, args, failText);
+    setBusy(false);
+    setMessage(res);
+    if (res.ok) onChange();
+  }
+
+  return (
+    <section aria-labelledby="aides-heading" className="mb-10 rounded-2xl border border-coffee-200 bg-cream p-5 sm:p-6">
+      <h2 id="aides-heading" className="font-display text-xl font-bold text-ink">Academic aides ({aides.length})</h2>
+      <p className="mb-4 text-sm text-coffee-700">
+        An aide looks after their own class&apos;s notes: what they upload is badged and listed first, and they fix its
+        text and publish it as class notes, then edit or withdraw it. They stay a student, with no say over attendance.
+        You can review and undo anything they publish.
+      </p>
+      {!ready && (
+        <p className="text-sm text-coffee-700">
+          Apply <code>20261203050000_academic_aides.sql</code> in the Supabase SQL editor to appoint academic aides.
+        </p>
+      )}
+      {message && (
+        <p role="status" className={`mb-4 text-sm ${message.ok ? 'text-moss' : 'text-rust'}`}>{message.text}</p>
+      )}
+      {ready && (aides.length === 0 ? (
+        <p className="text-sm text-coffee-700">No academic aides yet. Search for a student above and choose Make academic aide.</p>
+      ) : (
+        <ul className="divide-y divide-coffee-200 rounded-xl border border-coffee-200 bg-paper">
+          {aides.map(a => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-ink">{a.full_name || a.email}</p>
+                <p className="truncate text-xs text-coffee-500">
+                  {getDepartment(a.department).name} · {a.level} · {a.email} · {a.academic_session}
+                </p>
+                {a.active === false && <span className="text-xs font-medium text-rust">Expired</span>}
+              </div>
+              {a.active === false && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} className="btn-ghost text-xs"
+                    onClick={() => run('admin_renew_academic_aide', { p_user_id: a.id, p_next_level: false }, 'Could not renew the academic aide.')}>
+                    Renew (same level)
+                  </button>
+                  {a.level !== '400L' && (
+                    <button type="button" disabled={busy} className="btn-ghost text-xs"
+                      onClick={() => run('admin_renew_academic_aide', { p_user_id: a.id, p_next_level: true }, 'Could not renew the academic aide.')}>
+                      Renew at {`${Number.parseInt(a.level, 10) + 100}L`}
+                    </button>
+                  )}
+                </div>
+              )}
+              {confirmId === a.id ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-coffee-700">Notes they published stay up.</span>
+                  <button type="button" disabled={busy} className="btn-primary text-xs"
+                    onClick={() => run('admin_set_academic_aide', { p_user_id: a.id, p_department: null, p_level: null }, 'Could not remove the academic aide.')}>
+                    Confirm remove
+                  </button>
+                  <button type="button" onClick={() => setConfirmId(null)} className="btn-ghost text-xs">Cancel</button>
+                </div>
+              ) : (
+                <button type="button" disabled={busy} onClick={() => setConfirmId(a.id)} className="btn-ghost text-xs text-rust">
+                  Remove as aide
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ))}
     </section>
   );
 }
@@ -844,207 +975,6 @@ function OfferingsPanel({ staff, version }) {
       )}
     </section>
   );
-}
-
-// Course reps' uploads (often OCR'd photos and scans) waiting to become class
-// notes, grouped by course so the pages of one lecture can be published as one
-// note. Below the queue, every reviewed note can be edited, withdrawn,
-// republished, or sent back to the queue. Needs migrations 20261203010000 and
-// 20261203020000; hidden before the first, and says so before the second.
-const missingFn = (e) => e?.code === 'PGRST202' || e?.code === '42883';
-const stripExt = (name) => String(name ?? '').replace(/\.[a-z0-9]+$/i, '');
-const STATUS_LABEL = { published: 'Published', withdrawn: 'Withdrawn', rejected: 'Rejected' };
-
-function ClassNoteReview() {
-  const [candidates, setCandidates] = useState([]);
-  const [notes, setNotes] = useState([]);
-  const [status, setStatus] = useState('loading');
-  const [message, setMessage] = useState(null);
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    const [candRes, notesRes] = await Promise.all([
-      supabase.rpc('admin_class_note_candidates'),
-      supabase.rpc('admin_class_notes_overview'),
-    ]);
-    if (missingFn(candRes.error)) { setStatus('missing'); return; }
-    if (missingFn(notesRes.error)) { setStatus('upgrade'); return; }
-    if (candRes.error || notesRes.error) { setStatus('error'); return; }
-    setCandidates(candRes.data ?? []);
-    setNotes(notesRes.data ?? []);
-    setStatus('ready');
-  }, []);
-  useEffect(() => { (async () => { await load(); })(); }, [load]);
-
-  // One group per course pool, in the order its first upload arrived.
-  const groups = useMemo(() => {
-    const byKey = new Map();
-    for (const c of candidates) {
-      const key = `${c.course_slug}|${c.department}`;
-      if (!byKey.has(key)) byKey.set(key, { key, courseCode: c.course_code, items: [] });
-      byKey.get(key).items.push(c);
-    }
-    return [...byKey.values()];
-  }, [candidates]);
-
-  async function act(name, args, failText) {
-    setBusy(true);
-    setMessage(null);
-    const result = await rpcAction(name, args, failText);
-    setMessage(result);
-    setBusy(false);
-    await load();
-    return result;
-  }
-
-  if (status === 'missing') return null;
-  return <section className="mt-10 rounded-2xl border border-coffee-200 bg-cream p-5 sm:p-6">
-    <h2 className="font-display text-xl font-bold text-ink">Class notes to review</h2>
-    <p className="mb-4 text-sm text-coffee-700">
-      Course reps&apos; uploads with readable text, grouped by course. Tick the uploads that belong together (the pages of
-      one lecture), fix any OCR mistakes, and publish them as one note. Students see that a rep shared them and an admin
-      checked them, not that a lecturer did.
-    </p>
-    {message && <p role="status" className={`mb-3 text-sm ${message.ok ? 'text-moss' : 'text-rust'}`}>{message.text}</p>}
-    {status === 'loading' && <Loader2 className="h-5 w-5 animate-spin text-coffee-500" />}
-    {status === 'error' && <p className="text-sm text-rust">Could not load class notes. Please reload.</p>}
-    {status === 'upgrade' && <p className="text-sm text-rust">
-      Apply <code>20261203020000_class_notes_editing.sql</code> in the Supabase SQL editor to review class notes.
-    </p>}
-    {status === 'ready' && (groups.length === 0
-      ? <p className="text-sm text-coffee-700">Nothing waiting for review.</p>
-      : <div className="space-y-5">
-        {groups.map(g => <CandidateGroup key={g.key} group={g} busy={busy}
-          onPublish={(ids, title, body) => act('admin_publish_class_note', { p_material_ids: ids, p_title: title, p_body: body }, 'Could not publish these notes.')}
-          onReject={(c) => act('admin_reject_class_note_candidate', { p_material_id: c.material_id }, 'Could not reject this upload.')} />)}
-      </div>)}
-    {status === 'ready' && notes.length > 0 && <>
-      <h3 className="mb-2 mt-6 text-sm font-semibold text-ink">Reviewed ({notes.length})</h3>
-      <ul className="divide-y divide-coffee-200 rounded-xl border border-coffee-200 bg-paper">
-        {notes.map(n => <ReviewedNote key={n.id} note={n} busy={busy}
-          onSave={(title, body) => act('admin_edit_class_note', { p_id: n.id, p_title: title, p_body: body }, 'Could not save these changes.')}
-          onStatus={(next) => act('admin_set_class_note_status', { p_id: n.id, p_status: next }, 'Could not change these notes.')}
-          onReopen={() => act('admin_reopen_class_note', { p_id: n.id }, 'Could not send these notes back to the queue.')} />)}
-      </ul>
-    </>}
-  </section>;
-}
-
-// One course's waiting uploads and a single editor for the note made from the
-// ticked ones. The text is rebuilt from the ticked uploads until the admin edits
-// it; after that a button rebuilds it on request, so edits are never lost to a
-// stray tick.
-function CandidateGroup({ group, busy, onPublish, onReject }) {
-  const { items, courseCode } = group;
-  // null = the default: the oldest waiting upload. Reset to it after a publish,
-  // since the uploads just published have left the queue.
-  const [picked, setPicked] = useState(null);
-  const [edited, setEdited] = useState(null); // { title, body } once the admin types
-  // Ticks only for uploads still in the queue, in upload order.
-  const liveSelected = (picked ?? [items[0].material_id]).filter(id => items.some(c => c.material_id === id));
-  const ticked = items.filter(c => liveSelected.includes(c.material_id));
-  const built = {
-    title: stripExt(ticked[0]?.display_name),
-    body: ticked.map(c => c.extracted_text ?? '').join('\n\n'),
-  };
-  const draft = edited ?? built;
-  const idBase = `class-note-${group.key.replace(/[^a-z0-9]/gi, '-')}`;
-
-  function toggle(id) {
-    const sel = liveSelected;
-    setPicked(sel.includes(id) ? sel.filter(x => x !== id)
-      : items.map(c => c.material_id).filter(x => x === id || sel.includes(x)));
-  }
-
-  async function publish() {
-    const result = await onPublish(liveSelected, draft.title, draft.body);
-    if (result.ok) { setEdited(null); setPicked(null); }
-  }
-
-  return <div className="rounded-xl border border-coffee-200 bg-paper p-4">
-    <p className="mb-2 text-sm font-semibold text-ink">{courseCode} · {items.length} upload{items.length === 1 ? '' : 's'}</p>
-    <ul className="mb-3 space-y-2">
-      {items.map(c => {
-        const boxId = `${idBase}-${c.material_id}`;
-        return <li key={c.material_id} className="flex items-start gap-2">
-          <input id={boxId} type="checkbox" className="mt-1" checked={liveSelected.includes(c.material_id)}
-            onChange={() => toggle(c.material_id)} />
-          <label htmlFor={boxId} className="flex-1 text-xs text-coffee-700">
-            <span className="font-medium text-ink">Include {c.display_name}</span>
-            {' · '}{new Date(c.uploaded_at).toLocaleDateString('en-GB')}{c.description ? ` · ${c.description}` : ''}
-            <span className="mt-0.5 block line-clamp-2 text-coffee-600">{c.extracted_text}</span>
-          </label>
-          <button type="button" disabled={busy} onClick={() => onReject(c)} aria-label={`Reject ${c.display_name}`}
-            className="text-xs font-medium text-coffee-700 underline hover:text-rust disabled:opacity-50">Reject</button>
-        </li>;
-      })}
-    </ul>
-    {liveSelected.length > 0 && <>
-      <label htmlFor={`${idBase}-title`} className="mb-1 block text-xs font-medium text-coffee-700">Title</label>
-      <input id={`${idBase}-title`} type="text" maxLength={200} value={draft.title}
-        onChange={e => setEdited({ ...draft, title: e.target.value })}
-        className="mb-3 w-full rounded-lg border border-coffee-300 bg-cream px-3 py-2 text-sm text-ink" />
-      <label htmlFor={`${idBase}-body`} className="mb-1 block text-xs font-medium text-coffee-700">Notes text (plain text; a blank line starts a new paragraph)</label>
-      <textarea id={`${idBase}-body`} rows={10} maxLength={50000} value={draft.body}
-        onChange={e => setEdited({ ...draft, body: e.target.value })}
-        className="w-full rounded-lg border border-coffee-300 bg-cream px-3 py-2 font-mono text-xs leading-relaxed text-ink" />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={publish}
-          className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-cream disabled:opacity-50">
-          {liveSelected.length === 1 ? `Publish to ${courseCode}` : `Publish ${liveSelected.length} uploads as one note to ${courseCode}`}
-        </button>
-        {edited && <button type="button" onClick={() => setEdited(null)}
-          className="text-xs font-medium text-coffee-700 underline hover:text-ink">Rebuild text from ticked uploads</button>}
-      </div>
-    </>}
-  </div>;
-}
-
-function ReviewedNote({ note: n, busy, onSave, onStatus, onReopen }) {
-  const [editing, setEditing] = useState(null);
-  const editable = n.status === 'published' || n.status === 'withdrawn';
-  const titleId = `reviewed-title-${n.id}`;
-  const bodyId = `reviewed-body-${n.id}`;
-
-  async function save() {
-    const result = await onSave(editing.title, editing.body);
-    if (result.ok) setEditing(null);
-  }
-
-  return <li className="px-4 py-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-sm text-ink">
-        {n.course_code} · {n.title}
-        <span className="ml-2 rounded-full bg-coffee-100 px-2 py-0.5 text-[10px] font-medium uppercase text-coffee-600">{STATUS_LABEL[n.status] ?? n.status}</span>
-      </span>
-      <span className="flex flex-wrap gap-3">
-        {editable && !editing && <button type="button" disabled={busy} onClick={() => setEditing({ title: n.title, body: n.body })}
-          className="text-xs font-medium text-coffee-700 underline hover:text-ink">Edit</button>}
-        {n.status === 'published' && <button type="button" disabled={busy} onClick={() => onStatus('withdrawn')}
-          className="text-xs font-medium text-coffee-700 underline hover:text-rust">Withdraw</button>}
-        {n.status === 'withdrawn' && <button type="button" disabled={busy} onClick={() => onStatus('published')}
-          className="text-xs font-medium text-coffee-700 underline hover:text-ink">Republish</button>}
-        {(n.status === 'rejected' || n.status === 'withdrawn') && <button type="button" disabled={busy} onClick={onReopen}
-          className="text-xs font-medium text-coffee-700 underline hover:text-ink">Back to review queue</button>}
-      </span>
-    </div>
-    {n.source_names && <p className="text-xs text-coffee-600">From {n.source_names}</p>}
-    {editing && <div className="mt-3">
-      <label htmlFor={titleId} className="mb-1 block text-xs font-medium text-coffee-700">Title</label>
-      <input id={titleId} type="text" maxLength={200} value={editing.title}
-        onChange={e => setEditing({ ...editing, title: e.target.value })}
-        className="mb-3 w-full rounded-lg border border-coffee-300 bg-cream px-3 py-2 text-sm text-ink" />
-      <label htmlFor={bodyId} className="mb-1 block text-xs font-medium text-coffee-700">Notes text</label>
-      <textarea id={bodyId} rows={10} maxLength={50000} value={editing.body}
-        onChange={e => setEditing({ ...editing, body: e.target.value })}
-        className="w-full rounded-lg border border-coffee-300 bg-cream px-3 py-2 font-mono text-xs leading-relaxed text-ink" />
-      <div className="mt-2 flex gap-3">
-        <button type="button" disabled={busy || !editing.title.trim() || !editing.body.trim()} onClick={save}
-          className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-cream disabled:opacity-50">Save changes</button>
-        <button type="button" onClick={() => setEditing(null)} className="text-xs font-medium text-coffee-700 underline">Cancel</button>
-      </div>
-    </div>}
-  </li>;
 }
 
 function Alert({ children }) {

@@ -67,6 +67,14 @@ vi.mock('../lib/supabase', () => ({
       if (name === 'admin_set_role') return { data: [{ ok: true, message: 'Now a lecturer.' }], error: null };
       if (name === 'admin_set_course_rep') return { data: [{ ok: true, message: 'Now a course rep.' }], error: null };
       if (name === 'admin_list_course_reps') return { data: mocks.state.reps, error: null };
+      if (name === 'admin_list_academic_aides') {
+        return mocks.state.aidesMissing
+          ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
+          : { data: mocks.state.aides, error: null };
+      }
+      if (name === 'admin_set_academic_aide') return { data: [{ ok: true, message: args.p_level ? 'Now an academic aide.' : 'No longer an academic aide. Notes they published stay up.' }], error: null };
+      if (name === 'admin_renew_academic_aide') return { data: [{ ok: true, message: 'Now an academic aide.' }], error: null };
+      if (name === 'admin_class_note_reviewers') return { data: mocks.state.reviewers, error: null };
       if (name === 'admin_renew_course_rep') return { data: [{ ok: true, message: 'Now a course rep.' }], error: null };
       if (name === 'admin_list_invites') return { data: mocks.state.invites, error: null };
       if (name === 'admin_decide_invite') return { data: [{ ok: true, message: 'Approved.' }], error: null };
@@ -100,6 +108,9 @@ beforeEach(() => {
   mocks.state.removalRequests = [];
   mocks.state.removalListError = null;
   mocks.state.reps = [];
+  mocks.state.aides = [];
+  mocks.state.aidesMissing = false;
+  mocks.state.reviewers = [];
   mocks.state.classNotesMissing = false;
   mocks.state.classOverviewMissing = false;
   mocks.state.classCandidates = [{
@@ -391,5 +402,65 @@ describe('Admin page', () => {
       expect(await screen.findByText('20261203020000_class_notes_editing.sql')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Publish/ })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('Admin page — academic aides', () => {
+  async function search(text) {
+    render(<Admin />);
+    fireEvent.change(screen.getByLabelText('Email, name or reg number'), { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: /Search/ }));
+    await screen.findByText('Ini Rep');
+  }
+
+  it('appoints an academic aide for the class on their own profile', async () => {
+    await search('ini');
+    const aideButtons = screen.getAllByRole('button', { name: /Make academic aide/ });
+    // Only the student with a department and level gets one; never a lecturer.
+    expect(aideButtons).toHaveLength(1);
+    expect(aideButtons[0]).toHaveTextContent('Make academic aide (Cybersecurity 200L)');
+    fireEvent.click(aideButtons[0]);
+    await waitFor(() => expect(screen.getByText('Now an academic aide.')).toBeInTheDocument());
+    expect(mocks.state.rpcCalls).toContainEqual({
+      name: 'admin_set_academic_aide',
+      args: { p_user_id: 'u3', p_department: 'cybersecurity', p_level: '200L' },
+    });
+  });
+
+  it('lets a course rep also be appointed an academic aide', async () => {
+    mocks.state.reps = [{ id: 'u3', email: 'ini@uniuyo.edu.ng', department: 'cybersecurity', level: '200L', academic_session: '2026/2027', active: true }];
+    await search('ini');
+    const row = screen.getAllByText('Ini Rep').map((el) => el.closest('li')).find((li) => within(li).queryByText('Course rep'));
+    expect(within(row).getByRole('button', { name: /Make academic aide/ })).toBeInTheDocument();
+  });
+
+  it('lists aides, renews an expired term, and removes one after confirming', async () => {
+    mocks.state.aides = [{ id: 'a1', email: 'aide@uniuyo.edu.ng', full_name: 'Uduak Aide', department: 'cybersecurity', level: '200L', academic_session: '2025/2026', active: false }];
+    render(<Admin />);
+    const panel = await screen.findByRole('region', { name: /Academic aides \(1\)/ });
+    expect(within(panel).getByText('Expired')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Renew at 300L' }));
+    await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({ name: 'admin_renew_academic_aide', args: { p_user_id: 'a1', p_next_level: true } }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove as aide' }));
+    expect(within(panel).getByText('Notes they published stay up.')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Confirm remove' }));
+    await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({
+      name: 'admin_set_academic_aide', args: { p_user_id: 'a1', p_department: null, p_level: null },
+    }));
+  });
+
+  it('asks for the migration, and offers no appointment, until it is applied', async () => {
+    mocks.state.aidesMissing = true;
+    await search('ini');
+    expect(screen.getByText('20261203050000_academic_aides.sql')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Make academic aide/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Could not load academic aides/)).not.toBeInTheDocument();
+  });
+
+  it('shows who last changed each class note, so an aide’s work can be found and undone', async () => {
+    mocks.state.reviewers = [{ id: 'note-1', reviewer_name: 'Uduak Aide', reviewer_is_aide: true }];
+    render(<Admin />);
+    expect(await screen.findByText('Last changed by Uduak Aide (academic aide)')).toBeInTheDocument();
+    expect(mocks.state.rpcCalls.map((c) => c.name)).toContain('admin_class_note_reviewers');
   });
 });

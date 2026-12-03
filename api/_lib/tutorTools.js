@@ -212,22 +212,28 @@ export function buildTutorTools(student, departmentSlug) {
         // query could fail with a permission error, which returned the bare
         // outline and silently dropped every uploaded note.
         //
-        // Course-rep uploads come first (20261203000000_material_rep_badge.sql),
-        // then newest. Until that migration is applied the column is missing,
-        // so retry with the plain newest-first order rather than lose the notes.
+        // Shared uploads come first — an academic aide's (20261203050000), then
+        // an earlier course rep's (20261203000000) — then newest. Each badge
+        // column arrives in a hand-applied migration, so on a missing column
+        // drop the newest badge and retry rather than lose the notes.
+        const BADGES = ['uploaded_as_aide', 'uploaded_as_rep'];
         let data;
         try {
-          const lookup = (repFirst) => {
+          const lookup = (badges) => {
             let query = db.from('course_materials_visible')
-              .select(repFirst ? 'display_name, description, extracted_text, uploaded_as_rep' : 'display_name, description, extracted_text')
+              .select(['display_name', 'description', 'extracted_text', ...badges].join(', '))
               .eq('course_code', canonicalCode)
               .eq('department', materialsDepartment)
               .not('extracted_text', 'is', null);
-            if (repFirst) query = query.order('uploaded_as_rep', { ascending: false });
+            for (const badge of badges) query = query.order(badge, { ascending: false });
             return query.order('uploaded_at', { ascending: false }).limit(MAX_NOTES);
           };
-          let result = await lookup(true);
-          if (result.error?.code === '42703' || result.error?.code === 'PGRST204') result = await lookup(false);
+          let badges = BADGES;
+          let result = await lookup(badges);
+          while (badges.length && (result.error?.code === '42703' || result.error?.code === 'PGRST204')) {
+            badges = badges.slice(1);
+            result = await lookup(badges);
+          }
           if (result.error) {
             console.error('getCourseOutline note lookup failed:', result.error);
             return outline;
@@ -249,11 +255,14 @@ export function buildTutorTools(student, departmentSlug) {
             const clean = sanitizeNoteBody(m.extracted_text);
             const body = clean.slice(0, MAX_NOTE_CHARS);
             const truncated = clean.length > MAX_NOTE_CHARS ? ' [truncated]' : '';
-            // A rep's upload is still a student's, and still unreviewed by a
-            // lecturer — the label says who shared it, not that it is correct.
-            const source = m.uploaded_as_rep
-              ? 'Shared by the class course rep, unreviewed'
-              : 'Student-submitted, unreviewed';
+            // An aide's or rep's upload is still a student's, and still
+            // unreviewed by a lecturer — the label says who shared it, not
+            // that it is correct.
+            const source = m.uploaded_as_aide
+              ? 'Shared by the class academic aide, unreviewed'
+              : m.uploaded_as_rep
+                ? 'Shared by the class course rep, unreviewed'
+                : 'Student-submitted, unreviewed';
             return `=== ${source} uploaded note: ${label}${truncated} ===\n${body}`;
           })
           .join('\n\n');
