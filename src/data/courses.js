@@ -1735,7 +1735,7 @@ export const courses = [
     title: 'SIWES I (Student Industrial Work Experience Scheme)',
     units: 3, level: 300, semester: 2, lh: 0, ph: 135,
     subject: 'siwes',
-    description: 'The first industrial training placement: three months attached to a private or public organisation during the second-year long break, gaining practical cybersecurity experience under supervision, with a defended report at the end.',
+    description: 'The first half of the industrial training attachment that begins once the 300 Level first semester ends: about three months with a private or public organisation, gaining practical cybersecurity experience under supervision, with a defended report at the end.',
     topics: [
       'IT department integration and workplace orientation',
       'Practical network administration and monitoring',
@@ -1757,7 +1757,7 @@ export const courses = [
       'Cybersecurity internship what to expect',
     ],
     studyTips: [
-      'Start searching for a placement organisation at the end of 200L second semester — do not wait',
+      'Start searching for a placement organisation early in the 300 Level first semester — the attachment begins as soon as that semester ends',
       'Security operations centres (SOCs), banks, telecoms companies, and NITDA are good placement targets',
       'Keep a daily log of what you do — your SIWES report grade depends on evidence of engagement',
       'Ask your supervisor for tasks beyond basic support — every real challenge is a learning opportunity',
@@ -1769,7 +1769,7 @@ export const courses = [
     title: 'SIWES II (Student Industrial Work Experience Scheme)',
     units: 3, level: 300, semester: 2, lh: 0, ph: 135,
     subject: 'siwes',
-    description: 'The second, more advanced industrial placement: three months attached to a private or public organisation during the third-year long break, building on SIWES I with additional practical cybersecurity experience and a defended report.',
+    description: 'The second half of the 300 Level industrial training attachment: about three more months with a private or public organisation, building on SIWES I with more advanced practical cybersecurity work and a defended report.',
     topics: [
       'Advanced security monitoring and SIEM usage in production',
       'Participation in or observation of incident response',

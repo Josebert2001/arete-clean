@@ -89,9 +89,9 @@ export default function Siwes() {
           </p>
         ) : (
           <p className="text-sm text-coffee-700">
-            <span className="font-semibold text-ink">Your set's dates have not been announced yet.</span>{' '}
-            Step 1 is to get them from your department SIWES coordinator. Until then, the
-            timings below count back from whenever you start.
+            <span className="font-semibold text-ink">SIWES starts after {SIWES_300.startsAfter}.</span>{' '}
+            The exact dates have not been announced yet, so everything up to day one has to fit
+            inside this semester. Step 1 is to get the dates from your department SIWES coordinator.
           </p>
         )}
       </section>

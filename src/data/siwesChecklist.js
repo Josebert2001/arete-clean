@@ -18,7 +18,11 @@ export const SIWES_300 = {
   level: 300,
   department: 'cybersecurity',
   updated: '2026-12-03',
-  // Not yet announced for this set. { start, end } as 'YYYY-MM-DD' once confirmed.
+  // SIWES (CYB 311 + CYB 312) is the 300 Level second semester: the attachment
+  // begins once the first-semester exams end. Confirmed by a 300L student,
+  // 3 December 2026. The phase timings below are written around that.
+  startsAfter: 'your 300 Level first-semester exams',
+  // Exact dates not yet announced for this set. { start, end } as 'YYYY-MM-DD' once confirmed.
   window: null,
 };
 
@@ -31,13 +35,13 @@ export const SIWES_PHASES = [
   {
     id: 'rules',
     title: 'Know the rules',
-    when: 'Now — about 6 months before you start',
-    monthsBefore: 6,
+    when: 'Now — at the start of the first semester',
+    monthsBefore: 3,
     steps: [
       {
         id: 'confirm-dates',
         title: 'Get your exact SIWES dates and duration',
-        detail: 'Ask your department SIWES coordinator or the SIWES Directorate when your set resumes, how long the attachment lasts, and the deadline for returning acceptance letters. Write the dates down — every other step counts back from them.',
+        detail: 'SIWES starts after your first-semester exams. Ask your department SIWES coordinator or the SIWES Directorate for the exact start date, how long the attachment lasts, and the deadline for returning acceptance letters. Write the dates down — every other step counts back from them.',
       },
       {
         id: 'ask-three-questions',
@@ -64,7 +68,7 @@ export const SIWES_PHASES = [
   {
     id: 'skills',
     title: 'Build practical skills',
-    when: '6 months to 1 month before — an 8 to 12 week sprint',
+    when: 'Through the first semester, alongside your classes',
     monthsBefore: 1,
     steps: [
       {
@@ -113,7 +117,7 @@ export const SIWES_PHASES = [
   {
     id: 'apply',
     title: 'Apply',
-    when: '4 months to 1 month before',
+    when: 'From the middle of the first semester — before exams take over',
     monthsBefore: 1,
     steps: [
       {
@@ -158,7 +162,7 @@ export const SIWES_PHASES = [
   {
     id: 'before',
     title: 'Before day one',
-    when: 'The last month',
+    when: 'Between your first-semester exams and day one',
     monthsBefore: 0,
     steps: [
       {
