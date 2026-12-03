@@ -48,6 +48,16 @@ describe('ClassNotes', () => {
     expect(view.container.querySelector('details b')).toBeNull();
   });
 
+  it('drops the previous course’s notes as soon as the course changes', async () => {
+    mocks.answer = { data: [{ id: 'n1', title: 'GST week 1', body: 'Text', published_at: '2026-12-02T10:00:00Z' }], error: null };
+    const view = render(<ClassNotes courseSlug="gst-111" department="general" />);
+    expect(await screen.findByText('GST week 1')).toBeInTheDocument();
+    mocks.answer = new Promise(() => {}); // the next course's request never answers
+    view.rerender(<ClassNotes courseSlug="cyb-222" department="cybersecurity" />);
+    expect(screen.queryByText('GST week 1')).not.toBeInTheDocument();
+    await waitFor(() => expect(mocks.calls).toHaveLength(2));
+  });
+
   it('renders nothing for a course without notes', async () => {
     const view = render(<ClassNotes courseSlug="cyb-222" department="cybersecurity" />);
     await waitFor(() => expect(mocks.calls).toHaveLength(1));

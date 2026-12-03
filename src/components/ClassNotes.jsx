@@ -20,7 +20,11 @@ import { supabase, isConfigured } from '../lib/supabase';
 const MISSING_VIEW = new Set(['PGRST205', '42P01']);
 
 export default function ClassNotes({ courseSlug, department }) {
-  const [state, setState] = useState({ status: 'loading', notes: [] });
+  // Tagged with the course it was loaded for, so moving to another course
+  // never shows the previous course's notes while the new ones load.
+  const key = `${courseSlug}|${department}`;
+  const [loaded, setLoaded] = useState({ key: null, status: 'loading', notes: [] });
+  const state = loaded.key === key ? loaded : { status: 'loading', notes: [] };
 
   useEffect(() => {
     if (!isConfigured) return undefined;
@@ -35,16 +39,16 @@ export default function ClassNotes({ courseSlug, department }) {
           .order('published_at', { ascending: false });
         if (!active) return;
         if (error) {
-          setState({ status: MISSING_VIEW.has(error.code) ? 'unavailable' : 'error', notes: [] });
+          setLoaded({ key, status: MISSING_VIEW.has(error.code) ? 'unavailable' : 'error', notes: [] });
           return;
         }
-        setState({ status: 'ready', notes: data ?? [] });
+        setLoaded({ key, status: 'ready', notes: data ?? [] });
       } catch {
-        if (active) setState({ status: 'error', notes: [] });
+        if (active) setLoaded({ key, status: 'error', notes: [] });
       }
     })();
     return () => { active = false; };
-  }, [courseSlug, department]);
+  }, [key, courseSlug, department]);
 
   if (state.status === 'error') {
     return <p role="status" className="mb-8 text-sm text-rust">Could not load the class notes for this course. Check your connection and reload.</p>;
