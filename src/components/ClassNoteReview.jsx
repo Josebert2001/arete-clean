@@ -14,28 +14,46 @@ import { rpcAction } from '../utils/rpcAction';
 // functions answer both, filtered by can_curate_class_notes()
 // (20261203050000_academic_aides.sql). Needs migrations 20261203010000 and
 // 20261203020000; hidden before the first, and says so before the second.
+//
+// Open reports (class_material_reports, 20261203060000) are shown where they
+// matter: on the waiting upload, on the note a reported file feeds, and — on
+// /aide only, since /admin has its own Reported materials panel — a short list
+// of the other reported files in the aide's courses. Reporters and their
+// free-text details are never shown here, and only an admin hides or removes
+// a file. Optional: without the migration the panel simply shows no reports.
 const missingFn = (e) => e?.code === 'PGRST202' || e?.code === '42883';
 const stripExt = (name) => String(name ?? '').replace(/\.[a-z0-9]+$/i, '');
 const STATUS_LABEL = { published: 'Published', withdrawn: 'Withdrawn', rejected: 'Rejected' };
+const REASON_LABEL = {
+  wrong: 'wrong or misleading', offensive: 'offensive', copyright: 'copyright',
+  personal_info: 'personal information', spam: 'spam', other: 'other',
+};
+const reasonText = (reasons) => String(reasons ?? '').split(', ').filter(Boolean)
+  .map((r) => REASON_LABEL[r] ?? r).join(', ');
+const reportCount = (n) => `${n} report${Number(n) === 1 ? '' : 's'}`;
 
 export default function ClassNoteReview({ asAdmin = false }) {
   const [candidates, setCandidates] = useState([]);
   const [notes, setNotes] = useState([]);
   const [reviewers, setReviewers] = useState(() => new Map());
+  const [reports, setReports] = useState([]);
   const [status, setStatus] = useState('loading');
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [candRes, notesRes] = await Promise.all([
+    const [candRes, notesRes, reportRes] = await Promise.all([
       supabase.rpc('admin_class_note_candidates'),
       supabase.rpc('admin_class_notes_overview'),
+      supabase.rpc('class_material_reports'),
     ]);
     if (missingFn(candRes.error)) { setStatus('missing'); return; }
     if (missingFn(notesRes.error)) { setStatus('upgrade'); return; }
     if (candRes.error || notesRes.error) { setStatus('error'); return; }
     setCandidates(candRes.data ?? []);
     setNotes(notesRes.data ?? []);
+    // Reports are extra context, never a reason to hide the queue itself.
+    setReports(reportRes.error ? [] : reportRes.data ?? []);
     setStatus('ready');
     if (asAdmin) {
       // Who made the last decision on each note, so an admin can find an
@@ -56,6 +74,24 @@ export default function ClassNoteReview({ asAdmin = false }) {
     }
     return [...byKey.values()];
   }, [candidates]);
+
+  // Reports keyed by upload, and gathered per note (a note may merge several
+  // reported uploads).
+  const { byMaterial, byNote, loose } = useMemo(() => {
+    const material = new Map(reports.map((r) => [r.material_id, r]));
+    const note = new Map();
+    for (const r of reports) {
+      if (!r.note_id) continue;
+      if (!note.has(r.note_id)) note.set(r.note_id, []);
+      note.get(r.note_id).push(r);
+    }
+    const waiting = new Set(candidates.map((c) => c.material_id));
+    return {
+      byMaterial: material,
+      byNote: note,
+      loose: reports.filter((r) => !r.note_id && !waiting.has(r.material_id)),
+    };
+  }, [reports, candidates]);
 
   async function act(name, args, failText) {
     setBusy(true);
@@ -86,17 +122,31 @@ export default function ClassNoteReview({ asAdmin = false }) {
     {status === 'ready' && (groups.length === 0
       ? <p className="text-sm text-coffee-700">Nothing waiting for review.</p>
       : <div className="space-y-5">
-        {groups.map(g => <CandidateGroup key={g.key} group={g} busy={busy}
+        {groups.map(g => <CandidateGroup key={g.key} group={g} busy={busy} reports={byMaterial}
           onPublish={(ids, title, body) => act('admin_publish_class_note', { p_material_ids: ids, p_title: title, p_body: body }, 'Could not publish these notes.')}
           onReject={(c) => act('admin_reject_class_note_candidate', { p_material_id: c.material_id }, 'Could not reject this upload.')} />)}
       </div>)}
     {status === 'ready' && notes.length > 0 && <>
       <h3 className="mb-2 mt-6 text-sm font-semibold text-ink">Reviewed ({notes.length})</h3>
       <ul className="divide-y divide-coffee-200 rounded-xl border border-coffee-200 bg-paper">
-        {notes.map(n => <ReviewedNote key={n.id} note={n} busy={busy} reviewer={reviewers.get(n.id)}
+        {notes.map(n => <ReviewedNote key={n.id} note={n} busy={busy} reviewer={reviewers.get(n.id)} reports={byNote.get(n.id)}
           onSave={(title, body) => act('admin_edit_class_note', { p_id: n.id, p_title: title, p_body: body }, 'Could not save these changes.')}
           onStatus={(next) => act('admin_set_class_note_status', { p_id: n.id, p_status: next }, 'Could not change these notes.')}
           onReopen={() => act('admin_reopen_class_note', { p_id: n.id }, 'Could not send these notes back to the queue.')} />)}
+      </ul>
+    </>}
+    {status === 'ready' && !asAdmin && loose.length > 0 && <>
+      <h3 className="mb-1 mt-6 text-sm font-semibold text-ink">Other reported files in your courses ({loose.length})</h3>
+      <p className="mb-2 text-xs text-coffee-600">
+        Not part of any class note. An admin decides whether to hide or remove these; three reports hide a file
+        automatically until then.
+      </p>
+      <ul className="divide-y divide-coffee-200 rounded-xl border border-coffee-200 bg-paper">
+        {loose.map(r => <li key={r.material_id} className="px-4 py-2 text-xs text-coffee-700">
+          <span className="font-medium text-ink">{r.course_code} · {r.display_name}</span>
+          {' · '}{reportCount(r.report_count)}: {reasonText(r.reasons)}
+          {r.moderation_status === 'hidden' && ' · hidden from students'}
+        </li>)}
       </ul>
     </>}
   </section>;
@@ -106,7 +156,7 @@ export default function ClassNoteReview({ asAdmin = false }) {
 // ticked ones. The text is rebuilt from the ticked uploads until the admin edits
 // it; after that a button rebuilds it on request, so edits are never lost to a
 // stray tick.
-function CandidateGroup({ group, busy, onPublish, onReject }) {
+function CandidateGroup({ group, busy, reports, onPublish, onReject }) {
   const { items, courseCode } = group;
   // null = the default: the oldest waiting upload. Reset to it after a publish,
   // since the uploads just published have left the queue.
@@ -144,6 +194,9 @@ function CandidateGroup({ group, busy, onPublish, onReject }) {
           <label htmlFor={boxId} className="flex-1 text-xs text-coffee-700">
             <span className="font-medium text-ink">Include {c.display_name}</span>
             {' · '}{new Date(c.uploaded_at).toLocaleDateString('en-GB')}{c.description ? ` · ${c.description}` : ''}
+            {reports.has(c.material_id) && <span className="mt-0.5 block font-medium text-rust">
+              Reported by students ({reportCount(reports.get(c.material_id).report_count)}: {reasonText(reports.get(c.material_id).reasons)}). Check it before publishing.
+            </span>}
             <span className="mt-0.5 block line-clamp-2 text-coffee-600">{c.extracted_text}</span>
           </label>
           <button type="button" disabled={busy} onClick={() => onReject(c)} aria-label={`Reject ${c.display_name}`}
@@ -172,7 +225,7 @@ function CandidateGroup({ group, busy, onPublish, onReject }) {
   </div>;
 }
 
-function ReviewedNote({ note: n, busy, reviewer, onSave, onStatus, onReopen }) {
+function ReviewedNote({ note: n, busy, reviewer, reports, onSave, onStatus, onReopen }) {
   const [editing, setEditing] = useState(null);
   const editable = n.status === 'published' || n.status === 'withdrawn';
   const titleId = `reviewed-title-${n.id}`;
@@ -201,6 +254,7 @@ function ReviewedNote({ note: n, busy, reviewer, onSave, onStatus, onReopen }) {
       </span>
     </div>
     {n.source_names && <p className="text-xs text-coffee-600">From {n.source_names}</p>}
+    {reports?.length > 0 && n.status !== 'rejected' && <NoteReports reports={reports} published={n.status === 'published'} />}
     {reviewer && <p className="text-xs text-coffee-600">
       Last changed by {reviewer.reviewer_name}{reviewer.reviewer_is_aide ? ' (academic aide)' : ''}
     </p>}
@@ -220,4 +274,18 @@ function ReviewedNote({ note: n, busy, reviewer, onSave, onStatus, onReopen }) {
       </div>
     </div>}
   </li>;
+}
+
+// What students reported about a note's source files, and what it means for
+// the note: a hidden source already keeps the note from students.
+function NoteReports({ reports, published }) {
+  const hidden = reports.some((r) => r.moderation_status === 'hidden');
+  const total = reports.reduce((sum, r) => sum + Number(r.report_count), 0);
+  const reasons = reasonText([...new Set(reports.flatMap((r) => String(r.reasons ?? '').split(', ')))].join(', '));
+  return <p role="note" className="mt-1 text-xs font-medium text-rust">
+    Students reported {reports.length === 1 ? 'a source file' : `${reports.length} source files`} ({reportCount(total)}: {reasons}).
+    {' '}{hidden
+      ? 'It is hidden while an admin checks it, so students cannot see this note.'
+      : published ? 'Fix the text, or withdraw the note until it is checked.' : 'Fix the text before republishing.'}
+  </p>;
 }

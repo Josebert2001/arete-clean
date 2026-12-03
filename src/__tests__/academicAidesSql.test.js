@@ -104,3 +104,47 @@ describe('20261203050000_academic_aides.sql', () => {
     expect(sql.trimEnd()).toMatch(/NOTIFY pgrst, 'reload schema';$/);
   });
 });
+
+describe('20261203060000_aide_queue_and_reports.sql', () => {
+  const q = readFileSync('supabase/migrations/20261203060000_aide_queue_and_reports.sql', 'utf8').replace(/--[^\n]*/g, '');
+  const body = (name) => {
+    const at = q.indexOf(`FUNCTION public.${name}(`);
+    expect(at, name).toBeGreaterThan(-1);
+    return q.slice(at, q.indexOf('$$;', at));
+  };
+
+  it('scopes both answers with the same helper as the review queue', () => {
+    const summary = body('class_notes_queue_summary');
+    expect(summary.match(/public\.can_curate_class_notes\(m\.department, m\.course_code\)/g)).toHaveLength(2);
+    expect(body('class_material_reports')).toMatch(/WHERE public\.can_curate_class_notes\(m\.department, m\.course_code\)/);
+  });
+
+  it('counts waiting uploads exactly as admin_class_note_candidates lists them', () => {
+    const summary = body('class_notes_queue_summary');
+    for (const filter of ['(m.uploaded_as_aide OR m.uploaded_as_rep)', 'm.extracted_text IS NOT NULL',
+      "m.moderation_status = 'visible'", 'NOT EXISTS (SELECT 1 FROM class_note_sources s WHERE s.material_id = m.id)']) {
+      expect(summary, filter).toContain(filter);
+    }
+  });
+
+  it('never returns who reported or what they wrote', () => {
+    const reports = body('class_material_reports');
+    const returns = reports.slice(reports.indexOf('RETURNS TABLE'), reports.indexOf('LANGUAGE'));
+    expect(returns).not.toMatch(/reporter|details|resolved_by|uploaded_by/);
+    expect(reports).not.toMatch(/r\.reporter|r\.details|uploaded_by/);
+    expect(reports).toMatch(/r\.resolved_at IS NULL/);
+  });
+
+  it('only reads: no writes, and nothing an aide could use to hide or remove a file', () => {
+    expect(q).not.toMatch(/\b(INSERT|UPDATE|DELETE|ALTER|DROP)\b/);
+    expect(q).not.toMatch(/moderate_material/);
+  });
+
+  it('pins search_path, revokes from PUBLIC, and reloads the schema', () => {
+    for (const name of ['class_notes_queue_summary', 'class_material_reports']) {
+      expect(body(name)).toMatch(/SECURITY DEFINER STABLE SET search_path = public, pg_temp/);
+      expect(q).toMatch(new RegExp(`REVOKE ALL ON FUNCTION public\\.${name}\\(\\) FROM PUBLIC;`));
+    }
+    expect(q.trimEnd()).toMatch(/NOTIFY pgrst, 'reload schema';$/);
+  });
+});

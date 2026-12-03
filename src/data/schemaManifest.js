@@ -406,6 +406,15 @@ export const SCHEMA_MANIFEST = [
       { kind: 'source', name: 'admin_publish_class_note', snippet: 'NOT public.can_curate_class_notes(department, course_code)' },
     ],
   },
+  {
+    file: '20261203060000_aide_queue_and_reports.sql', risk: 'feature',
+    what: 'Academic aides see what is waiting and what students reported in their courses',
+    missing: 'Aides get no waiting count in the menu and no reports beside their class notes.',
+    checks: [
+      { kind: 'function', name: 'class_notes_queue_summary' },
+      { kind: 'function', name: 'class_material_reports' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

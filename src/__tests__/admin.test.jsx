@@ -75,6 +75,7 @@ vi.mock('../lib/supabase', () => ({
       if (name === 'admin_set_academic_aide') return { data: [{ ok: true, message: args.p_level ? 'Now an academic aide.' : 'No longer an academic aide. Notes they published stay up.' }], error: null };
       if (name === 'admin_renew_academic_aide') return { data: [{ ok: true, message: 'Now an academic aide.' }], error: null };
       if (name === 'admin_class_note_reviewers') return { data: mocks.state.reviewers, error: null };
+      if (name === 'class_material_reports') return { data: mocks.state.classReports, error: null };
       if (name === 'admin_renew_course_rep') return { data: [{ ok: true, message: 'Now a course rep.' }], error: null };
       if (name === 'admin_list_invites') return { data: mocks.state.invites, error: null };
       if (name === 'admin_decide_invite') return { data: [{ ok: true, message: 'Approved.' }], error: null };
@@ -111,6 +112,7 @@ beforeEach(() => {
   mocks.state.aides = [];
   mocks.state.aidesMissing = false;
   mocks.state.reviewers = [];
+  mocks.state.classReports = [];
   mocks.state.classNotesMissing = false;
   mocks.state.classOverviewMissing = false;
   mocks.state.classCandidates = [{
@@ -462,5 +464,15 @@ describe('Admin page — academic aides', () => {
     render(<Admin />);
     expect(await screen.findByText('Last changed by Uduak Aide (academic aide)')).toBeInTheDocument();
     expect(mocks.state.rpcCalls.map((c) => c.name)).toContain('admin_class_note_reviewers');
+  });
+
+  it('flags a reported note for admins too, without repeating the Reported materials list', async () => {
+    mocks.state.classReports = [
+      { material_id: 'src-1', course_code: 'GST 111', display_name: 'gst-week1.jpg', moderation_status: 'visible', report_count: 1, reasons: 'wrong', note_id: 'note-1' },
+      { material_id: 'other', course_code: 'GST 111', display_name: 'other.pdf', moderation_status: 'visible', report_count: 1, reasons: 'spam', note_id: null },
+    ];
+    render(<Admin />);
+    expect(await screen.findByText(/Students reported a source file \(1 report: wrong or misleading\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/Other reported files in your courses/)).not.toBeInTheDocument();
   });
 });
