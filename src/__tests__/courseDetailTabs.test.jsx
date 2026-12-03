@@ -23,6 +23,7 @@ vi.mock('../components/CodeWalkthrough', () => ({ default: () => <div>WALKTHROUG
 vi.mock('../components/CourseQuiz', () => ({ default: () => <div>QUIZ BODY</div> }));
 vi.mock('../components/CourseExamPrep', () => ({ default: () => <div>EXAM BODY</div> }));
 vi.mock('../components/CourseMaterials', () => ({ default: () => <div>MATERIALS BODY</div> }));
+vi.mock('../components/ClassNotes', () => ({ default: ({ courseSlug, department }) => <div>CLASS NOTES {courseSlug} {department}</div> }));
 vi.mock('../components/CourseAIChat', () => ({ default: () => null }));
 vi.mock('../components/ExplainSelection', () => ({ default: ({ children }) => children }));
 
@@ -101,6 +102,27 @@ describe('course page tabs', () => {
     renderPage();
     expect(screen.queryByRole('button', { name: /^About this course/ })).not.toBeInTheDocument();
     expect(screen.getByText('MATERIALS BODY')).toBeInTheDocument();
+  });
+
+  it('shows class notes under Learn, after the lecture notes, for a course with notes', () => {
+    mocks.notes = [codeTopic];
+    renderPage();
+    const notes = screen.getByText('NOTES BODY');
+    const classNotes = screen.getByText('CLASS NOTES tst-101 cybersecurity');
+    expect(notes.compareDocumentPosition(classNotes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^About this course/ }));
+    expect(screen.queryByText(/CLASS NOTES/)).not.toBeInTheDocument();
+  });
+
+  it('shows class notes on a course with no lecture notes, which has no Learn tab', () => {
+    renderPage();
+    expect(screen.getAllByText('CLASS NOTES tst-101 cybersecurity')).toHaveLength(1);
+  });
+
+  it('reads a shared foundation course’s class notes from the general pool', () => {
+    mocks.course = { ...baseCourse, crossDepartmental: true };
+    renderPage();
+    expect(screen.getByText('CLASS NOTES tst-101 general')).toBeInTheDocument();
   });
 
   it('honours a tab remembered under the old six-tab layout', () => {

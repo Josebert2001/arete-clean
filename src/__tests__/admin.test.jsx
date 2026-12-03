@@ -72,6 +72,14 @@ vi.mock('../lib/supabase', () => ({
       if (name === 'admin_decide_invite') return { data: [{ ok: true, message: 'Approved.' }], error: null };
       if (name === 'admin_list_attendance_changes') return { data: mocks.state.changes, error: null };
       if (name === 'admin_list_removal_requests') return { data: mocks.state.removalRequests, error: mocks.state.removalListError };
+      if (name === 'admin_class_note_candidates') {
+        return mocks.state.classNotesMissing
+          ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
+          : { data: mocks.state.classCandidates, error: null };
+      }
+      if (name === 'admin_list_class_notes') return { data: mocks.state.classPublished, error: null };
+      if (name === 'admin_review_class_note') return { data: [{ ok: true, message: args.p_publish ? 'Published. Students on CYB 224 can read it now.' : 'Rejected. It will not be offered again.' }], error: null };
+      if (name === 'admin_withdraw_class_note') return { data: [{ ok: true, message: 'Withdrawn. Students no longer see these notes.' }], error: null };
       if (name === 'admin_decide_removal') return { data: [{ ok: true, message: args.p_approve ? 'Approved. Lecturer removed from the course.' : 'Removal request rejected.' }], error: null };
       return { data: null, error: null };
     },
@@ -85,6 +93,13 @@ beforeEach(() => {
   mocks.state.removalRequests = [];
   mocks.state.removalListError = null;
   mocks.state.reps = [];
+  mocks.state.classNotesMissing = false;
+  mocks.state.classCandidates = [{
+    material_id: 'mat-1', course_code: 'CYB 224', course_slug: 'cyb-224', department: 'cybersecurity',
+    display_name: 'week3-board.jpg', description: 'Board after lecture', extracted_text: 'Risk = threat x vulnerafility',
+    uploaded_at: '2026-12-01T10:00:00Z',
+  }];
+  mocks.state.classPublished = [{ id: 'note-1', course_code: 'GST 111', title: 'Week 1 summary', published_at: '2026-11-30T10:00:00Z' }];
   mocks.state.invites[0].is_reinstatement = false;
   mocks.state.billingError = null;
   mocks.state.billingReject = false;
@@ -266,5 +281,40 @@ describe('Admin page', () => {
     await waitFor(() => expect(screen.queryByText('Lecturer removal requests')).not.toBeInTheDocument());
     expect(await screen.findByText('Dr Ada')).toBeInTheDocument();
     expect(screen.getByText('Invite log')).toBeInTheDocument();
+  });
+
+  describe('class notes review', () => {
+    it('publishes a rep upload with the admin’s corrected title and text', async () => {
+      render(<Admin />);
+      const title = await screen.findByLabelText('Title');
+      expect(title).toHaveValue('week3-board');
+      const body = screen.getByLabelText(/Notes text/);
+      expect(body).toHaveValue('Risk = threat x vulnerafility');
+      fireEvent.change(title, { target: { value: 'Week 3 — Risk' } });
+      fireEvent.change(body, { target: { value: 'Risk = threat x vulnerability' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Publish to CYB 224' }));
+      await waitFor(() => expect(screen.getByText('Published. Students on CYB 224 can read it now.')).toBeInTheDocument());
+      expect(mocks.state.rpcCalls).toContainEqual({
+        name: 'admin_review_class_note',
+        args: { p_material_id: 'mat-1', p_title: 'Week 3 — Risk', p_body: 'Risk = threat x vulnerability', p_publish: true },
+      });
+    });
+
+    it('rejects a candidate and withdraws a published note', async () => {
+      render(<Admin />);
+      const panel = () => screen.getByRole('heading', { name: 'Class notes to review' }).closest('section');
+      await screen.findByRole('heading', { name: 'Class notes to review' });
+      fireEvent.click(await within(panel()).findByRole('button', { name: 'Reject' }));
+      await waitFor(() => expect(mocks.state.rpcCalls.some(c => c.name === 'admin_review_class_note' && c.args.p_publish === false)).toBe(true));
+      fireEvent.click(await within(panel()).findByRole('button', { name: 'Withdraw' }));
+      await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({ name: 'admin_withdraw_class_note', args: { p_id: 'note-1' } }));
+    });
+
+    it('hides the panel until the migration is applied', async () => {
+      mocks.state.classNotesMissing = true;
+      render(<Admin />);
+      await waitFor(() => expect(mocks.state.rpcCalls.some(c => c.name === 'admin_class_note_candidates')).toBe(true));
+      await waitFor(() => expect(screen.queryByText('Class notes to review')).not.toBeInTheDocument());
+    });
   });
 });

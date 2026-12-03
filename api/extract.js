@@ -86,6 +86,19 @@ function cleanLabel(value, max) {
     .slice(0, max);
 }
 
+// Collapse runs of spaces and tabs, but keep line breaks (at most one blank
+// line in a row). A course rep's upload can be published as class notes, and
+// an admin correcting OCR text cannot work on one 50,000-character line; the
+// tutor's sanitizeNoteBody() keeps newlines too.
+export function tidyText(raw) {
+  return String(raw)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export default async function handler(req, res) {
   applyApiHeaders(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -296,7 +309,7 @@ export default async function handler(req, res) {
   }
 
   if (text) {
-    text = text.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_CHARS) || null;
+    text = tidyText(text).slice(0, MAX_TEXT_CHARS) || null;
   }
 
   const name = cleanLabel(displayName, MAX_DISPLAY_NAME) || `Material.${pathExt}`;

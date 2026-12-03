@@ -96,6 +96,7 @@ export default function Admin() {
       <InviteLog version={version} onChange={changed} />
       <AttendanceChanges />
       <ReportedMaterials />
+      <ClassNoteReview />
       <BillingSummary />
     </div>
   );
@@ -841,6 +842,109 @@ function OfferingsPanel({ staff, version }) {
       )}
     </section>
   );
+}
+
+// Course reps' uploads (often OCR'd photos and scans) waiting to become class
+// notes. The admin fixes the text, then publishes or rejects; published notes
+// show on the course page at once (migration 20261203010000_class_notes.sql).
+// The panel hides itself until that migration is applied.
+function ClassNoteReview() {
+  const [candidates, setCandidates] = useState([]);
+  const [published, setPublished] = useState([]);
+  const [drafts, setDrafts] = useState({});
+  const [status, setStatus] = useState('loading');
+  const [message, setMessage] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const [candRes, pubRes] = await Promise.all([
+      supabase.rpc('admin_class_note_candidates'),
+      supabase.rpc('admin_list_class_notes'),
+    ]);
+    const missing = (e) => e?.code === 'PGRST202' || e?.code === '42883';
+    if (missing(candRes.error)) { setStatus('missing'); return; }
+    if (candRes.error || pubRes.error) { setStatus('error'); return; }
+    setCandidates(candRes.data ?? []);
+    setPublished(pubRes.data ?? []);
+    setStatus('ready');
+  }, []);
+  useEffect(() => { (async () => { await load(); })(); }, [load]);
+
+  const draftFor = (c) => drafts[c.material_id] ?? {
+    title: String(c.display_name ?? '').replace(/\.[a-z0-9]+$/i, ''),
+    body: c.extracted_text ?? '',
+  };
+  const edit = (c, field, value) => setDrafts(d => ({ ...d, [c.material_id]: { ...draftFor(c), [field]: value } }));
+
+  async function review(c, publish) {
+    setBusy(true);
+    setMessage(null);
+    const draft = draftFor(c);
+    const result = await rpcAction('admin_review_class_note', {
+      p_material_id: c.material_id, p_title: draft.title, p_body: draft.body, p_publish: publish,
+    }, 'Could not save this review.');
+    setMessage(result);
+    if (result.ok) setDrafts(d => { const { [c.material_id]: _done, ...rest } = d; return rest; });
+    setBusy(false);
+    await load();
+  }
+
+  async function withdraw(note) {
+    setBusy(true);
+    setMessage(await rpcAction('admin_withdraw_class_note', { p_id: note.id }, 'Could not withdraw these notes.'));
+    setBusy(false);
+    await load();
+  }
+
+  if (status === 'missing') return null;
+  return <section className="mt-10 rounded-2xl border border-coffee-200 bg-cream p-5 sm:p-6">
+    <h2 className="font-display text-xl font-bold text-ink">Class notes to review</h2>
+    <p className="mb-4 text-sm text-coffee-700">
+      Course reps&apos; uploads with readable text. Fix any OCR mistakes, give the notes a title, then publish them to the
+      course page or reject them. Students see that a rep shared them and an admin checked them, not that a lecturer did.
+    </p>
+    {message && <p role="status" className={`mb-3 text-sm ${message.ok ? 'text-moss' : 'text-rust'}`}>{message.text}</p>}
+    {status === 'loading' && <Loader2 className="h-5 w-5 animate-spin text-coffee-500" />}
+    {status === 'error' && <p className="text-sm text-rust">Could not load class notes. Please reload.</p>}
+    {status === 'ready' && (candidates.length === 0
+      ? <p className="text-sm text-coffee-700">Nothing waiting for review.</p>
+      : <ul className="space-y-4">
+        {candidates.map(c => {
+          const draft = draftFor(c);
+          const titleId = `class-note-title-${c.material_id}`;
+          const bodyId = `class-note-body-${c.material_id}`;
+          return <li key={c.material_id} className="rounded-xl border border-coffee-200 bg-paper p-4">
+            <p className="text-sm font-medium text-ink">{c.course_code} · {c.display_name}</p>
+            <p className="mb-3 text-xs text-coffee-600">
+              Uploaded {new Date(c.uploaded_at).toLocaleDateString('en-GB')}{c.description ? ` · ${c.description}` : ''}
+            </p>
+            <label htmlFor={titleId} className="mb-1 block text-xs font-medium text-coffee-700">Title</label>
+            <input id={titleId} type="text" maxLength={200} value={draft.title}
+              onChange={e => edit(c, 'title', e.target.value)}
+              className="mb-3 w-full rounded-lg border border-coffee-300 bg-cream px-3 py-2 text-sm text-ink" />
+            <label htmlFor={bodyId} className="mb-1 block text-xs font-medium text-coffee-700">Notes text (plain text; a blank line starts a new paragraph)</label>
+            <textarea id={bodyId} rows={10} maxLength={50000} value={draft.body}
+              onChange={e => edit(c, 'body', e.target.value)}
+              className="w-full rounded-lg border border-coffee-300 bg-cream px-3 py-2 font-mono text-xs leading-relaxed text-ink" />
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={() => review(c, true)}
+                className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-cream disabled:opacity-50">Publish to {c.course_code}</button>
+              <button type="button" disabled={busy} onClick={() => review(c, false)}
+                className="rounded-lg border border-coffee-300 px-3 py-1.5 text-xs font-medium text-coffee-700 hover:text-rust disabled:opacity-50">Reject</button>
+            </div>
+          </li>;
+        })}
+      </ul>)}
+    {status === 'ready' && published.length > 0 && <>
+      <h3 className="mb-2 mt-6 text-sm font-semibold text-ink">Published ({published.length})</h3>
+      <ul className="divide-y divide-coffee-200 rounded-xl border border-coffee-200 bg-paper">
+        {published.map(n => <li key={n.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+          <span className="text-sm text-ink">{n.course_code} · {n.title}</span>
+          <button type="button" disabled={busy} onClick={() => withdraw(n)} className="text-xs font-medium text-coffee-700 underline hover:text-rust">Withdraw</button>
+        </li>)}
+      </ul>
+    </>}
+  </section>;
 }
 
 function Alert({ children }) {

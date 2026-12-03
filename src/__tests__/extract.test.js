@@ -37,7 +37,7 @@ vi.mock('pdf-parse', () => ({
   },
 }));
 
-import handler from '../../api/extract.js';
+import handler, { tidyText } from '../../api/extract.js';
 
 afterAll(() => {
   if (mocks.originalUrl === undefined) delete process.env.VITE_SUPABASE_URL;
@@ -284,7 +284,8 @@ describe('POST /api/extract', () => {
   });
 
   it.each([
-    ['txt', 'Raw   text\nfrom storage', 'Raw text from storage'],
+    // Spaces collapse; line breaks survive, for an admin turning it into class notes.
+    ['txt', 'Raw   text\nfrom storage', 'Raw text\nfrom storage'],
     ['docx', 'document bytes', 'Word text'],
     ['pdf', 'PDF bytes', 'PDF text'],
   ])('extracts .%s from verified storage bytes', async (ext, content, expected) => {
@@ -599,5 +600,15 @@ describe('POST /api/extract — course rep badge', () => {
     expect(res.body.asRep).toBe(false);
     expect(insert).toHaveBeenCalledTimes(2);
     expect(insert.mock.calls[1][0]).not.toHaveProperty('uploaded_as_rep');
+  });
+});
+
+describe('tidyText', () => {
+  it('collapses spaces and tabs, trims each line, and keeps line breaks', () => {
+    expect(tidyText('  Week 1  \r\n  Topic:\t  CIA   triad \n - Confidentiality  ')).toBe('Week 1\nTopic: CIA triad\n- Confidentiality');
+  });
+
+  it('keeps one blank line between paragraphs at most', () => {
+    expect(tidyText('Para one\n\n\n\n\nPara two\r\r\rPara three')).toBe('Para one\n\nPara two\n\nPara three');
   });
 });

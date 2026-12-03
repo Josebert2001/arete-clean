@@ -15,6 +15,7 @@ import { useReadingProgress } from '../components/useReadingProgress';
 import CourseQuiz from '../components/CourseQuiz';
 import CourseExamPrep from '../components/CourseExamPrep';
 import CourseMaterials from '../components/CourseMaterials';
+import ClassNotes from '../components/ClassNotes';
 import CourseAIChat from '../components/CourseAIChat';
 import ExplainSelection from '../components/ExplainSelection';
 import Breadcrumbs from '../components/Breadcrumbs';
@@ -208,6 +209,11 @@ export default function CourseDetail() {
   // "Practicals only" needs the notes loaded and at least one listing in them;
   // until then (or if there are none) Learn shows the notes in reading order.
   const showWalkthrough = activeTab === 'walkthrough' && codeTopics.length > 0;
+
+  // One element, rendered in Learn or About (see below) — never both at once.
+  const classNotes = (
+    <ClassNotes courseSlug={slug} department={materialsDepartmentFor(course, department?.slug)} />
+  );
 
   const tabs = [
     ...(hasNotes ? [{
@@ -412,6 +418,11 @@ export default function CourseDetail() {
         </div>
       )}
 
+      {/* Learn → class notes from a course rep, after the lecturer's notes and
+          kept visually separate from them. A course without lecture notes has
+          no Learn tab, so About carries them there instead. */}
+      {activeGroup === 'learn' && !showWalkthrough && hasNotes && classNotes}
+
       {/* Learn → Practicals only */}
       {activeTab === 'walkthrough' && notesStatus === 'loading' && (
         <div role="status" className="bg-paper border border-coffee-200 rounded-2xl p-6 sm:p-8 mb-8 space-y-3 animate-pulse">
@@ -448,6 +459,7 @@ export default function CourseDetail() {
       {/* About this course: outline and resources, then students' uploads */}
       {activeGroup === 'about' && (
       <>
+      {!hasNotes && classNotes}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
         {/* Left column — Topics */}
