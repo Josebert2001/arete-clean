@@ -215,6 +215,8 @@ describe('findCourseBySlug — upload target resolution', () => {
     expect(course).not.toBeNull();
     expect(course.code).toBe('CYB 222');
     expect(course.slug).toBe('cyb-222');
+    // The rep badge matches this against a rep's '200L' appointment.
+    expect(course.level).toBe(200);
   });
 
   it('pools a cross-departmental course into the shared materials pool', () => {

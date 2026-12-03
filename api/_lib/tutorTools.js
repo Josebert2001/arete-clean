@@ -202,22 +202,36 @@ export function buildTutorTools(student, departmentSlug) {
         // department's notes for a course that merely shares a code. A thrown
         // rejection must not kill the model's text stream — on any failure,
         // fall back to the outline.
+        //
+        // Read through course_materials_visible, the same view the course page
+        // lists from. It is granted to `authenticated` and already drops files
+        // an admin has hidden. The base table used to be queried with a
+        // moderation_status filter instead, but `authenticated` holds SELECT on
+        // a fixed column list that does not include moderation_status, and
+        // Postgres needs SELECT on every column a WHERE clause names — so that
+        // query could fail with a permission error, which returned the bare
+        // outline and silently dropped every uploaded note.
+        //
+        // Course-rep uploads come first (20261203000000_material_rep_badge.sql),
+        // then newest. Until that migration is applied the column is missing,
+        // so retry with the plain newest-first order rather than lose the notes.
         let data;
         try {
-          const lookup = (filterVisible) => {
-            let query = db.from('course_materials')
-              .select('display_name, description, extracted_text')
+          const lookup = (repFirst) => {
+            let query = db.from('course_materials_visible')
+              .select(repFirst ? 'display_name, description, extracted_text, uploaded_as_rep' : 'display_name, description, extracted_text')
               .eq('course_code', canonicalCode)
-              .eq('department', materialsDepartment);
-            if (filterVisible) query = query.eq('moderation_status', 'visible');
-            return query.not('extracted_text', 'is', null)
-              .order('uploaded_at', { ascending: false }).limit(MAX_NOTES);
+              .eq('department', materialsDepartment)
+              .not('extracted_text', 'is', null);
+            if (repFirst) query = query.order('uploaded_as_rep', { ascending: false });
+            return query.order('uploaded_at', { ascending: false }).limit(MAX_NOTES);
           };
           let result = await lookup(true);
-          // The column arrives in a manually applied migration. Until then,
-          // retain the old lookup instead of withholding all course notes.
           if (result.error?.code === '42703' || result.error?.code === 'PGRST204') result = await lookup(false);
-          if (result.error) return outline;
+          if (result.error) {
+            console.error('getCourseOutline note lookup failed:', result.error);
+            return outline;
+          }
           data = result.data;
         } catch (err) {
           console.error('getCourseOutline note lookup error:', err);
@@ -235,7 +249,12 @@ export function buildTutorTools(student, departmentSlug) {
             const clean = sanitizeNoteBody(m.extracted_text);
             const body = clean.slice(0, MAX_NOTE_CHARS);
             const truncated = clean.length > MAX_NOTE_CHARS ? ' [truncated]' : '';
-            return `=== Student-submitted, unreviewed uploaded note: ${label}${truncated} ===\n${body}`;
+            // A rep's upload is still a student's, and still unreviewed by a
+            // lecturer — the label says who shared it, not that it is correct.
+            const source = m.uploaded_as_rep
+              ? 'Shared by the class course rep, unreviewed'
+              : 'Student-submitted, unreviewed';
+            return `=== ${source} uploaded note: ${label}${truncated} ===\n${body}`;
           })
           .join('\n\n');
 

@@ -322,25 +322,60 @@ export default async function handler(req, res) {
     return res.status(409).json({ error: 'This upload changed while it was being registered. Please upload it again.' });
   }
 
+  // Course-rep badge. Asked on the uploader's OWN token, so is_rep_for() sees
+  // their auth.uid() and the current academic session — nothing here comes
+  // from the body. A rep is appointed for a department + level, so the badge
+  // needs both: the uploader's profile department (which also chose the
+  // catalogue the course was found in) and the course's own catalogue level.
+  // Fails closed: the badge is a trust claim, so any doubt means no badge,
+  // never a failed upload.
+  let uploadedAsRep = false;
+  if (departmentSlug !== 'general' && Number.isInteger(course.level)) {
+    try {
+      const { data, error } = await student.db.rpc('is_rep_for', {
+        p_department: departmentSlug,
+        p_level: `${course.level}L`,
+      });
+      if (error) console.error('extract: rep check failed, uploading without the badge:', error);
+      else uploadedAsRep = data === true;
+    } catch (err) {
+      console.error('extract: rep check failed, uploading without the badge:', err);
+    }
+  }
+
   // Service-role, because `authenticated` no longer has INSERT on this table —
   // that revocation is the whole point. Every value below is either derived here
   // or already sanitised; nothing is passed through from the body untouched.
-  const { data: inserted, error: insertError } = await db
+  const row = {
+    course_code: course.code,
+    course_slug: course.slug,
+    department: course.materialsDepartment,
+    display_name: name,
+    file_path: filePath,
+    file_size: size,
+    file_type: pathExt,
+    description: desc,
+    uploaded_by: student.user.id,
+    extracted_text: text,
+  };
+  // Only sent when TRUE: the column defaults to FALSE, so an ordinary upload
+  // never depends on 20261203000000_material_rep_badge.sql having been applied.
+  if (uploadedAsRep) row.uploaded_as_rep = true;
+  const insertRow = (values) => db
     .from('course_materials')
-    .insert({
-      course_code: course.code,
-      course_slug: course.slug,
-      department: course.materialsDepartment,
-      display_name: name,
-      file_path: filePath,
-      file_size: size,
-      file_type: pathExt,
-      description: desc,
-      uploaded_by: student.user.id,
-      extracted_text: text,
-    })
+    .insert(values)
     .select('id, display_name, file_path, file_size, file_type, description, uploaded_at')
     .single();
+
+  let { data: inserted, error: insertError } = await insertRow(row);
+  // A rep's upload on a database without the badge column yet: register the
+  // file without the badge rather than refusing it. PGRST204 is PostgREST's
+  // "column not in the schema cache".
+  if (insertError && uploadedAsRep && (insertError.code === 'PGRST204' || insertError.code === '42703')) {
+    const { uploaded_as_rep: _badge, ...withoutBadge } = row;
+    uploadedAsRep = false;
+    ({ data: inserted, error: insertError } = await insertRow(withoutBadge));
+  }
 
   if (insertError) {
     if (insertError.code === '23505') {
@@ -350,5 +385,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not save the material. Please try again.' });
   }
 
-  return res.status(200).json({ material: inserted, extracted: Boolean(text), ocr: ocrUsed, ocrSkipped });
+  return res.status(200).json({ material: inserted, extracted: Boolean(text), ocr: ocrUsed, ocrSkipped, asRep: uploadedAsRep });
 }

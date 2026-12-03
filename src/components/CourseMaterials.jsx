@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   Upload, FileText, Image as ImageIcon, Download,
-  X, CheckCircle2, AlertCircle, Loader2, Paperclip, Trash2,
+  X, CheckCircle2, AlertCircle, Loader2, Paperclip, Trash2, BadgeCheck,
 } from 'lucide-react';
 import { supabase, isConfigured, getAccessToken } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -52,6 +52,14 @@ function FileIcon({ type, className }) {
 // for a database where that migration has not been applied yet — there the
 // bucket is still public and signing someone else's file is refused. Once the
 // bucket is private the fallback simply stops resolving, which is the point.
+const MATERIAL_COLUMNS = 'id, display_name, file_path, file_size, file_type, description, uploaded_at, uploaded_by_me';
+
+// Course-rep uploads first, otherwise keeping the newest-first order the query
+// returned (Array.prototype.sort is stable).
+function repFirst(list) {
+  return [...list].sort((a, b) => Number(Boolean(b.uploaded_as_rep)) - Number(Boolean(a.uploaded_as_rep)));
+}
+
 // What the uploader is told about a photo or scan after registration
 // (api/extract.js reports `ocr` / `ocrSkipped`). Nothing for an ordinary file.
 function ocrNote(payload) {
@@ -136,15 +144,22 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
     // correlated to a student. "Is this mine?" is answered by uploaded_by_me,
     // a boolean the view computes against auth.uid() without exposing the id.
     try {
-      const { data, error: fetchError } = await supabase
+      const fetchList = (columns) => supabase
         .from('course_materials_visible')
-        .select('id, display_name, file_path, file_size, file_type, description, uploaded_at, uploaded_by_me')
+        .select(columns)
         .eq('course_slug', courseSlug)
         .eq('department', department)
         .order('uploaded_at', { ascending: false });
+      let { data, error: fetchError } = await fetchList(`${MATERIAL_COLUMNS}, uploaded_as_rep`);
+      // uploaded_as_rep arrives in a hand-applied migration
+      // (20261203000000_material_rep_badge.sql). Until then the view has no such
+      // column and the whole select fails — list the files without badges.
+      if (fetchError?.code === '42703' || fetchError?.code === 'PGRST204') {
+        ({ data, error: fetchError } = await fetchList(MATERIAL_COLUMNS));
+      }
       if (generation !== requestGeneration.current || !isCurrentCourse(courseSlug, department)) return;
       setLoadError(fetchError ? 'Could not load shared materials. Check your connection and try again.' : '');
-      setMaterials(data ?? []);
+      setMaterials(repFirst(data ?? []));
     } catch {
       if (generation !== requestGeneration.current || !isCurrentCourse(courseSlug, department)) return;
       setLoadError('Could not load shared materials. Check your connection and try again.');
@@ -298,7 +313,10 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
 
       if (isCurrentCourse(uploadCourseSlug, uploadDepartment)) {
         setDone(true);
-        setDoneNote(ocrNote(payload));
+        setDoneNote([
+          payload?.asRep ? 'It carries your course rep badge and is listed first.' : '',
+          ocrNote(payload),
+        ].filter(Boolean).join(' '));
         setFile(null);
         setDesc('');
         setShowForm(false);
@@ -609,7 +627,14 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
 
                 {/* Name + description */}
                 <p className="text-sm font-semibold leading-snug text-ink line-clamp-2">{m.display_name}</p>
-                <span className="mt-1 text-[11px] text-rust">Student upload · not reviewed</span>
+                {m.uploaded_as_rep ? (
+                  <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-moss">
+                    <BadgeCheck size={12} aria-hidden="true" />
+                    <span><span className="font-semibold">Shared by a course rep</span> · not reviewed by a lecturer</span>
+                  </span>
+                ) : (
+                  <span className="mt-1 text-[11px] text-rust">Student upload · not reviewed</span>
+                )}
                 {m.description && (
                   <p className="mt-1 text-xs leading-relaxed text-coffee-600 line-clamp-2">
                     {m.description}
