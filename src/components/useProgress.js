@@ -167,8 +167,8 @@ export function progressFingerprint(p) {
 // differs from what the cloud already holds. Used by timestamped records, so a
 // device that has been open for hours cannot overwrite ticks another device
 // made in the meantime: it merges them in first. Returns the merged record, or
-// null when the read failed (local state is then left untouched and the next
-// change or refocus tries again).
+// null when the read or the write failed (local state is then left untouched
+// and the next change, refocus or reconnect tries again).
 export async function pullMergePush(client, userId, storageKey, local) {
   const { data, error } = await client
     .from('user_progress')
@@ -189,7 +189,10 @@ export async function pullMergePush(client, userId, storageKey, local) {
       { user_id: userId, storage_key: storageKey, progress: merged, updated_at: new Date().toISOString() },
       { onConflict: 'user_id,storage_key' }
     );
-  if (writeError) console.warn('Progress cloud sync failed:', writeError.message);
+  if (writeError) {
+    console.warn('Progress cloud sync failed:', writeError.message);
+    return null;
+  }
   return merged;
 }
 
@@ -242,12 +245,14 @@ export function useProgress(storageKey = 'cos222-progress-v1', { timestamped = f
     pending.current = false;
     pullMergePush(supabase, user.id, storageKey, latest.current).then(merged => {
       if (!merged) return;
-      lastSynced.current = progressFingerprint(merged);
+      // Remembered per user and key: a fingerprint from another account or
+      // another record must never make a real change look already synced.
+      lastSynced.current = { key: syncKey, fp: progressFingerprint(merged) };
       if (progressFingerprint(merged) !== progressFingerprint(latest.current)) {
         setProgress(current => mergeProgress(current, merged));
       }
     });
-  }, [timestamped, user, storageKey]);
+  }, [timestamped, user, storageKey, syncKey]);
 
   // Pull cloud progress once per user/track and merge it into local state.
   useEffect(() => {
@@ -275,7 +280,7 @@ export function useProgress(storageKey = 'cos222-progress-v1', { timestamped = f
   useEffect(() => {
     if (!user || !supabase || !storageKey || pulledKey !== syncKey) return;
     if (timestamped) {
-      if (progressFingerprint(progress) === lastSynced.current) return;
+      if (lastSynced.current?.key === syncKey && progressFingerprint(progress) === lastSynced.current.fp) return;
       pending.current = true;
       const timer = setTimeout(syncNow, 1000);
       return () => clearTimeout(timer);
@@ -364,7 +369,14 @@ export function useProgress(storageKey = 'cos222-progress-v1', { timestamped = f
     setProgress(p => ({ ...p, items: applyReviews(p.items, outcomes) }));
   };
 
-  const reset = () => setProgress({ completedModules: [], quizScores: {} });
+  // A timestamped record records every cleared tick as a newer untick, so the
+  // reset wins over the cloud copy instead of being merged straight back.
+  const reset = () => setProgress(p => {
+    if (!timestamped) return { completedModules: [], quizScores: {} };
+    const t = Date.now();
+    const ids = new Set([...p.completedModules, ...Object.keys(p.marks || {})]);
+    return { completedModules: [], quizScores: {}, marks: Object.fromEntries([...ids].map(id => [id, { d: 0, t }])) };
+  });
 
   const isComplete = (moduleId) => progress.completedModules.includes(moduleId);
 

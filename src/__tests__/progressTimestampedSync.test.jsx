@@ -4,7 +4,7 @@ import { mergeProgress, progressFingerprint, sanitizeProgress, useProgress } fro
 
 // An in-memory user_progress table standing in for Supabase, so two "devices"
 // can be played out against one cloud row.
-const cloud = vi.hoisted(() => ({ rows: {}, writes: 0 }));
+const cloud = vi.hoisted(() => ({ rows: {}, writes: 0, failWrites: false }));
 
 vi.mock('../lib/supabase', () => {
   const table = () => {
@@ -17,6 +17,7 @@ vi.mock('../lib/supabase', () => {
         return { data: row ? { progress: structuredClone(row) } : null, error: null };
       },
       upsert: async (row) => {
+        if (cloud.failWrites) return { error: { message: 'offline' } };
         cloud.writes += 1;
         cloud.rows[`${row.user_id}:${row.storage_key}`] = structuredClone(row.progress);
         return { error: null };
@@ -38,6 +39,8 @@ beforeEach(() => {
   localStorage.clear();
   cloud.rows = {};
   cloud.writes = 0;
+  cloud.failWrites = false;
+  vi.restoreAllMocks();
 });
 
 describe('timestamped marks: sanitize and merge', () => {
@@ -127,5 +130,28 @@ describe('useProgress({ timestamped: true }) against the cloud', () => {
     await waitFor(() => expect(result.current.isComplete('a')).toBe(true), WAIT);
     await new Promise(r => setTimeout(r, 1300));
     expect(cloud.writes).toBe(0);
+  });
+
+  it('retries a failed save when the connection comes back', async () => {
+    cloud.failWrites = true;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = renderHook(() => useProgress(KEY, opts));
+    await new Promise(r => setTimeout(r, 50));
+    act(() => result.current.markComplete('a'));
+    await new Promise(r => setTimeout(r, 1300));
+    expect(row()).toBeUndefined();
+
+    cloud.failWrites = false;
+    act(() => window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(row()?.completedModules).toEqual(['a']), WAIT);
+  });
+
+  it('a reset sticks instead of being merged back from the cloud', async () => {
+    cloud.rows[`u1:${KEY}`] = { completedModules: ['a', 'b'], quizScores: {}, marks: { a: { d: 1, t: 100 }, b: { d: 1, t: 100 } } };
+    const { result } = renderHook(() => useProgress(KEY, opts));
+    await waitFor(() => expect(result.current.isComplete('b')).toBe(true), WAIT);
+    act(() => result.current.reset());
+    await waitFor(() => expect(row().completedModules).toEqual([]), WAIT);
+    expect(result.current.isComplete('a')).toBe(false);
   });
 });
