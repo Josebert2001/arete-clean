@@ -24,6 +24,7 @@ import {
   GUIDANCE_MODES, buildMissionSteps, visibleSteps, countableSteps, stepId,
   levelLabel, timeLabel, proofLines, kindLabel, buildWriteup, NOTE_MAX_CHARS,
 } from '../utils/missionSteps';
+import { downloadText } from '../utils/downloadText';
 
 // Step ticks get their own user_progress row (like lecture-note reading), so
 // they sync across devices with no migration and never touch a track's own
@@ -85,15 +86,6 @@ function StepNote({ stepKey, prompt, value, onChange }) {
       </p>
     </div>
   );
-}
-
-function downloadText(filename, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 export default function TrackModuleDetail() {
