@@ -132,11 +132,15 @@ export function mergeProgress(local, cloud) {
 
   // Timestamped ticks: the newer mark for an id wins, whichever device made it,
   // and decides that id's place in completedModules. Ids with no mark keep the
-  // plain union above.
+  // plain union above. On an exact tie the untick wins, so the result does not
+  // depend on which side is "local" and two devices settle on the same answer.
   if (local?.marks || cloud?.marks) {
     const marks = { ...(cloud.marks || {}) };
     for (const [id, mark] of Object.entries(local.marks || {})) {
-      if (!marks[id] || (mark?.t || 0) >= (marks[id]?.t || 0)) {
+      const other = marks[id];
+      const t = mark?.t || 0;
+      const otherT = other?.t || 0;
+      if (!other || t > otherT || (t === otherT && mark.d < other.d)) {
         marks[id] = mark;
       }
     }
@@ -163,37 +167,88 @@ export function progressFingerprint(p) {
   });
 }
 
+// How many times a sync re-reads and re-merges after losing a race to another
+// device's write before giving up until the next change, refocus or reconnect.
+const MAX_SYNC_ATTEMPTS = 4;
+
 // Read the cloud row, merge it with local, and write the result back only if it
 // differs from what the cloud already holds. Used by timestamped records, so a
 // device that has been open for hours cannot overwrite ticks another device
-// made in the meantime: it merges them in first. Returns the merged record, or
-// null when the read or the write failed (local state is then left untouched
-// and the next change, refocus or reconnect tries again).
+// made in the meantime: it merges them in first.
+//
+// The write is a compare-and-swap on `updated_at`: it only lands if the row
+// still carries the `updated_at` that was read. Without that, two devices that
+// read the same row in the same save window would each write their own merge,
+// and the later write would silently drop the other device's tick. A lost race
+// shows up as an update matching no row (or, for a row that did not exist yet,
+// a unique violation on insert); the loop then re-reads and merges again. No
+// migration is needed: `updated_at` is written by the client on every save.
+//
+// Returns the merged record, or null when a read or write failed or the race
+// kept being lost (local state is then left untouched and the next change,
+// refocus or reconnect tries again).
 export async function pullMergePush(client, userId, storageKey, local) {
-  const { data, error } = await client
-    .from('user_progress')
-    .select('progress')
-    .eq('user_id', userId)
-    .eq('storage_key', storageKey)
-    .maybeSingle();
-  if (error) {
-    console.warn('Progress cloud sync failed:', error.message);
-    return null;
+  for (let attempt = 0; attempt < MAX_SYNC_ATTEMPTS; attempt++) {
+    const { data, error } = await client
+      .from('user_progress')
+      .select('progress, updated_at')
+      .eq('user_id', userId)
+      .eq('storage_key', storageKey)
+      .maybeSingle();
+    if (error) {
+      console.warn('Progress cloud sync failed:', error.message);
+      return null;
+    }
+    const cloud = data?.progress ? sanitizeProgress(data.progress) : null;
+    const merged = mergeProgress(local, cloud);
+    if (cloud && progressFingerprint(merged) === progressFingerprint(cloud)) return merged;
+
+    const updatedAt = new Date().toISOString();
+    if (!data) {
+      const { error: insertError } = await client
+        .from('user_progress')
+        .insert({ user_id: userId, storage_key: storageKey, progress: merged, updated_at: updatedAt });
+      if (insertError?.code === '23505') continue; // another device created the row first
+      if (insertError) {
+        console.warn('Progress cloud sync failed:', insertError.message);
+        return null;
+      }
+      return merged;
+    }
+
+    let update = client
+      .from('user_progress')
+      .update({ progress: merged, updated_at: updatedAt })
+      .eq('user_id', userId)
+      .eq('storage_key', storageKey);
+    update = data.updated_at == null
+      ? update.is('updated_at', null)
+      : update.eq('updated_at', data.updated_at);
+    const { data: written, error: updateError } = await update.select('storage_key');
+    if (updateError) {
+      console.warn('Progress cloud sync failed:', updateError.message);
+      return null;
+    }
+    if (written?.length) return merged;
+    // No row matched: another device wrote since the read. Merge again.
   }
-  const cloud = data?.progress ? sanitizeProgress(data.progress) : null;
-  const merged = mergeProgress(local, cloud);
-  if (cloud && progressFingerprint(merged) === progressFingerprint(cloud)) return merged;
-  const { error: writeError } = await client
-    .from('user_progress')
-    .upsert(
-      { user_id: userId, storage_key: storageKey, progress: merged, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id,storage_key' }
-    );
-  if (writeError) {
-    console.warn('Progress cloud sync failed:', writeError.message);
-    return null;
+  console.warn('Progress cloud sync failed: the record kept changing on another device; will retry later.');
+  return null;
+}
+
+// The time stamped on a new tick, untick or reset. Never earlier than one past
+// the newest mark this device already holds, which includes every mark merged
+// in from the cloud. Device clocks are not trusted to agree: an untick made on
+// a phone whose clock runs an hour slow, after it has synced a tick from a
+// laptop, must still beat that tick. Taking the max makes any change made
+// after seeing another device's change order after it (a Lamport clock), and
+// falls back to the wall clock only for edits neither device had seen yet.
+export function nextMarkTime(marks) {
+  let newest = 0;
+  for (const mark of Object.values(marks || {})) {
+    if (finite(mark?.t) && mark.t > newest) newest = mark.t;
   }
-  return merged;
+  return Math.max(Date.now(), newest + 1);
 }
 
 // Attach `marks` only when there are some, so untimestamped records never grow
@@ -337,7 +392,7 @@ export function useProgress(storageKey = 'cos222-progress-v1', { timestamped = f
   }, [progress, storageKey, loadedKey]);
 
   const mark = (p, moduleId, done) =>
-    timestamped ? { ...p.marks, [moduleId]: { d: done ? 1 : 0, t: Date.now() } } : p.marks;
+    timestamped ? { ...p.marks, [moduleId]: { d: done ? 1 : 0, t: nextMarkTime(p.marks) } } : p.marks;
 
   const markComplete = (moduleId) => {
     setProgress(p => p.completedModules.includes(moduleId)
@@ -373,7 +428,7 @@ export function useProgress(storageKey = 'cos222-progress-v1', { timestamped = f
   // reset wins over the cloud copy instead of being merged straight back.
   const reset = () => setProgress(p => {
     if (!timestamped) return { completedModules: [], quizScores: {} };
-    const t = Date.now();
+    const t = nextMarkTime(p.marks);
     const ids = new Set([...p.completedModules, ...Object.keys(p.marks || {})]);
     return { completedModules: [], quizScores: {}, marks: Object.fromEntries([...ids].map(id => [id, { d: 0, t }])) };
   });
