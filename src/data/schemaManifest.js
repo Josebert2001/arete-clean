@@ -404,6 +404,8 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'can_curate_class_notes' },
       { kind: 'column', table: 'public.course_materials', column: 'uploaded_as_aide' },
       { kind: 'source', name: 'admin_publish_class_note', snippet: 'NOT public.can_curate_class_notes(department, course_code)' },
+      { kind: 'source', name: 'can_curate_class_notes', snippet: 'NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = a.user_id)' },
+      { kind: 'source', name: 'admin_set_role', snippet: 'This person is an academic aide.' },
     ],
   },
   {

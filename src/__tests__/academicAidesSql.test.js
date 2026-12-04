@@ -18,7 +18,7 @@ const REVIEW_FUNCTIONS = [
 ];
 const DEFINERS = [
   'is_aide_for', 'can_curate_class_notes', 'admin_set_academic_aide', 'admin_list_academic_aides',
-  'admin_renew_academic_aide', 'admin_class_note_reviewers', ...REVIEW_FUNCTIONS,
+  'admin_renew_academic_aide', 'admin_class_note_reviewers', 'admin_set_role', ...REVIEW_FUNCTIONS,
 ];
 
 describe('20261203050000_academic_aides.sql', () => {
@@ -47,6 +47,22 @@ describe('20261203050000_academic_aides.sql', () => {
     expect(scope).toMatch(/a\.user_id = auth\.uid\(\)/);
     expect(scope).toMatch(/c\.course_code = p_course_code/);
     expect(scope).toMatch(/p_department IN \(a\.department, 'general'\)/);
+  });
+
+  it('never treats staff as an aide, even with an aide row left over', () => {
+    expect(fn('is_aide_for')).toMatch(/AND NOT EXISTS \(SELECT 1 FROM user_roles r WHERE r\.user_id = auth\.uid\(\)\)/);
+    expect(fn('can_curate_class_notes')).toMatch(/AND NOT EXISTS \(SELECT 1 FROM user_roles r WHERE r\.user_id = a\.user_id\)\);/);
+  });
+
+  it('refuses to make a sitting aide staff, as it refuses a sitting rep', () => {
+    const role = fn('admin_set_role');
+    expect(role).toMatch(/IF NOT is_admin\(\) THEN/);
+    expect(role).toMatch(/IF EXISTS \(SELECT 1 FROM course_reps WHERE user_id = p_user_id\) THEN/);
+    const aide = role.indexOf('IF EXISTS (SELECT 1 FROM academic_aides WHERE user_id = p_user_id) THEN');
+    expect(aide).toBeGreaterThan(-1);
+    expect(aide).toBeLessThan(role.indexOf('INSERT INTO user_roles'));
+    // Removing a role still works for anyone.
+    expect(role.indexOf("'Role removed.'")).toBeLessThan(aide);
   });
 
   it('only lets an admin appoint, and never a lecturer, an admin or foundation mode', () => {

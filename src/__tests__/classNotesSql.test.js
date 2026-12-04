@@ -25,6 +25,13 @@ describe('20261203010000_class_notes.sql', () => {
     expect(view).toMatch(/n\.status = 'published' AND m\.moderation_status = 'visible'/);
   });
 
+  it('never puts the one-source view back over the later every-source one on a re-run', () => {
+    const guard = sql.indexOf("IF to_regclass('public.class_note_sources') IS NULL THEN");
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(sql.indexOf('CREATE OR REPLACE VIEW public.class_notes_published'));
+    expect(sql.indexOf('END IF;', guard)).toBeGreaterThan(sql.indexOf('CREATE OR REPLACE VIEW public.class_notes_published'));
+  });
+
   it('deletes a note with its source upload, so account deletion removes it', () => {
     expect(sql).toMatch(/material_id\s+UUID\s+NOT NULL UNIQUE REFERENCES public\.course_materials\(id\) ON DELETE CASCADE/);
   });

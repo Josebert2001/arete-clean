@@ -56,7 +56,8 @@ CREATE OR REPLACE FUNCTION public.is_aide_for(p_department TEXT, p_level TEXT)
 RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public, pg_temp AS $$
   SELECT EXISTS (SELECT 1 FROM academic_aides
     WHERE user_id = auth.uid() AND department = p_department AND level = p_level
-      AND academic_session = current_academic_session());
+      AND academic_session = current_academic_session())
+    AND NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = auth.uid());
 $$;
 REVOKE ALL ON FUNCTION public.is_aide_for(TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.is_aide_for(TEXT, TEXT) TO authenticated;
@@ -66,6 +67,10 @@ GRANT EXECUTE ON FUNCTION public.is_aide_for(TEXT, TEXT) TO authenticated;
 -- its uploads live in their department's pool or the shared 'general' pool
 -- (foundation courses such as GST 111, taken across departments).
 -- p_department is course_materials.department / class_notes.department.
+-- Lecturers and admins are never aides (admin_set_academic_aide and
+-- admin_set_role refuse it). Both checks also ignore an aide row held by
+-- someone with a staff role, so a row left over from before admin_set_role
+-- learnt that rule grants nothing.
 CREATE OR REPLACE FUNCTION public.can_curate_class_notes(p_department TEXT, p_course_code TEXT)
 RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public, pg_temp AS $$
   SELECT public.is_admin() OR EXISTS (
@@ -74,7 +79,8 @@ RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public, p
     WHERE a.user_id = auth.uid()
       AND a.academic_session = current_academic_session()
       AND c.course_code = p_course_code
-      AND p_department IN (a.department, 'general'));
+      AND p_department IN (a.department, 'general')
+      AND NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = a.user_id));
 $$;
 REVOKE ALL ON FUNCTION public.can_curate_class_notes(TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_curate_class_notes(TEXT, TEXT) TO authenticated;
@@ -169,6 +175,45 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.admin_renew_academic_aide(UUID, BOOLEAN) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.admin_renew_academic_aide(UUID, BOOLEAN) TO authenticated;
+
+-- admin_set_role(): a sitting aide cannot be made staff. Same as
+-- 20260925000000_course_reps.sql plus the academic_aides check, so "lecturers
+-- and admins cannot be aides" holds from the role side too.
+CREATE OR REPLACE FUNCTION public.admin_set_role(p_user_id UUID, p_role TEXT)
+RETURNS TABLE (ok BOOLEAN, message TEXT)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NOT is_admin() THEN
+    RETURN QUERY SELECT FALSE, 'Only an admin can change roles.'; RETURN;
+  END IF;
+  IF p_user_id = auth.uid() THEN
+    RETURN QUERY SELECT FALSE, 'You cannot change your own role.'; RETURN;
+  END IF;
+  IF p_role IS NOT NULL AND p_role NOT IN ('lecturer', 'admin') THEN
+    RETURN QUERY SELECT FALSE, 'Unknown role.'; RETURN;
+  END IF;
+
+  IF p_role IS NULL THEN
+    DELETE FROM offering_lecturers WHERE lecturer_id = p_user_id;
+    DELETE FROM user_roles WHERE user_id = p_user_id;
+    RETURN QUERY SELECT TRUE, 'Role removed.'; RETURN;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM course_reps WHERE user_id = p_user_id) THEN
+    RETURN QUERY SELECT FALSE, 'This person is a course rep. Remove them as rep first.'; RETURN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM academic_aides WHERE user_id = p_user_id) THEN
+    RETURN QUERY SELECT FALSE, 'This person is an academic aide. Remove them as aide first.'; RETURN;
+  END IF;
+
+  INSERT INTO user_roles (user_id, role, granted_by)
+  VALUES (p_user_id, p_role, auth.uid())
+  ON CONFLICT (user_id) DO UPDATE
+    SET role = EXCLUDED.role, granted_by = EXCLUDED.granted_by, granted_at = NOW();
+  RETURN QUERY SELECT TRUE, CASE WHEN p_role = 'admin' THEN 'Now an admin.' ELSE 'Now a lecturer.' END;
+END $$;
+REVOKE ALL ON FUNCTION public.admin_set_role(UUID, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_set_role(UUID, TEXT) TO authenticated;
 
 -- ═══ 3. The aide badge on uploads ═══════════════════════════════════════════
 ALTER TABLE public.course_materials

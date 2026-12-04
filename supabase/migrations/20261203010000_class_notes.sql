@@ -1,5 +1,8 @@
 -- --- Class notes: a course rep's upload, reviewed by an admin, published ------
 -- Run manually in the Supabase SQL editor. Idempotent: safe to re-run.
+-- Re-running it after the later class-notes files leaves students' view alone
+-- (see below) but puts back this file's admin-only review functions: re-run
+-- 20261203020000 and then 20261203050000 after it.
 -- Requires 20261203000000_material_rep_badge.sql (uploaded_as_rep),
 -- 20261103010000_material_reports.sql (moderation_status) and
 -- 20260924000000_attendance_admin.sql (is_admin()).
@@ -46,11 +49,23 @@ REVOKE ALL ON public.class_notes FROM anon, authenticated, PUBLIC;
 
 -- Owner-executed, like course_materials_visible: it bypasses the table's RLS,
 -- so the publish and moderation filters live here.
+-- 20261203020000 replaces this view with one that hides a note when ANY of its
+-- source uploads is hidden. Re-running this file after that one must not put
+-- this one-source check back: a merged note would stay visible after a later
+-- photo in it was hidden. So the view is only created here before the sources
+-- table exists.
+DO $$
+BEGIN
+  IF to_regclass('public.class_note_sources') IS NULL THEN
+    EXECUTE $view$
 CREATE OR REPLACE VIEW public.class_notes_published AS
   SELECT n.id, n.course_code, n.course_slug, n.department, n.title, n.body, n.published_at
   FROM public.class_notes n
   JOIN public.course_materials m ON m.id = n.material_id
-  WHERE n.status = 'published' AND m.moderation_status = 'visible';
+  WHERE n.status = 'published' AND m.moderation_status = 'visible'
+    $view$;
+  END IF;
+END $$;
 REVOKE ALL ON public.class_notes_published FROM anon, PUBLIC;
 GRANT SELECT ON public.class_notes_published TO authenticated;
 

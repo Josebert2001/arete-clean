@@ -2,6 +2,8 @@
 -- Run manually in the Supabase SQL editor, AFTER 20261203010000_class_notes.sql.
 -- Idempotent: safe to re-run. Works whether or not class notes were already
 -- published under the earlier migration (they are backfilled below).
+-- Re-running it after 20261203050000 makes the review functions admin-only
+-- again: re-run 20261203050000 after it.
 --
 -- Two flaws in the first version, both fixed here:
 --   1. One lecture usually arrives as several photos, and each became its own
