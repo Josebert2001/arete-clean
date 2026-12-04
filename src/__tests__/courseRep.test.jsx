@@ -76,12 +76,14 @@ describe('Course rep page', () => {
     expect(mocks.state.rpcCalls).toHaveLength(0);
   });
 
-  it('shows an expired term notice without loading the console', () => {
+  it('shows an expired term notice without loading the console', async () => {
     mocks.state.repScope = { department: 'cybersecurity', level: '200L', academic_session: '2025/2026', active: false };
     render(<CourseRep />);
     expect(screen.getByText('Your course rep term for 2025/2026 has ended. Ask the admin to renew it.')).toBeInTheDocument();
     expect(screen.queryByText('No courses yet. Create the first one above.')).not.toBeInTheDocument();
-    expect(mocks.state.rpcCalls).toHaveLength(0);
+    // Notes shared during the term are still reviewed, so their status loads;
+    // nothing from the course console does.
+    await waitFor(() => expect(mocks.state.rpcCalls.map(c => c.name ?? c)).toEqual(['my_rep_uploads']));
     expect(mocks.state.fromCalls).toHaveLength(0);
   });
 

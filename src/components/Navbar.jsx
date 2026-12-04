@@ -7,6 +7,7 @@ import ThemeToggle from './ThemeToggle';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
 import { useLecturer } from './useLecturer';
+import { useAideQueue } from './useAideQueue';
 import { getDepartment } from '../data/departments';
 import { canSeeTimetable } from '../data/timetable';
 import { canSeeSiwes } from '../data/siwesChecklist';
@@ -39,6 +40,18 @@ const linkClass = (active, extra = '') =>
     active ? 'bg-ink text-cream' : 'text-ink hover:bg-coffee-100'
   }`;
 
+// A small count after a link's label, e.g. an aide's uploads waiting for
+// review. Read out as part of the link's name ("Academic Aide, 3 to review").
+function LinkBadge({ badge }) {
+  if (!badge) return null;
+  return (
+    <span className="ml-2 rounded-full bg-ember px-1.5 py-0.5 align-middle text-[10px] font-semibold text-cream">
+      <span aria-hidden="true">{badge.count}</span>
+      <span className="sr-only">, {badge.label}</span>
+    </span>
+  );
+}
+
 // Desktop overflow menu for the links a student needs occasionally (attendance,
 // campus, staff tools). Keeping them out of the main row is what stops the bar
 // wrapping onto two or three lines.
@@ -57,6 +70,8 @@ function MoreMenu({ links, isActive }) {
   }, [open]);
 
   const anyActive = links.some(isActive);
+  // A dot on the closed menu, so a count inside it is not missed.
+  const anyBadge = links.some(l => l.badge);
 
   return (
     <div ref={wrapRef} className="relative">
@@ -68,7 +83,9 @@ function MoreMenu({ links, isActive }) {
         aria-controls="more-nav"
         className={linkClass(anyActive, 'inline-flex items-center gap-1 px-3 py-2')}
       >
-        More <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        More
+        {anyBadge && <span className="h-1.5 w-1.5 rounded-full bg-ember"><span className="sr-only">(something to review)</span></span>}
+        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div id="more-nav" className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-coffee-200 bg-paper p-1.5 shadow-xl">
@@ -81,12 +98,20 @@ function MoreMenu({ links, isActive }) {
               className={linkClass(isActive(l), 'block px-3 py-2')}
             >
               {l.label}
+              <LinkBadge badge={l.badge} />
             </Link>
           ))}
         </div>
       )}
     </div>
   );
+}
+
+function aideTodoLabel({ waiting, reported }) {
+  return [
+    waiting > 0 && `${waiting} ${waiting === 1 ? 'upload' : 'uploads'} to review`,
+    reported > 0 && `${reported} reported ${reported === 1 ? 'file' : 'files'}`,
+  ].filter(Boolean).join(', ');
 }
 
 export default function Navbar() {
@@ -103,7 +128,9 @@ export default function Navbar() {
   // lecturer data.
   const { user, profile } = useAuth();
   const independent = profile?.learning_mode === 'independent';
-  const { isLecturer, role, repScope } = useLecturer();
+  const { isLecturer, role, repScope, aideScope } = useLecturer();
+  const aideQueue = useAideQueue(Boolean(aideScope?.active) && !isLecturer);
+  const aideTodo = (aideQueue?.waiting ?? 0) + (aideQueue?.reported ?? 0);
   const plan = usePlan();
 
   useEffect(() => {
@@ -140,7 +167,8 @@ export default function Navbar() {
   //  - lecturer / admin  → Take Attendance + Register (never the student links),
   //                        plus Admin for an admin
   //  - student           → Check In (the actual check-in form) + My Attendance,
-  //                        plus Course Rep for a student appointed rep
+  //                        plus Course Rep for a student appointed rep, and
+  //                        Academic Aide for one appointed aide (in-term only)
   const roleLinks = !user
     ? []
     : isLecturer
@@ -153,6 +181,11 @@ export default function Navbar() {
           { to: '/attendance', label: 'Check In' },
           { to: '/my-attendance', label: 'My Attendance' },
           ...(repScope?.active !== false && repScope ? [{ to: '/rep', label: 'Course Rep' }] : []),
+          ...(aideScope?.active ? [{
+            to: '/aide',
+            label: 'Academic Aide',
+            badge: aideTodo > 0 ? { count: aideTodo, label: aideTodoLabel(aideQueue) } : null,
+          }] : []),
         ];
   const secondaryLinks = [
     ...roleLinks,
@@ -262,6 +295,7 @@ export default function Navbar() {
                     className={() => linkClass(matches(l), 'px-3 py-2.5')}
                   >
                     {l.label}
+                    <LinkBadge badge={l.badge} />
                   </NavLink>
                 ))}
               </>

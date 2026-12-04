@@ -810,6 +810,7 @@ export function findCourseBySlug(courseSlug, departmentSlug) {
   return {
     slug: course.slug,
     code: course.code,
+    level: course.level,
     materialsDepartment: resolveMaterialsDepartment(course, departmentSlug),
   };
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   Upload, FileText, Image as ImageIcon, Download,
-  X, CheckCircle2, AlertCircle, Loader2, Paperclip, Trash2,
+  X, CheckCircle2, AlertCircle, Loader2, Paperclip, Trash2, BadgeCheck,
 } from 'lucide-react';
 import { supabase, isConfigured, getAccessToken } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -52,6 +52,30 @@ function FileIcon({ type, className }) {
 // for a database where that migration has not been applied yet — there the
 // bucket is still public and signing someone else's file is refused. Once the
 // bucket is private the fallback simply stops resolving, which is the point.
+const MATERIAL_COLUMNS = 'id, display_name, file_path, file_size, file_type, description, uploaded_at, uploaded_by_me';
+
+// Academic-aide uploads first, then a course rep's (the badge reps carried
+// before aides took over the notes), otherwise keeping the newest-first order
+// the query returned (Array.prototype.sort is stable).
+const sharedRank = (m) => (m.uploaded_as_aide ? 2 : m.uploaded_as_rep ? 1 : 0);
+function sharedFirst(list) {
+  return [...list].sort((a, b) => sharedRank(b) - sharedRank(a));
+}
+
+// Each badge column arrives in a hand-applied migration — uploaded_as_rep in
+// 20261203000000, uploaded_as_aide in 20261203050000 — and a select naming a
+// missing column fails outright. Try the newest set first and drop one each
+// time the database says a column is missing.
+const BADGE_COLUMN_SETS = ['uploaded_as_rep, uploaded_as_aide', 'uploaded_as_rep', ''];
+
+// What the uploader is told about a photo or scan after registration
+// (api/extract.js reports `ocr` / `ocrSkipped`). Nothing for an ordinary file.
+function ocrNote(payload) {
+  if (payload?.ocr) return 'We read the text in your photo or scan, so the AI Tutor can use it for this course.';
+  if (payload?.ocrSkipped === 'daily_limit') return 'You have reached today’s limit for reading photos and scans, so the AI Tutor will not see this file’s text.';
+  return '';
+}
+
 function materialUrl(filePath, signedUrls) {
   if (!filePath) return null;
   return signedUrls?.[filePath] || supabase.storage.from(BUCKET).getPublicUrl(filePath).data.publicUrl;
@@ -81,6 +105,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [doneNote, setDoneNote] = useState('');
   // Two-step delete: the first click arms the confirmation inline, the second
   // performs it. An inline arm rather than window.confirm — a native modal
   // blocks the whole page and looks nothing like the rest of the app.
@@ -127,15 +152,21 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
     // correlated to a student. "Is this mine?" is answered by uploaded_by_me,
     // a boolean the view computes against auth.uid() without exposing the id.
     try {
-      const { data, error: fetchError } = await supabase
+      const fetchList = (columns) => supabase
         .from('course_materials_visible')
-        .select('id, display_name, file_path, file_size, file_type, description, uploaded_at, uploaded_by_me')
+        .select(columns)
         .eq('course_slug', courseSlug)
         .eq('department', department)
         .order('uploaded_at', { ascending: false });
+      let data;
+      let fetchError;
+      for (const badges of BADGE_COLUMN_SETS) {
+        ({ data, error: fetchError } = await fetchList(badges ? `${MATERIAL_COLUMNS}, ${badges}` : MATERIAL_COLUMNS));
+        if (fetchError?.code !== '42703' && fetchError?.code !== 'PGRST204') break;
+      }
       if (generation !== requestGeneration.current || !isCurrentCourse(courseSlug, department)) return;
       setLoadError(fetchError ? 'Could not load shared materials. Check your connection and try again.' : '');
-      setMaterials(data ?? []);
+      setMaterials(sharedFirst(data ?? []));
     } catch {
       if (generation !== requestGeneration.current || !isCurrentCourse(courseSlug, department)) return;
       setLoadError('Could not load shared materials. Check your connection and try again.');
@@ -289,6 +320,10 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
 
       if (isCurrentCourse(uploadCourseSlug, uploadDepartment)) {
         setDone(true);
+        setDoneNote([
+          payload?.asAide ? 'It carries your academic aide badge and is listed first. Turn it into class notes from your academic aide page.' : '',
+          ocrNote(payload),
+        ].filter(Boolean).join(' '));
         setFile(null);
         setDesc('');
         setShowForm(false);
@@ -417,7 +452,10 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
       {done && (
         <div className="flex items-center gap-2 px-4 py-3 bg-moss/10 border border-moss/20 rounded-lg text-sm text-moss font-medium">
           <CheckCircle2 size={15} />
-          Material uploaded and now visible to all students in {courseCode}.
+          <span>
+            Material uploaded and now visible to all students in {courseCode}.
+            {doneNote && <span className="block mt-0.5 font-normal text-coffee-700">{doneNote}</span>}
+          </span>
         </div>
       )}
 
@@ -596,7 +634,17 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
 
                 {/* Name + description */}
                 <p className="text-sm font-semibold leading-snug text-ink line-clamp-2">{m.display_name}</p>
-                <span className="mt-1 text-[11px] text-rust">Student upload · not reviewed</span>
+                {m.uploaded_as_aide || m.uploaded_as_rep ? (
+                  <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-moss">
+                    <BadgeCheck size={12} aria-hidden="true" />
+                    <span>
+                      <span className="font-semibold">{m.uploaded_as_aide ? 'Shared by an academic aide' : 'Shared by a course rep'}</span>
+                      {' · not reviewed by a lecturer'}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="mt-1 text-[11px] text-rust">Student upload · not reviewed</span>
+                )}
                 {m.description && (
                   <p className="mt-1 text-xs leading-relaxed text-coffee-600 line-clamp-2">
                     {m.description}

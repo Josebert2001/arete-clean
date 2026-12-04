@@ -52,6 +52,7 @@ const TeachSession = lazy(() => import('./pages/TeachSession'));
 const Register = lazy(() => import('./pages/Register'));
 const Admin = lazy(() => import('./pages/Admin'));
 const CourseRep = lazy(() => import('./pages/CourseRep'));
+const AcademicAide = lazy(() => import('./pages/AcademicAide'));
 const Invitations = lazy(() => import('./pages/Invitations'));
 const Premium = lazy(() => import('./pages/Premium'));
 
@@ -319,6 +320,7 @@ export default function App() {
             <Route path="/register" element={<RequireAuth><Register /></RequireAuth>} />
             <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
             <Route path="/rep" element={<RequireAuth><CourseRep /></RequireAuth>} />
+            <Route path="/aide" element={<RequireAuth><AcademicAide /></RequireAuth>} />
             <Route path="/invitations" element={<RequireAuth><Invitations /></RequireAuth>} />
             <Route path="/welcome" element={<Welcome />} />
             {/* Public, like /install and /courses — it is prerendered, listed

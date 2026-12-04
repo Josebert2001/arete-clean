@@ -27,14 +27,21 @@ export default async function handler(req, res) {
   const userId = student.user.id;
   const db = serviceRoleClient();
   try {
-    const [role, rep, lecturerLink] = await Promise.all([
+    const [role, rep, aide, lecturerLink] = await Promise.all([
       db.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
       db.from('course_reps').select('user_id').eq('user_id', userId).maybeSingle(),
+      db.from('academic_aides').select('user_id').eq('user_id', userId).maybeSingle(),
       db.from('offering_lecturers').select('lecturer_id').eq('lecturer_id', userId).limit(1),
     ]);
-    if (role.error || rep.error || lecturerLink.error) throw new Error('Could not verify account roles');
-    if (role.data || rep.data || lecturerLink.data?.length) {
-      return res.status(409).json({ error: 'Staff, lecturers, and course reps must contact an admin before deleting their account.' });
+    // academic_aides arrives in a hand-applied migration (20261203050000).
+    // Until it is applied nobody can be an aide, so a missing table is "no",
+    // not a reason to refuse every deletion.
+    const aideTableMissing = ['42P01', 'PGRST205'].includes(aide.error?.code);
+    if (role.error || rep.error || (aide.error && !aideTableMissing) || lecturerLink.error) {
+      throw new Error('Could not verify account roles');
+    }
+    if (role.data || rep.data || aide.data || lecturerLink.data?.length) {
+      return res.status(409).json({ error: 'Staff, lecturers, course reps and academic aides must contact an admin before deleting their account.' });
     }
 
     const refreshToken = await getRefreshTokenForUser(userId);

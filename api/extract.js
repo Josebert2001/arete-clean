@@ -4,7 +4,9 @@
 //  Downloads that object, extracts its plain text where it can, and WRITES THE
 //  course_materials ROW ITSELF.
 //
-//  Supported for extraction: .txt (native), .docx (mammoth), .pdf (pdf-parse 2)
+//  Supported for extraction: .txt (native), .docx (mammoth), .pdf (pdf-parse 2),
+//  plus OCR via Gemini for .png/.jpg/.jpeg and scanned PDFs (api/_lib/ocr.js)
+//  when GEMINI_API_KEY is set.
 //  Anything else still gets a row — just with extracted_text NULL.
 //
 //  WHY THE SERVER WRITES THE ROW
@@ -31,7 +33,8 @@
 //  `authenticated`, so the browser cannot write the row at all any more.
 // ============================================================================
 
-import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited } from './_lib/request-policy.js';
+import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, enforceUserRateLimit } from './_lib/request-policy.js';
+import { ocrAvailable, needsOcr, ocrText, OCR_DAILY_LIMIT } from './_lib/ocr.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { serviceRoleClient, serviceRoleConfigured } from './_lib/serviceRole.js';
 import { findCourseBySlug } from './_lib/courseData.js';
@@ -81,6 +84,19 @@ function cleanLabel(value, max) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max);
+}
+
+// Collapse runs of spaces and tabs, but keep line breaks (at most one blank
+// line in a row). A course rep's upload can be published as class notes, and
+// an admin correcting OCR text cannot work on one 50,000-character line; the
+// tutor's sanitizeNoteBody() keeps newlines too.
+export function tidyText(raw) {
+  return String(raw)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export default async function handler(req, res) {
@@ -238,12 +254,17 @@ export default async function handler(req, res) {
   // be read into memory for nothing. The bytes come through the service-role
   // client because the bucket is public anyway; which object they belong to is
   // pinned by the object_id re-check below.
+  //
+  // Photos (and scanned PDFs, decided after the text layer is read) are also
+  // downloaded when OCR is configured — see api/_lib/ocr.js.
   let text = null;
-  if (EXTRACTABLE.has(pathExt)) {
+  let buffer = null;
+  const ocrConfigured = ocrAvailable();
+  if (EXTRACTABLE.has(pathExt) || (ocrConfigured && needsOcr(pathExt, null, size))) {
     try {
       const { data, error } = await db.storage.from(BUCKET).download(filePath);
       if (error || !data) throw error || new Error('storage returned no object');
-      const buffer = Buffer.from(await data.arrayBuffer());
+      buffer = Buffer.from(await data.arrayBuffer());
       if (pathExt === 'txt') {
         text = buffer.toString('utf-8');
       } else if (pathExt === 'docx') {
@@ -269,8 +290,26 @@ export default async function handler(req, res) {
     }
   }
 
+  // OCR when the file had no usable text layer: always for a photo, and for a
+  // PDF whose layer came back (near-)empty, i.e. a scan. Budgeted per student
+  // per day; past the budget the upload is still registered, just without OCR.
+  let ocrUsed = false;
+  let ocrSkipped = null;
+  if (buffer && ocrConfigured && needsOcr(pathExt, text, size)) {
+    const budget = await enforceUserRateLimit(student, OCR_DAILY_LIMIT);
+    if (budget.allowed) {
+      const transcript = await ocrText(buffer, pathExt);
+      if (transcript) {
+        text = transcript;
+        ocrUsed = true;
+      }
+    } else {
+      ocrSkipped = 'daily_limit';
+    }
+  }
+
   if (text) {
-    text = text.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_CHARS) || null;
+    text = tidyText(text).slice(0, MAX_TEXT_CHARS) || null;
   }
 
   const name = cleanLabel(displayName, MAX_DISPLAY_NAME) || `Material.${pathExt}`;
@@ -296,25 +335,62 @@ export default async function handler(req, res) {
     return res.status(409).json({ error: 'This upload changed while it was being registered. Please upload it again.' });
   }
 
+  // Academic-aide badge. Asked on the uploader's OWN token, so is_aide_for()
+  // sees their auth.uid() and the current academic session — nothing here
+  // comes from the body. An aide is appointed for a department + level, so the
+  // badge needs both: the uploader's profile department (which also chose the
+  // catalogue the course was found in) and the course's own catalogue level.
+  // Fails closed: the badge is a trust claim and puts the upload in the
+  // class-notes review queue, so any doubt means no badge, never a failed
+  // upload. Course reps no longer get a badge: their uploads are ordinary
+  // student uploads (migration 20261203050000_academic_aides.sql).
+  let uploadedAsAide = false;
+  if (departmentSlug !== 'general' && Number.isInteger(course.level)) {
+    try {
+      const { data, error } = await student.db.rpc('is_aide_for', {
+        p_department: departmentSlug,
+        p_level: `${course.level}L`,
+      });
+      if (error) console.error('extract: aide check failed, uploading without the badge:', error);
+      else uploadedAsAide = data === true;
+    } catch (err) {
+      console.error('extract: aide check failed, uploading without the badge:', err);
+    }
+  }
+
   // Service-role, because `authenticated` no longer has INSERT on this table —
   // that revocation is the whole point. Every value below is either derived here
   // or already sanitised; nothing is passed through from the body untouched.
-  const { data: inserted, error: insertError } = await db
+  const row = {
+    course_code: course.code,
+    course_slug: course.slug,
+    department: course.materialsDepartment,
+    display_name: name,
+    file_path: filePath,
+    file_size: size,
+    file_type: pathExt,
+    description: desc,
+    uploaded_by: student.user.id,
+    extracted_text: text,
+  };
+  // Only sent when TRUE: the column defaults to FALSE, so an ordinary upload
+  // never depends on 20261203050000_academic_aides.sql having been applied.
+  if (uploadedAsAide) row.uploaded_as_aide = true;
+  const insertRow = (values) => db
     .from('course_materials')
-    .insert({
-      course_code: course.code,
-      course_slug: course.slug,
-      department: course.materialsDepartment,
-      display_name: name,
-      file_path: filePath,
-      file_size: size,
-      file_type: pathExt,
-      description: desc,
-      uploaded_by: student.user.id,
-      extracted_text: text,
-    })
+    .insert(values)
     .select('id, display_name, file_path, file_size, file_type, description, uploaded_at')
     .single();
+
+  let { data: inserted, error: insertError } = await insertRow(row);
+  // An aide's upload on a database without the badge column yet: register the
+  // file without the badge rather than refusing it. PGRST204 is PostgREST's
+  // "column not in the schema cache".
+  if (insertError && uploadedAsAide && (insertError.code === 'PGRST204' || insertError.code === '42703')) {
+    const { uploaded_as_aide: _badge, ...withoutBadge } = row;
+    uploadedAsAide = false;
+    ({ data: inserted, error: insertError } = await insertRow(withoutBadge));
+  }
 
   if (insertError) {
     if (insertError.code === '23505') {
@@ -324,5 +400,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not save the material. Please try again.' });
   }
 
-  return res.status(200).json({ material: inserted, extracted: Boolean(text) });
+  return res.status(200).json({ material: inserted, extracted: Boolean(text), ocr: ocrUsed, ocrSkipped, asAide: uploadedAsAide });
 }

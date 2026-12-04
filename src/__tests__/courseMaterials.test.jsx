@@ -202,6 +202,80 @@ describe('CourseMaterials loads', () => {
     expect(screen.queryByText(/Material uploaded and now visible/)).not.toBeInTheDocument();
   });
 
+  it('tells the uploader when the text in a photo was read, or the daily OCR limit was reached', async () => {
+    fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ material: { id: 'm1' }, extracted: true, ocr: true, ocrSkipped: null }) });
+    const view = render(<CourseMaterials {...props} />);
+    await waitFor(() => expect(mocks.requests).toHaveLength(1));
+    await act(async () => mocks.requests[0]({ data: [], error: null }));
+    const uploadPhoto = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+      fireEvent.change(view.container.querySelector('input[type="file"]'), {
+        target: { files: [new File(['img'], 'board.jpg', { type: 'image/jpeg' })] },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Upload to CSC 101' }));
+    };
+    uploadPhoto();
+    await waitFor(() => expect(screen.getByText(/We read the text in your photo or scan/)).toBeInTheDocument());
+
+    fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ material: { id: 'm2' }, extracted: false, ocr: false, ocrSkipped: 'daily_limit' }) });
+    uploadPhoto();
+    await waitFor(() => expect(screen.getByText(/reached today’s limit for reading photos and scans/)).toBeInTheDocument());
+    expect(screen.queryByText(/We read the text in your photo or scan/)).not.toBeInTheDocument();
+  });
+
+  it('lists aide uploads first, then rep uploads, with badges that still say unreviewed', async () => {
+    render(<CourseMaterials {...props} />);
+    await waitFor(() => expect(mocks.requests).toHaveLength(1));
+    await act(async () => mocks.requests[0]({
+      data: [
+        material('m1', 'Newest student file'),
+        { ...material('m2', 'Rep board photo'), uploaded_as_rep: true },
+        { ...material('m3', 'Aide board photo'), uploaded_as_aide: true },
+      ],
+      error: null,
+    }));
+    const names = screen.getAllByText(/Newest student file|Rep board photo|Aide board photo/).map((el) => el.textContent);
+    expect(names).toEqual(['Aide board photo', 'Rep board photo', 'Newest student file']);
+    expect(screen.getAllByText('Shared by an academic aide')).toHaveLength(1);
+    expect(screen.getAllByText('Shared by a course rep')).toHaveLength(1);
+    expect(screen.getAllByText(/not reviewed by a lecturer/)).toHaveLength(2);
+    expect(screen.getAllByText('Student upload · not reviewed')).toHaveLength(1);
+  });
+
+  it('keeps the rep badge when only the aide column is not migrated yet', async () => {
+    render(<CourseMaterials {...props} />);
+    await waitFor(() => expect(mocks.requests).toHaveLength(1));
+    await act(async () => mocks.requests[0]({ data: null, error: { code: '42703', message: 'column uploaded_as_aide does not exist' } }));
+    await waitFor(() => expect(mocks.requests).toHaveLength(2));
+    await act(async () => mocks.requests[1]({ data: [{ ...material('m1', 'Rep board photo'), uploaded_as_rep: true }], error: null }));
+    expect(screen.getByText('Shared by a course rep')).toBeInTheDocument();
+  });
+
+  it('lists files without badges when neither badge column is migrated yet', async () => {
+    render(<CourseMaterials {...props} />);
+    await waitFor(() => expect(mocks.requests).toHaveLength(1));
+    await act(async () => mocks.requests[0]({ data: null, error: { code: '42703', message: 'column uploaded_as_aide does not exist' } }));
+    await waitFor(() => expect(mocks.requests).toHaveLength(2));
+    await act(async () => mocks.requests[1]({ data: null, error: { code: 'PGRST204', message: 'column uploaded_as_rep does not exist' } }));
+    await waitFor(() => expect(mocks.requests).toHaveLength(3));
+    await act(async () => mocks.requests[2]({ data: [material('m1', 'Week 1 notes')], error: null }));
+    expect(screen.getByText('Week 1 notes')).toBeInTheDocument();
+    expect(screen.queryByText(/Could not load shared materials/)).not.toBeInTheDocument();
+  });
+
+  it('tells an aide their upload carries the badge', async () => {
+    fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ material: { id: 'm1' }, extracted: true, ocr: false, ocrSkipped: null, asAide: true }) });
+    const view = render(<CourseMaterials {...props} />);
+    await waitFor(() => expect(mocks.requests).toHaveLength(1));
+    await act(async () => mocks.requests[0]({ data: [], error: null }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    fireEvent.change(view.container.querySelector('input[type="file"]'), {
+      target: { files: [new File(['notes'], 'a.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload to CSC 101' }));
+    await waitFor(() => expect(screen.getByText(/carries your academic aide badge/)).toBeInTheDocument());
+  });
+
   it('loads newly uploaded files after a delete wins over an in-flight upload refresh', async () => {
     const view = render(<CourseMaterials {...props} />);
     await waitFor(() => expect(mocks.requests).toHaveLength(1));

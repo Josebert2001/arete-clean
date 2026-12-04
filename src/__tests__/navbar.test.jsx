@@ -1,22 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 
-const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null }));
+const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null, aideScope: null, queue: null, rpcCalls: [] }));
 vi.mock('../context/PlanContext', () => ({ usePlan: () => mocks.plan }));
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, profile: mocks.profile, authEnabled: false }),
 }));
 vi.mock('../components/useLecturer', () => ({
-  useLecturer: () => ({ isLecturer: false, role: null, repScope: null }),
+  useLecturer: () => ({ isLecturer: false, role: null, repScope: null, aideScope: mocks.aideScope }),
 }));
 vi.mock('../components/ThemeToggle', () => ({ default: () => null }));
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    rpc: async (name) => {
+      mocks.rpcCalls.push(name);
+      return mocks.queue ?? { data: null, error: { code: 'PGRST202', message: 'not found' } };
+    },
+  },
+}));
 
 beforeEach(() => {
   mocks.plan = { status: 'ready', enabled: true, isPremium: false };
   mocks.user = { id: 'student' };
   mocks.profile = null;
+  mocks.aideScope = null;
+  mocks.queue = null;
+  mocks.rpcCalls.length = 0;
 });
 
 describe('Navbar Premium link', () => {
@@ -70,7 +81,60 @@ describe('Navbar Premium link', () => {
   );
 });
 
+describe('Navbar academic aide count', () => {
+  const AIDE = { department: 'cybersecurity', level: '200L', academic_session: '2026/2027', active: true };
+
+  it('counts uploads to review and reported files on the link, and marks the closed More menu', async () => {
+    mocks.aideScope = AIDE;
+    mocks.queue = { data: [{ waiting: 2, reported: 1 }], error: null };
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('button', { name: /More.*something to review/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    expect(screen.getByRole('link', { name: /^Academic Aide\s*, 2 uploads to review, 1 reported file$/ })).toHaveAttribute('href', '/aide');
+    // The number is shown, but read out as words rather than a bare "3".
+    expect(screen.getByText('3')).toHaveAttribute('aria-hidden', 'true');
+    expect(mocks.rpcCalls).toEqual(['class_notes_queue_summary']);
+  });
+
+  it('shows no count when there is nothing to do, or before the migration is applied', async () => {
+    mocks.aideScope = AIDE;
+    mocks.queue = { data: [{ waiting: 0, reported: 0 }], error: null };
+    const view = render(<MemoryRouter><Navbar /></MemoryRouter>);
+    await waitFor(() => expect(mocks.rpcCalls).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    expect(screen.getByRole('link', { name: 'Academic Aide' })).toBeInTheDocument();
+    view.unmount();
+
+    mocks.queue = null;
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
+    await waitFor(() => expect(mocks.rpcCalls).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    expect(screen.getByRole('link', { name: 'Academic Aide' })).toBeInTheDocument();
+    expect(screen.queryByText(/something to review/)).not.toBeInTheDocument();
+  });
+
+  it('never asks for anyone who is not an aide in term', async () => {
+    mocks.aideScope = { ...AIDE, academic_session: '2025/2026', active: false };
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    expect(mocks.rpcCalls).toEqual([]);
+  });
+});
+
 describe('Navbar layout', () => {
+  it.each([
+    [{ department: 'cybersecurity', level: '200L', academic_session: '2026/2027', active: true }, true],
+    [{ department: 'cybersecurity', level: '200L', academic_session: '2025/2026', active: false }, false],
+    [null, false],
+  ])('lists Academic Aide under More only during an aide\'s term (%j)', (scope, shown) => {
+    mocks.aideScope = scope;
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    const link = screen.queryByRole('link', { name: 'Academic Aide' });
+    if (shown) expect(link).toHaveAttribute('href', '/aide');
+    else expect(link).not.toBeInTheDocument();
+  });
+
   it('keeps occasional links out of the main row, under More', () => {
     render(<MemoryRouter><Navbar /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Courses' })).toBeInTheDocument();

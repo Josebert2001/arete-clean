@@ -6,19 +6,72 @@ import { describe, it, expect } from 'vitest';
 import { buildTutorTools, sanitizeLabel, sanitizeNoteBody } from '../../api/_lib/tutorTools.js';
 
 describe('getCourseOutline upload visibility', () => {
-  it('filters hidden materials and labels uploaded text as unreviewed', async () => {
-    const filters = [];
-    const query = {
-      select: () => query,
-      eq: (key, value) => { filters.push([key, value]); return query; },
-      not: () => query,
-      order: () => query,
-      limit: async () => ({ data: [{ display_name: 'Notes', extracted_text: 'Supplement' }], error: null }),
+  // A fake PostgREST builder that records every call; `answers` is consumed one
+  // per query, so a retry gets the next answer.
+  function fakeDb(answers) {
+    const queries = [];
+    const db = {
+      from(table) {
+        const q = { table, selects: [], filters: [], orders: [] };
+        queries.push(q);
+        const query = {
+          select: (cols) => { q.selects.push(cols); return query; },
+          eq: (key, value) => { q.filters.push([key, value]); return query; },
+          not: () => query,
+          order: (col, opts) => { q.orders.push([col, opts?.ascending]); return query; },
+          limit: async () => answers.shift(),
+        };
+        return query;
+      },
     };
-    const tools = buildTutorTools({ db: { from: () => query } }, 'cybersecurity');
+    return { db, queries };
+  }
+
+  it('reads the moderated view, aide then rep uploads first, and labels uploaded text as unreviewed', async () => {
+    const { db, queries } = fakeDb([{ data: [{ display_name: 'Notes', extracted_text: 'Supplement' }], error: null }]);
+    const tools = buildTutorTools({ db }, 'cybersecurity');
     const result = await tools.getCourseOutline.execute({ courseCode: 'CYB 224' });
-    expect(filters).toContainEqual(['moderation_status', 'visible']);
+    // The view, not the base table: authenticated cannot SELECT moderation_status.
+    expect(queries[0].table).toBe('course_materials_visible');
+    expect(queries[0].filters.map(([key]) => key)).not.toContain('moderation_status');
+    expect(queries[0].orders).toEqual([['uploaded_as_aide', false], ['uploaded_as_rep', false], ['uploaded_at', false]]);
     expect(result).toContain('Student-submitted, unreviewed uploaded note');
+  });
+
+  it('labels a course rep upload as the rep’s, and still as unreviewed', async () => {
+    const { db } = fakeDb([{ data: [{ display_name: 'Week 3 board', extracted_text: 'Rep notes', uploaded_as_rep: true }], error: null }]);
+    const result = await buildTutorTools({ db }, 'cybersecurity').getCourseOutline.execute({ courseCode: 'CYB 224' });
+    expect(result).toContain('=== Shared by the class course rep, unreviewed uploaded note: Week 3 board ===');
+  });
+
+  it('labels an academic aide upload as the aide’s, and still as unreviewed', async () => {
+    const { db } = fakeDb([{ data: [{ display_name: 'Week 5 board', extracted_text: 'Aide notes', uploaded_as_aide: true, uploaded_as_rep: false }], error: null }]);
+    const result = await buildTutorTools({ db }, 'cybersecurity').getCourseOutline.execute({ courseCode: 'CYB 224' });
+    expect(result).toContain('=== Shared by the class academic aide, unreviewed uploaded note: Week 5 board ===');
+  });
+
+  it('keeps the rep-first order when only the aide column is missing', async () => {
+    const { db, queries } = fakeDb([
+      { data: null, error: { code: '42703', message: 'column uploaded_as_aide does not exist' } },
+      { data: [{ display_name: 'Notes', extracted_text: 'Supplement' }], error: null },
+    ]);
+    await buildTutorTools({ db }, 'cybersecurity').getCourseOutline.execute({ courseCode: 'CYB 224' });
+    expect(queries).toHaveLength(2);
+    expect(queries[1].orders).toEqual([['uploaded_as_rep', false], ['uploaded_at', false]]);
+    expect(queries[1].selects[0]).not.toContain('uploaded_as_aide');
+  });
+
+  it('falls back to newest-first when neither badge column is migrated yet', async () => {
+    const { db, queries } = fakeDb([
+      { data: null, error: { code: '42703', message: 'column uploaded_as_aide does not exist' } },
+      { data: null, error: { code: '42703', message: 'column uploaded_as_rep does not exist' } },
+      { data: [{ display_name: 'Notes', extracted_text: 'Supplement' }], error: null },
+    ]);
+    const result = await buildTutorTools({ db }, 'cybersecurity').getCourseOutline.execute({ courseCode: 'CYB 224' });
+    expect(queries).toHaveLength(3);
+    expect(queries[2].orders).toEqual([['uploaded_at', false]]);
+    expect(queries[2].selects[0]).not.toContain('uploaded_as_rep');
+    expect(result).toContain('Supplement');
   });
 });
 

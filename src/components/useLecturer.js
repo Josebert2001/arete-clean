@@ -26,6 +26,8 @@ export function useLecturer() {
   const [offerings, setOfferings] = useState([]);
   const [repScope, setRepScope]   = useState(null);
   const [repError, setRepError]   = useState(false);
+  const [aideScope, setAideScope] = useState(null);
+  const [aideError, setAideError] = useState(false);
 
   // Guards against a stale response landing after a newer call started —
   // e.g. one user signs out and another signs in on a shared/kiosk browser
@@ -43,22 +45,25 @@ export function useLecturer() {
       setOfferings([]);
       setRepScope(null);
       setRepError(false);
+      setAideScope(null);
+      setAideError(false);
       setStatus('ready');
       return;
     }
     setStatus('loading');
 
-    // Three reads at once: the user's role, the offerings they're linked to
+    // Four reads at once: the user's role, the offerings they're linked to
     // (joined to the offering details the console needs to show), and whether
-    // they are a course rep. Reps live in their own table, not user_roles — see
-    // migration 20260925000000 for why.
-    const [roleRes, offerRes, repRes] = await Promise.all([
+    // they are a course rep or an academic aide. Reps and aides live in their
+    // own tables, not user_roles — see migration 20260925000000 for why.
+    const [roleRes, offerRes, repRes, aideRes] = await Promise.all([
       supabase.from('user_roles').select('role').eq('user_id', user.id).maybeSingle(),
       supabase
         .from('offering_lecturers')
         .select('offering_id, course_offerings(id, course_code, course_title, department, level, academic_session)')
         .eq('lecturer_id', user.id),
       supabase.from('course_reps').select('department, level, academic_session').eq('user_id', user.id).maybeSingle(),
+      supabase.from('academic_aides').select('department, level, academic_session').eq('user_id', user.id).maybeSingle(),
     ]);
 
     if (token !== loadToken.current) return;
@@ -93,6 +98,12 @@ export function useLecturer() {
       active: !scope.academic_session || scope.academic_session === currentAcademicSession(),
     });
     setRepError(!!repLookupError && !repTableMissing);
+    // Same rule for aides (migration 20261203050000): a missing table means
+    // nobody is an aide yet; any other failure is aideError, read by /aide only.
+    const aideTableMissing = aideRes?.error && ['42P01', 'PGRST205'].includes(aideRes.error.code);
+    const aide = aideRes?.error ? null : aideRes?.data ?? null;
+    setAideScope(aide && { ...aide, active: aide.academic_session === currentAcademicSession() });
+    setAideError(!!aideRes?.error && !aideTableMissing);
     setStatus('ready');
   }, [user]);
 
@@ -108,6 +119,8 @@ export function useLecturer() {
     isLecturer: role === 'lecturer' || role === 'admin',
     repScope,          // { department, level, academic_session?, active } or null
     repError,          // the rep lookup itself failed (not "not a rep")
+    aideScope,         // { department, level, academic_session, active } or null
+    aideError,         // the aide lookup itself failed (not "not an aide")
     reload: load,
   };
 }

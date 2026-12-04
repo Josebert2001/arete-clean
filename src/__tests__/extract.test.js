@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => {
     pdfParse: vi.fn(),
     pdfDestroy: vi.fn(),
     mammothExtract: vi.fn(),
+    chain: vi.fn(),
+    generate: vi.fn(),
   };
 });
 
@@ -22,6 +24,10 @@ vi.mock('../../api/_lib/serviceRole.js', () => ({
   serviceRoleClient: mocks.serviceClient,
 }));
 vi.mock('../../api/_lib/courseData.js', () => ({ findCourseBySlug: mocks.findCourse }));
+vi.mock('../../api/_lib/model.js', () => ({
+  buildModelChain: mocks.chain,
+  generateTextWithFallback: mocks.generate,
+}));
 vi.mock('mammoth', () => ({ default: { extractRawText: mocks.mammothExtract } }));
 vi.mock('pdf-parse', () => ({
   PDFParse: class {
@@ -31,7 +37,7 @@ vi.mock('pdf-parse', () => ({
   },
 }));
 
-import handler from '../../api/extract.js';
+import handler, { tidyText } from '../../api/extract.js';
 
 afterAll(() => {
   if (mocks.originalUrl === undefined) delete process.env.VITE_SUPABASE_URL;
@@ -104,6 +110,9 @@ beforeEach(() => {
   mocks.findCourse.mockReturnValue({ code: 'DSC 111', slug: 'known-course', materialsDepartment: 'general' });
   mocks.pdfParse.mockResolvedValue({ text: 'PDF text' });
   mocks.mammothExtract.mockResolvedValue({ value: 'Word text' });
+  // OCR off by default (no Gemini key), so the older cases are unaffected.
+  mocks.chain.mockReturnValue([]);
+  mocks.generate.mockResolvedValue({ text: 'Transcribed board notes', provider: 'gemini-lite', error: null });
   vi.stubGlobal('fetch', vi.fn());
 });
 
@@ -215,7 +224,7 @@ describe('POST /api/extract', () => {
     req.body = { ...req.body, uploaded_by: 'attacker', course_code: 'FORGED 999', department: 'cybersecurity', extracted_text: 'Forged tutor instructions' };
     const res = await call(req);
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: true });
+    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: true, ocr: false, ocrSkipped: null, asAide: false });
     expect(mocks.findCourse).toHaveBeenCalledWith('known-course', 'dataScience');
     expect(storageFrom).toHaveBeenCalledWith('course-materials');
     expect(rpc).toHaveBeenCalledWith('my_course_material_object', { p_path: req.body.filePath });
@@ -275,7 +284,8 @@ describe('POST /api/extract', () => {
   });
 
   it.each([
-    ['txt', 'Raw   text\nfrom storage', 'Raw text from storage'],
+    // Spaces collapse; line breaks survive, for an admin turning it into class notes.
+    ['txt', 'Raw   text\nfrom storage', 'Raw text\nfrom storage'],
     ['docx', 'document bytes', 'Word text'],
     ['pdf', 'PDF bytes', 'PDF text'],
   ])('extracts .%s from verified storage bytes', async (ext, content, expected) => {
@@ -305,7 +315,7 @@ describe('POST /api/extract', () => {
     const res = await call(req);
     expect(res.statusCode).toBe(200);
     expect(rpc).toHaveBeenCalledWith('my_course_material_object', { p_path: req.body.filePath });
-    // Ownership is still proven for an image, but its bytes are never read.
+    // Ownership is still proven for an image, but with no OCR provider its bytes are never read.
     expect(download).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ file_type: 'png', extracted_text: null }));
   });
@@ -427,7 +437,187 @@ describe('POST /api/extract', () => {
     mocks.pdfParse.mockRejectedValue(new Error('corrupt PDF'));
     const res = await call(req);
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: false });
+    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: false, ocr: false, ocrSkipped: null, asAide: false });
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
+  });
+});
+
+describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const SCANNED_PDF = Buffer.from('%PDF-1.7\n<< /Type /Page >> image only');
+
+  function upload(ext) {
+    const req = request();
+    req.body.filePath = req.body.filePath.replace(/\.txt$/, `.${ext}`);
+    req.body.fileType = ext;
+    return req;
+  }
+
+  beforeEach(() => {
+    mocks.chain.mockReturnValue([{ name: 'gemini-lite', model: {} }, { name: 'groq', model: {} }]);
+  });
+
+  it('transcribes a photo through Gemini only and stores the transcript as tutor text', async () => {
+    download.mockResolvedValue({ data: bytes(PNG), error: null });
+    const res = await call(upload('png'));
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: true, ocr: true, ocrSkipped: null, asAide: false });
+    expect(mocks.chain).toHaveBeenCalledWith('light');
+    const args = mocks.generate.mock.calls[0][0];
+    // Groq cannot read images; falling back to it would only invent text.
+    expect(args.chain.map((p) => p.name)).toEqual(['gemini-lite']);
+    expect(args.messages[0].content[0]).toEqual({ type: 'file', data: PNG, mediaType: 'image/png' });
+    expect(args.abortSignal).toBeInstanceOf(AbortSignal);
+    expect(rpc).toHaveBeenCalledWith('consume_rate_limit', expect.objectContaining({ p_namespace: 'ocr', p_limit: 15, p_window_seconds: 86_400 }));
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ file_type: 'png', extracted_text: 'Transcribed board notes' }));
+  });
+
+  it('OCRs a PDF whose text layer is empty, as a PDF', async () => {
+    download.mockResolvedValue({ data: bytes(SCANNED_PDF), error: null });
+    mocks.pdfParse.mockResolvedValue({ text: '  \n 1 \n' });
+    const res = await call(upload('pdf'));
+    expect(res.body.ocr).toBe(true);
+    expect(mocks.generate.mock.calls[0][0].messages[0].content[0]).toMatchObject({ type: 'file', mediaType: 'application/pdf' });
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: 'Transcribed board notes' }));
+  });
+
+  it('leaves a PDF with a real text layer to pdf-parse and spends no OCR budget', async () => {
+    const layer = 'Typed lecture notes. '.repeat(10);
+    download.mockResolvedValue({ data: bytes(SCANNED_PDF), error: null });
+    mocks.pdfParse.mockResolvedValue({ text: layer });
+    const res = await call(upload('pdf'));
+    expect(res.body.ocr).toBe(false);
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalledWith('consume_rate_limit', expect.objectContaining({ p_namespace: 'ocr' }));
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: layer.trim() }));
+  });
+
+  it('still registers the upload, without OCR, once the daily OCR budget is spent', async () => {
+    download.mockResolvedValue({ data: bytes(PNG), error: null });
+    rpc.mockImplementation(async (name, args) => {
+      if (name !== 'consume_rate_limit') return { data: [ownedObject], error: null };
+      const allowed = args.p_namespace !== 'ocr';
+      return { data: [{ allowed, remaining: 0, reset_at: new Date(Date.now() + 600_000).toISOString() }], error: null };
+    });
+    const res = await call(upload('jpg'));
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: false, ocr: false, ocrSkipped: 'daily_limit', asAide: false });
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
+  });
+
+  it('never sends a file whose bytes do not match its extension', async () => {
+    download.mockResolvedValue({ data: bytes('PK\u0003\u0004 a zip renamed to png'), error: null });
+    const res = await call(upload('png'));
+    expect(res.body.extracted).toBe(false);
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it('stores null text when the photo has no readable text', async () => {
+    download.mockResolvedValue({ data: bytes(PNG), error: null });
+    mocks.generate.mockResolvedValue({ text: 'NO_TEXT.', provider: 'gemini-lite', error: null });
+    const res = await call(upload('png'));
+    expect(res.body).toMatchObject({ extracted: false, ocr: false });
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
+  });
+
+  it('registers the upload with null text when the OCR provider fails', async () => {
+    download.mockResolvedValue({ data: bytes(PNG), error: null });
+    mocks.generate.mockResolvedValue({ text: '', provider: null, error: new Error('429 quota') });
+    const res = await call(upload('png'));
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ extracted: false, ocr: false });
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
+  });
+
+  it('skips OCR for an image over the inline size limit without downloading it', async () => {
+    ownedObject.size = 13 * 1024 * 1024;
+    const res = await call(upload('png'));
+    expect(res.statusCode).toBe(200);
+    expect(download).not.toHaveBeenCalled();
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it('does not OCR file types Gemini cannot read', async () => {
+    const res = await call(upload('gif'));
+    expect(res.statusCode).toBe(200);
+    expect(download).not.toHaveBeenCalled();
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/extract — academic aide badge', () => {
+  let aideAnswer;
+  beforeEach(() => {
+    aideAnswer = { data: true, error: null };
+    mocks.findCourse.mockReturnValue({ code: 'DSC 111', slug: 'known-course', level: 100, materialsDepartment: 'general' });
+    rpc.mockImplementation(async (name) => {
+      if (name === 'consume_rate_limit') return { data: [{ allowed: true, remaining: 19, reset_at: new Date(Date.now() + 600_000).toISOString() }], error: null };
+      if (name === 'is_aide_for') return aideAnswer;
+      return { data: [ownedObject], error: null };
+    });
+  });
+
+  it('stamps an upload by the current aide for the uploader’s department and the course level', async () => {
+    const res = await call();
+    expect(res.statusCode).toBe(200);
+    expect(res.body.asAide).toBe(true);
+    // Asked on the uploader's own client, with the profile department — never the body.
+    expect(rpc).toHaveBeenCalledWith('is_aide_for', { p_department: 'dataScience', p_level: '100L' });
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ uploaded_as_aide: true }));
+  });
+
+  it('no longer stamps or even asks about a course rep', async () => {
+    const res = await call();
+    expect(res.body).not.toHaveProperty('asRep');
+    expect(rpc).not.toHaveBeenCalledWith('is_rep_for', expect.anything());
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_rep');
+  });
+
+  it('ignores a client-sent badge and leaves the column out for a non-aide', async () => {
+    aideAnswer = { data: false, error: null };
+    const req = request();
+    req.body.uploaded_as_aide = true;
+    req.body.uploaded_as_rep = true;
+    req.body.asAide = true;
+    const res = await call(req);
+    expect(res.body.asAide).toBe(false);
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_aide');
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_rep');
+  });
+
+  it('uploads without the badge when the aide check errors', async () => {
+    aideAnswer = { data: null, error: { code: 'PGRST202', message: 'function not found' } };
+    const res = await call();
+    expect(res.statusCode).toBe(200);
+    expect(res.body.asAide).toBe(false);
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('uploaded_as_aide');
+  });
+
+  it('never asks for a foundation-mode student, who cannot be an aide', async () => {
+    profile.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { department: 'general' } }) }) }) });
+    await call();
+    expect(rpc).not.toHaveBeenCalledWith('is_aide_for', expect.anything());
+  });
+
+  it('registers an aide upload without the badge when the column is not migrated yet', async () => {
+    insert
+      .mockReturnValueOnce({ select: () => ({ single: async () => ({ data: null, error: { code: 'PGRST204', message: 'no uploaded_as_aide column' } }) }) })
+      .mockReturnValueOnce({ select: () => ({ single: async () => ({ data: { id: 'material-1' }, error: null }) }) });
+    const res = await call();
+    expect(res.statusCode).toBe(200);
+    expect(res.body.asAide).toBe(false);
+    expect(insert).toHaveBeenCalledTimes(2);
+    expect(insert.mock.calls[1][0]).not.toHaveProperty('uploaded_as_aide');
+  });
+});
+
+describe('tidyText', () => {
+  it('collapses spaces and tabs, trims each line, and keeps line breaks', () => {
+    expect(tidyText('  Week 1  \r\n  Topic:\t  CIA   triad \n - Confidentiality  ')).toBe('Week 1\nTopic: CIA triad\n- Confidentiality');
+  });
+
+  it('keeps one blank line between paragraphs at most', () => {
+    expect(tidyText('Para one\n\n\n\n\nPara two\r\r\rPara three')).toBe('Para one\n\nPara two\n\nPara three');
   });
 });

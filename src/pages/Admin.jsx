@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { useLecturer } from '../components/useLecturer';
 import { getDepartment } from '../data/departments';
 import NewOfferingForm from '../components/NewOfferingForm';
+import SchemaHealth from '../components/SchemaHealth';
+import ClassNoteReview from '../components/ClassNoteReview';
 import { rpcAction } from '../utils/rpcAction';
 import { FEATURE_LABELS, formatNaira } from '../data/plans';
 
@@ -22,26 +24,37 @@ import { FEATURE_LABELS, formatNaira } from '../data/plans';
  * their own cohort's lecturers; the invite log below is the admin's view of
  * everything they do.
  */
+const missingFn = (e) => e?.code === 'PGRST202' || e?.code === '42883';
+
 export default function Admin() {
   const { status: roleStatus, role } = useLecturer();
   const [staff, setStaff]         = useState([]);
   const [reps, setReps]           = useState([]);
+  const [aides, setAides]         = useState([]);
+  const [aidesReady, setAidesReady] = useState(false);
   const [staffError, setStaffError] = useState('');
 
   const loadStaff = useCallback(async () => {
-    const [staffRes, repRes] = await Promise.all([
+    const [staffRes, repRes, aideRes] = await Promise.all([
       supabase.rpc('admin_list_staff'),
       supabase.rpc('admin_list_course_reps'),
+      supabase.rpc('admin_list_academic_aides'),
     ]);
     // Handled separately: the staff list feeds the lecturer picker, and must
     // not go blank just because the course-reps function is missing (the
     // frontend can deploy before its migration is run by hand).
     if (!staffRes.error) setStaff(staffRes.data ?? []);
     if (!repRes.error) setReps(repRes.data ?? []);
+    // Aides arrive in 20261203050000_academic_aides.sql. Until it is applied
+    // the panel says so instead of offering appointments that would fail.
+    const aidesMissing = missingFn(aideRes.error);
+    if (!aideRes.error) setAides(aideRes.data ?? []);
+    setAidesReady(!aideRes.error);
     setStaffError(
       staffRes.error ? 'Could not load the staff list. Please reload.'
         : repRes.error ? 'Could not load course reps. Please reload.'
-          : '',
+          : aideRes.error && !aidesMissing ? 'Could not load academic aides. Please reload.'
+            : '',
     );
   }, []);
 
@@ -80,22 +93,26 @@ export default function Admin() {
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <header className="mb-8">
         <p className="mb-2 font-mono text-xs uppercase tracking-widest text-coffee-500">Admin</p>
-        <h1 className="display-heading text-3xl text-ink sm:text-4xl">Attendance setup</h1>
+        <h1 className="display-heading text-3xl text-ink sm:text-4xl">Staff and class setup</h1>
         <p className="mt-2 text-coffee-700">
-          Make someone a lecturer, create the courses they teach, then assign them. Or appoint
-          a course rep to invite their class's lecturers, and review what they did below.
+          Make someone a lecturer, create the courses they teach, then assign them. Appoint a
+          course rep to invite their class's lecturers, and an academic aide to publish their
+          class's notes. Review what they did below.
         </p>
       </header>
 
       {staffError && <Alert>{staffError}</Alert>}
 
-      <StaffPanel staff={staff} reps={reps} onChange={changed} />
+      <SchemaHealth />
+      <StaffPanel staff={staff} reps={reps} aides={aidesReady ? aides : null} onChange={changed} />
       <RepsPanel reps={reps} onChange={changed} />
+      <AidesPanel aides={aides} ready={aidesReady} onChange={changed} />
       <OfferingsPanel staff={staff} version={version} />
       <RemovalRequests version={version} onChange={changed} />
       <InviteLog version={version} onChange={changed} />
       <AttendanceChanges />
       <ReportedMaterials />
+      <ClassNoteReview asAdmin />
       <BillingSummary />
     </div>
   );
@@ -292,7 +309,7 @@ function RemovalRequests({ version, onChange }) {
 }
 
 // ── Lecturers ──────────────────────────────────────────────────────────────
-function StaffPanel({ staff, reps, onChange }) {
+function StaffPanel({ staff, reps, aides, onChange }) {
   const { user } = useAuth();
   const [query, setQuery]     = useState('');
   const [results, setResults] = useState(null);
@@ -338,11 +355,43 @@ function StaffPanel({ staff, reps, onChange }) {
     if (res.ok) onChange();
   }
 
+  async function makeAide(person) {
+    setMessage(null);
+    setBusy(true);
+    const res = await rpcAction('admin_set_academic_aide', {
+      p_user_id: person.id, p_department: person.department, p_level: person.level,
+    }, 'Could not appoint the academic aide. Please try again.');
+    setBusy(false);
+    setMessage(res);
+    if (res.ok) onChange();
+  }
+
   const repIds = new Set(reps.map(r => r.id));
+  // null until the aides migration is applied: no button then.
+  const aideIds = aides ? new Set(aides.map(a => a.id)) : null;
+
+  // Aides, like reps, are scoped to the class on their own profile. A rep can
+  // also be an aide; a lecturer or admin cannot (the database refuses it too).
+  function aideButton(person) {
+    if (!aideIds || person.role || !person.department || person.department === 'general' || !person.level) return null;
+    if (aideIds.has(person.id)) return <span className="text-xs text-coffee-500">Academic aide</span>;
+    return (
+      <button type="button" disabled={busy} onClick={() => makeAide(person)} className="btn-ghost text-xs">
+        Make academic aide ({getDepartment(person.department).name} {person.level})
+      </button>
+    );
+  }
 
   function roleButtons(person) {
     if (person.id === user?.id) return <span className="text-xs text-coffee-500">You</span>;
-    if (repIds.has(person.id)) return <span className="text-xs text-coffee-500">Course rep</span>;
+    if (repIds.has(person.id)) {
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-coffee-500">Course rep</span>
+          {aideButton(person)}
+        </div>
+      );
+    }
     if (confirmRemove === person.id) {
       return (
         <div className="flex flex-wrap items-center gap-2">
@@ -367,6 +416,7 @@ function StaffPanel({ staff, reps, onChange }) {
             Make course rep ({getDepartment(person.department).name} {person.level})
           </button>
         )}
+        {aideButton(person)}
         {person.role && (
           <button type="button" disabled={busy} onClick={() => setConfirmRemove(person.id)} className="btn-ghost text-xs text-rust">Remove role</button>
         )}
@@ -376,7 +426,7 @@ function StaffPanel({ staff, reps, onChange }) {
 
   return (
     <section className="mb-10 rounded-2xl border border-coffee-200 bg-cream p-5 sm:p-6">
-      <h2 className="font-display text-xl font-bold text-ink">Lecturers and course reps</h2>
+      <h2 className="font-display text-xl font-bold text-ink">Lecturers, course reps and academic aides</h2>
       <p className="mb-4 text-sm text-coffee-700">
         The lecturer must have signed in to Areté once before you can find them.
       </p>
@@ -521,6 +571,90 @@ function RepsPanel({ reps, onChange }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+// ── Academic aides ─────────────────────────────────────────────────────────
+// Same term rules as reps: one department + level for one academic session,
+// renewed here. Removing an aide keeps the notes they published; withdraw any
+// of them under "Class notes to review".
+function AidesPanel({ aides, ready, onChange }) {
+  const [busy, setBusy]       = useState(false);
+  const [message, setMessage] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+
+  async function run(name, args, failText) {
+    setBusy(true);
+    setMessage(null);
+    setConfirmId(null);
+    const res = await rpcAction(name, args, failText);
+    setBusy(false);
+    setMessage(res);
+    if (res.ok) onChange();
+  }
+
+  return (
+    <section aria-labelledby="aides-heading" className="mb-10 rounded-2xl border border-coffee-200 bg-cream p-5 sm:p-6">
+      <h2 id="aides-heading" className="font-display text-xl font-bold text-ink">Academic aides ({aides.length})</h2>
+      <p className="mb-4 text-sm text-coffee-700">
+        An aide looks after their own class&apos;s notes: what they upload is badged and listed first, and they fix its
+        text and publish it as class notes, then edit or withdraw it. They stay a student, with no say over attendance.
+        You can review and undo anything they publish.
+      </p>
+      {!ready && (
+        <p className="text-sm text-coffee-700">
+          Apply <code>20261203050000_academic_aides.sql</code> in the Supabase SQL editor to appoint academic aides.
+        </p>
+      )}
+      {message && (
+        <p role="status" className={`mb-4 text-sm ${message.ok ? 'text-moss' : 'text-rust'}`}>{message.text}</p>
+      )}
+      {ready && (aides.length === 0 ? (
+        <p className="text-sm text-coffee-700">No academic aides yet. Search for a student above and choose Make academic aide.</p>
+      ) : (
+        <ul className="divide-y divide-coffee-200 rounded-xl border border-coffee-200 bg-paper">
+          {aides.map(a => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-ink">{a.full_name || a.email}</p>
+                <p className="truncate text-xs text-coffee-500">
+                  {getDepartment(a.department).name} · {a.level} · {a.email} · {a.academic_session}
+                </p>
+                {a.active === false && <span className="text-xs font-medium text-rust">Expired</span>}
+              </div>
+              {a.active === false && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} className="btn-ghost text-xs"
+                    onClick={() => run('admin_renew_academic_aide', { p_user_id: a.id, p_next_level: false }, 'Could not renew the academic aide.')}>
+                    Renew (same level)
+                  </button>
+                  {a.level !== '400L' && (
+                    <button type="button" disabled={busy} className="btn-ghost text-xs"
+                      onClick={() => run('admin_renew_academic_aide', { p_user_id: a.id, p_next_level: true }, 'Could not renew the academic aide.')}>
+                      Renew at {`${Number.parseInt(a.level, 10) + 100}L`}
+                    </button>
+                  )}
+                </div>
+              )}
+              {confirmId === a.id ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-coffee-700">Notes they published stay up.</span>
+                  <button type="button" disabled={busy} className="btn-primary text-xs"
+                    onClick={() => run('admin_set_academic_aide', { p_user_id: a.id, p_department: null, p_level: null }, 'Could not remove the academic aide.')}>
+                    Confirm remove
+                  </button>
+                  <button type="button" onClick={() => setConfirmId(null)} className="btn-ghost text-xs">Cancel</button>
+                </div>
+              ) : (
+                <button type="button" disabled={busy} onClick={() => setConfirmId(a.id)} className="btn-ghost text-xs text-rust">
+                  Remove as aide
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ))}
     </section>
   );
 }
