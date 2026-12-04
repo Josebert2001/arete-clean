@@ -1584,6 +1584,26 @@ export const courses = [
       'Biometric privacy connects to the Nigeria Data Protection Act from CYB 224 — link them',
       'Presentation attack / spoofing scenarios make excellent exam answers for "practical examples"',
     ],
+    // Converted from the lecturer's validated lecture-note manual — see
+    // src/data/lectureNotes/cyb312.js for provenance. Notes 15–18 (exercise
+    // bank, answers, glossary, references) map to no outline item.
+    notesKey: 'cyb312',
+    noteCoverage: {
+      1: { partial: [1] },             // biometrics
+      2: { partial: [1] },             // digital image + signal processing
+      3: { partial: [1] },             // MATLAB labs
+      4: { partial: [2] },             // fingerprint, palm, hand
+      5: { partial: [2] },             // face
+      6: { partial: [2] },             // iris, retina
+      7: { partial: [2] },             // voice and others
+      8: { covers: [3] },
+      9: { covers: [4], partial: [7] },
+      10: { partial: [5] },
+      11: { covers: [6], partial: [5] },
+      12: { partial: [7] },
+      13: { covers: [8], partial: [9] },
+      14: { partial: [9] },
+    },
   },
   {
     code: 'CYB 313',

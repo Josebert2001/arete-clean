@@ -10,7 +10,7 @@
 - Scope: the whole university, not one department. 29 of the 95 courses below are foundation courses taken across University of Uyo programmes rather than owned by any one department (a programme takes either GST 211/311 or GST 212/312, for instance, but every programme takes some of these): GST 111, MTH 111, PHY 111, PHY 117, COS 111, STA 111, UUY-CSC 111, UUY-CSC 112, GST 121, COS 121, MTH 121, PHY 121, PHY 128, GST 212, COS 211, ENT 221, COS 221, INS 224, GST 312, CSC 319, COS 411, ENT 321, GST 211, MTH 211, MTH 212, MTH 223, CSC 223, GST 311, INS 411. They are marked "foundation course" in the listing.
 - Departments with a fully authored catalogue: Cybersecurity, Data Science. A student in any other department signs up in foundation mode and gets those shared courses plus all four programming tracks; more catalogues are authored as students from those departments sign up.
 - Access: course outlines, textbooks and study tips are public. Lecture notes, question banks, the AI tutor and progress tracking need a free account (email code, no password).
-- Last generated: 2026-11-14
+- Last generated: 2026-12-04
 
 
 ## 100 Level
@@ -2308,6 +2308,57 @@ Biometric authentication systems: digital image/signal processing, matching algo
 - Nigeria's NIN (National Identity Number) system is a real-world case study for national biometrics
 - Biometric privacy connects to the Nigeria Data Protection Act from CYB 224 — link them
 - Presentation attack / spoofing scenarios make excellent exam answers for "practical examples"
+
+**Lecture notes** (18 transcribed topics; full text needs a free account)
+
+1. Introduction to biometrics
+2. Introduction to digital image and signal processing
+3. MATLAB in biometric image and signal processing
+4. Hands: fingerprints, palms and hand geometry
+5. Heads: face recognition
+6. Eyes: iris and retina recognition
+7. Speech (voice) and other biometrics
+8. Automated biometric identification and multimodal biometrics
+9. Biometric data: raw data, templates, storage, transactions, errors and quality
+10. Biometric matching basics: enrolment, authentication and the match threshold
+11. Measuring matching performance: ground truth, error rates and graphs
+12. Data security and integrity
+13. Privacy, security strength, and biometrics versus passwords and smart cards
+14. Applications, future trends and challenging issues
+15. Practice exercise bank
+16. Answers to selected exercises
+17. Glossary
+18. References and further reading
+
+**Key concepts**
+
+- **ABIS / AFIS** — Automated biometric / fingerprint identification system for large 1:N searches
+- **APCER / BPCER** — Attack / bona fide presentation classification error rates (ISO/IEC 30107-3)
+- **BVAS** — INEC's Bimodal Voter Accreditation System (fingerprint + face)
+- **Cancelable biometrics** — Repeatable, revocable transformation of biometric features
+- **CMC curve** — Identification rate plotted against rank k
+- **Crossing number** — Count of 0/1 changes around a skeleton pixel, used to find minutiae
+- **Enrolment** — First capture and storage of a person's biometric reference
+- **FMR / FNMR** — False match / false non-match rate (matcher level)
+- **FAR / FRR** — False accept / false reject rate (system level)
+- **FPIR / FNIR** — False positive / false negative identification rate (open-set 1:N)
+- **Function creep** — Use of data or a system beyond its original purpose
+- **Fuzzy commitment / vault** — Biometric cryptosystems that bind a key to a noisy biometric
+- **Gabor filter** — Gaussian-windowed wave used to enhance ridges and encode iris texture
+- **Ground truth** — The known correct labels (same or different person) for test data
+- **Hamming distance** — Fraction of valid bits that differ between two binary codes
+- **Identification (1:N)** — Searching a database to find who someone is
+- **Injection attack** — Feeding synthetic or replayed data into the pipeline, bypassing the sensor
+- **IrisCode** — Daugman's 2,048-bit phase code of the iris
+- **MFCC** — Mel-frequency cepstral coefficients, the standard voice features
+- **Minutiae** — Ridge endings and bifurcations in a fingerprint
+- **NDPA 2023** — Nigeria Data Protection Act 2023; s.30 makes biometric data sensitive
+- **Otsu's method** — Automatic threshold that maximises between-class variance
+- **PAD** — Presentation attack detection (liveness detection)
+- **Rubber sheet model** — Unwrapping of the iris ring into a fixed rectangle
+- **Smart card** — Card with a secure chip that stores keys and can perform cryptography
+- **Template** — Compact feature representation of a biometric sample (ISO: biometric reference)
+- **Threshold** — Score value that turns a comparison score into accept or reject
 
 ### CYB 313 — Cybersecurity Risks Analysis, Challenges and Mitigation
 
