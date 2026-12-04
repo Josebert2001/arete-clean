@@ -88,11 +88,14 @@ export default function Siwes() {
             Confirm with your department if anything changes.
           </p>
         ) : (
-          <p className="text-sm text-coffee-700">
-            <span className="font-semibold text-ink">SIWES starts after {SIWES_300.startsAfter}.</span>{' '}
-            The exact dates have not been announced yet, so everything up to day one has to fit
-            inside this semester. Step 1 is to get the dates from your department SIWES coordinator.
-          </p>
+          <div className="text-sm text-coffee-700">
+            <p className="font-semibold text-ink">The SIWES dates have not been released yet.</p>
+            <p className="mt-1">
+              What is known: SIWES starts after {SIWES_300.startsAfter}, so everything up to day one
+              has to fit inside this semester. Once the dates are announced they will appear here,
+              with a deadline for each phase. Until then, keep asking your department SIWES coordinator.
+            </p>
+          </div>
         )}
       </section>
 

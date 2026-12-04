@@ -103,8 +103,8 @@ describe('SIWES checklist page', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(allSiwesSteps().length);
     expect(screen.getByText(`0 of ${allSiwesSteps().length} steps done`)).toBeTruthy();
     expect(screen.getByRole('link', { name: allSiwesSteps()[0].title })).toBeTruthy();
+    expect(screen.getByText('The SIWES dates have not been released yet.')).toBeTruthy();
     expect(screen.getByText(/SIWES starts after your 300 Level first-semester exams/)).toBeTruthy();
-    expect(screen.getByText(/dates have not been announced yet/)).toBeTruthy();
   });
 
   it('ticks a step, saves it, and moves "Next" on', () => {

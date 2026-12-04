@@ -41,7 +41,7 @@ export const SIWES_PHASES = [
       {
         id: 'confirm-dates',
         title: 'Get your exact SIWES dates and duration',
-        detail: 'SIWES starts after your first-semester exams. Ask your department SIWES coordinator or the SIWES Directorate for the exact start date, how long the attachment lasts, and the deadline for returning acceptance letters. Write the dates down — every other step counts back from them.',
+        detail: 'The dates for this set have not been released yet. SIWES starts after your first-semester exams; until the exact dates are announced, keep asking your department SIWES coordinator or the SIWES Directorate for the start date, how long the attachment lasts, and the deadline for returning acceptance letters. Write the dates down — every other step counts back from them.',
       },
       {
         id: 'ask-three-questions',
