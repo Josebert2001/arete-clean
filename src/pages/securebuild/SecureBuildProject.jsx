@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Pencil, Trash2, Scale, ArrowRight } from 'lucide-react';
+import { Pencil, Trash2, Scale, ArrowRight, CreditCard } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
 import { useProject } from '../../components/securebuild/useSecureBuild';
@@ -87,6 +87,11 @@ export default function SecureBuildProject() {
 
       <Section title="Badge" id="sb-badge">
         <BadgePanel key={scans[0]?.id ?? 'none'} projectId={project.id} />
+      </Section>
+
+      <Section title="Payments (Paystack / Flutterwave)" id="sb-payments">
+        <p className="text-sm text-coffee-700 mb-4">Six checks for taking money safely — secret keys, webhook signatures, server-side verification, amounts, double credits and test/live keys — with wrong and right code for Node/Express, Laravel and Django. Your code scans flag the ones they can see.</p>
+        <Link to={`/securebuild/projects/${project.id}/payments`} className="btn-primary text-sm"><CreditCard size={16} /> Open payment checks <ArrowRight size={14} /></Link>
       </Section>
 
       <Section title="Data protection (NDPA 2023)" id="sb-ndpa">

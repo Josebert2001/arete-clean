@@ -163,22 +163,22 @@ export function useProject(projectId) {
   return { ...state, reload: load, update, remove };
 }
 
-// NDPA checklist answers: { [item_key]: { answer, note } }. Each change is
-// one upsert on the builder's own row, so two tabs cannot clobber each other's
-// other answers.
-export function useNdpaResponses(projectId) {
+// Checklist answers: { [item_key]: { answer, note } }, from one of the two
+// answer tables — sb_ndpa_responses, or sb_checklist_answers filtered to one
+// checklist ('payments' | 'wizard'). Each change is one upsert on the
+// builder's own row, so two tabs cannot clobber each other's other answers.
+function useAnswerRows(table, projectId, checklist) {
   const [state, setState] = useState({ status: 'loading', responses: {} });
   // Mirrors state.responses so a failed save can put back exactly what was there.
   const current = useRef({});
 
   const load = useCallback(async () => {
     if (!supabase) { setState({ status: 'error', responses: {} }); return; }
-    const { data, error } = await supabase
-      .from('sb_ndpa_responses')
-      .select('item_key, answer, note, updated_at')
-      .eq('project_id', projectId);
+    let query = supabase.from(table).select('item_key, answer, note, updated_at').eq('project_id', projectId);
+    if (checklist) query = query.eq('checklist', checklist);
+    const { data, error } = await query;
     if (error) {
-      console.error('SecureBuild NDPA load failed:', error.message);
+      console.error(`SecureBuild ${checklist ?? 'NDPA'} answers load failed:`, error.message);
       setState({ status: statusFor(error), responses: {} });
       return;
     }
@@ -186,7 +186,7 @@ export function useNdpaResponses(projectId) {
     for (const row of data ?? []) responses[row.item_key] = { answer: row.answer, note: row.note ?? '' };
     current.current = responses;
     setState({ status: 'ready', responses });
-  }, [projectId]);
+  }, [table, projectId, checklist]);
 
   useEffect(() => {
     let cancelled = false;
@@ -203,13 +203,15 @@ export function useNdpaResponses(projectId) {
     const cleanNote = String(note ?? '').trim().slice(0, 1000);
     const before = current.current;
     put({ ...before, [itemKey]: { answer, note: cleanNote } });
-    const { error } = await supabase.from('sb_ndpa_responses').upsert({
+    const row = {
       project_id: projectId,
       item_key: itemKey,
       answer,
       note: cleanNote || null,
       updated_at: new Date().toISOString(),
-    });
+    };
+    if (checklist) row.checklist = checklist;
+    const { error } = await supabase.from(table).upsert(row);
     if (error) {
       const restored = { ...current.current };
       if (before[itemKey]) restored[itemKey] = before[itemKey]; else delete restored[itemKey];
@@ -217,9 +219,48 @@ export function useNdpaResponses(projectId) {
       return error.message || 'Could not save that answer.';
     }
     return '';
-  }, [projectId]);
+  }, [table, projectId, checklist]);
 
   return { ...state, save, reload: load };
+}
+
+export function useNdpaResponses(projectId) {
+  return useAnswerRows('sb_ndpa_responses', projectId, null);
+}
+
+/** Answers to the payments checklist or the audit wizard (sb_checklist_answers). */
+export function useChecklistAnswers(projectId, checklist) {
+  return useAnswerRows('sb_checklist_answers', projectId, checklist);
+}
+
+// One scan's findings, optionally of one check type ('payments', …). A scan
+// that is not finished has none to show.
+export function useScanFindings(scan, checkType) {
+  const [state, setState] = useState({ status: 'loading', rows: [] });
+  const scanId = scan?.status === 'done' ? scan.id : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!scanId) { setState({ status: 'ready', rows: [] }); return; }
+      let query = supabase
+        .from('sb_findings')
+        .select('id, check_type, finding_key, severity, title, evidence_masked, location, detail, status')
+        .eq('scan_id', scanId);
+      if (checkType) query = query.eq('check_type', checkType);
+      const { data, error } = await query;
+      if (cancelled) return;
+      if (error) {
+        console.error('SecureBuild findings load failed:', error.message);
+        setState({ status: 'error', rows: [] });
+        return;
+      }
+      setState({ status: 'ready', rows: data ?? [] });
+    })();
+    return () => { cancelled = true; };
+  }, [scanId, checkType]);
+
+  return state;
 }
 
 // The project's badges (newest first). Only `public` is the builder's to set;

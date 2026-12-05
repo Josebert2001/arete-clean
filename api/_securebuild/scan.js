@@ -13,6 +13,7 @@ import { verifyOwnership } from '../_lib/securebuild/verifyOwnership.js';
 import { runSiteChecks } from '../_lib/securebuild/checks/site.js';
 import { readUpload, ArchiveError } from '../_lib/securebuild/archive.js';
 import { scanSecrets } from '../_lib/securebuild/secrets.js';
+import { scanPayments } from '../_lib/securebuild/payments.js';
 import { collectDependencies } from '../_lib/securebuild/lockfiles.js';
 import { checkVulnerabilities } from '../_lib/securebuild/osv.js';
 import { downloadPublicRepo, RepoError } from '../_lib/securebuild/github.js';
@@ -53,6 +54,7 @@ export function toRows(scanId, checkType, raw) {
 async function codeChecks(buffer, name) {
   const { files, skipped } = readUpload(buffer, name);
   const secrets = scanSecrets(files);
+  const payments = scanPayments(files);
   const deps = collectDependencies(files);
   let vulns = [];
   if (deps.packages.length) {
@@ -65,6 +67,7 @@ async function codeChecks(buffer, name) {
   }
   return {
     secrets,
+    payments,
     deps: [...vulns, ...deps.notes],
     summary: { files: files.length, skipped, packages: deps.packages.length, lockfiles: deps.sources.slice(0, 10) },
   };
@@ -161,7 +164,7 @@ export default async function scan(req, res) {
         const { data: blob, error: dlError } = await svc.storage.from(UPLOAD_BUCKET).download(upload.path);
         if (dlError || !blob) throw new ArchiveError('The uploaded file could not be read. Upload it again.');
         const result = await codeChecks(Buffer.from(await blob.arrayBuffer()), upload.name);
-        rows.push(...toRows(scanId, 'secrets', result.secrets), ...toRows(scanId, 'dependencies', result.deps));
+        rows.push(...toRows(scanId, 'secrets', result.secrets), ...toRows(scanId, 'payments', result.payments), ...toRows(scanId, 'dependencies', result.deps));
         summary.upload = result.summary;
       })());
     }
@@ -169,7 +172,7 @@ export default async function scan(req, res) {
       jobs.push((async () => {
         const repo = await downloadPublicRepo(project.repo_url);
         const result = await codeChecks(repo.buffer, repo.name);
-        rows.push(...toRows(scanId, 'secrets', result.secrets), ...toRows(scanId, 'dependencies', result.deps));
+        rows.push(...toRows(scanId, 'secrets', result.secrets), ...toRows(scanId, 'payments', result.payments), ...toRows(scanId, 'dependencies', result.deps));
         summary.repo = { ...result.summary, source: repo.label };
       })());
     }

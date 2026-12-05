@@ -10,12 +10,15 @@
 // actually different; a check that does not apply to a stack simply has no
 // entry for it. OWASP references use the 2021 list.
 
+import { paymentFixes } from './paymentChecks.js';
+
 const OWASP = {
   A01: 'A01:2021 Broken Access Control',
   A02: 'A02:2021 Cryptographic Failures',
   A05: 'A05:2021 Security Misconfiguration',
   A06: 'A06:2021 Vulnerable and Outdated Components',
   A07: 'A07:2021 Identification and Authentication Failures',
+  A08: 'A08:2021 Software and Data Integrity Failures',
 };
 
 const ROOM = (id, label) => ({ path: `/tracks/security/${id}`, label });
@@ -24,6 +27,7 @@ const ACCESS_ROOM = ROOM('sec-access-control', 'Broken Access Control & IDOR');
 const IR_ROOM = ROOM('sec-incident-response', 'Incident Response Basics');
 const NET_ROOM = ROOM('sec-networking', 'Ports, Protocols & Insecure Services');
 const XSS_ROOM = ROOM('sec-web-xss', 'Cross-Site Scripting');
+const HASH_ROOM = ROOM('sec-hashing', 'Hashing & Integrity');
 
 const ROTATE_STEPS = [
   'Treat the key as stolen: anyone who has seen this code may have it.',
@@ -384,6 +388,80 @@ export const FINDINGS = {
   },
 
   // ─── Scan notes (never deduct) ───────────────────────────────────────────
+  // ── Payments (Paystack / Flutterwave) — fixes come from paymentChecks.js ──
+  'payments.webhook_unsigned': {
+    title: 'Paystack webhook does not check its signature',
+    severity: 'high', category: 'Payments', owasp: OWASP.A08, learn: HASH_ROOM,
+    explain: 'Your webhook acts on "charge.success" without proving the request came from Paystack. Anyone who finds the URL can post a fake success and be credited for free. Paystack signs each webhook: x-paystack-signature is the HMAC-SHA512 of the raw body, keyed with your secret key.',
+    steps: [
+      'Read the raw request body (before any JSON parser changes it).',
+      'Compute HMAC-SHA512 of it with your Paystack secret key, as hex.',
+      'Compare with the x-paystack-signature header using a constant-time comparison; answer 401 if it differs.',
+      'Even then, verify the transaction with Paystack before giving value.',
+    ],
+    fixes: paymentFixes('webhook-signature').filter((f) => f.label.includes('Paystack')),
+  },
+  'payments.flutterwave_unsigned': {
+    title: 'Flutterwave webhook does not check verif-hash',
+    severity: 'high', category: 'Payments', owasp: OWASP.A08, learn: HASH_ROOM,
+    explain: 'Your webhook acts on Flutterwave\'s "charge.completed" without checking the verif-hash header against the secret hash you set in the Flutterwave dashboard. Anyone can send a fake event to the URL.',
+    steps: [
+      'Set a long random secret hash in the Flutterwave dashboard (Settings → Webhooks) and in your server\'s environment.',
+      'Reject any webhook whose verif-hash header does not equal it (constant-time comparison).',
+      'Verify the transaction by id with Flutterwave before giving value.',
+    ],
+    fixes: paymentFixes('webhook-signature').filter((f) => f.label.includes('Flutterwave')),
+  },
+  'payments.unsafe_signature_compare': {
+    title: 'Webhook signature compared with == instead of a constant-time check',
+    severity: 'low', category: 'Payments', owasp: OWASP.A02, learn: HASH_ROOM,
+    explain: 'An ordinary string comparison stops at the first different character, so its timing leaks how much of a guess was right. Over a network this is hard to exploit, but the fix is one function call.',
+    steps: ['Use crypto.timingSafeEqual (Node), hash_equals (PHP) or hmac.compare_digest (Python).'],
+    fixes: paymentFixes('webhook-signature').filter((f) => f.label.includes('Paystack')),
+  },
+  'payments.no_server_verify': {
+    title: 'No server-side payment verification found',
+    severity: 'high', category: 'Payments', owasp: OWASP.A08, learn: ACCESS_ROOM,
+    explain: 'We saw payment code but no call to the provider\'s verify endpoint. If you mark orders paid from the redirect or the popup\'s onSuccess, anyone can call that endpoint with a made-up reference and get the product free. Your server must ask Paystack or Flutterwave directly before giving value.',
+    steps: [
+      'On the webhook and on the redirect, call the verify endpoint from your server with your secret key.',
+      'Give value only when the status is success and the amount and currency match your order.',
+      'Settle each reference once (see the payment checklist).',
+    ],
+    fixes: paymentFixes('verify-server-side'),
+  },
+  'payments.secret_env_public': {
+    title: 'A payment secret is in a public environment variable',
+    severity: 'high', category: 'Payments', owasp: OWASP.A05, learn: IR_ROOM,
+    explain: 'Variables prefixed VITE_, NEXT_PUBLIC_, REACT_APP_, EXPO_PUBLIC_ and similar are copied into the JavaScript every visitor downloads. A secret key stored in one is public, whatever the file it came from.',
+    steps: [
+      'Rename the variable without the public prefix and use it only in server code.',
+      'If the app was ever built and deployed with it, treat the key as leaked: roll it in the dashboard.',
+      'Give the browser only the public key (pk_…, FLWPUBK-…).',
+    ],
+    fixes: [...paymentFixes('secret-server-only'), ...ENV_FIXES.filter((f) => /React|Flutter/.test(f.label))],
+  },
+  'payments.secret_in_client': {
+    title: 'A payment secret key is in client or mobile code',
+    severity: 'high', category: 'Payments', owasp: OWASP.A05, learn: IR_ROOM,
+    explain: 'This file ships to users\' browsers or phones, so the secret key in it is readable by anyone who loads the page or unpacks the app. With it they can refund, transfer or read your transactions. Only the public key belongs in client code.',
+    steps: [
+      'Move every call that needs the secret key to your server.',
+      'Roll the key in the dashboard: it has already shipped.',
+      'Rebuild and release the app so old versions stop working with the old key.',
+    ],
+    fixes: [...paymentFixes('secret-server-only'), ...ENV_FIXES.filter((f) => /React|Flutter/.test(f.label))],
+  },
+  'payments.key_environment_mismatch': {
+    title: 'Test and live payment keys are mixed up',
+    severity: 'medium', category: 'Payments', owasp: OWASP.A05, learn: IR_ROOM,
+    explain: 'A test key in production configuration makes payments look successful while no money moves; a live key in development or example files is one more place it can leak from.',
+    steps: [
+      'Keep test keys in development and staging settings only, live keys in production settings only.',
+      'Make the app refuse to start when the key does not match the environment.',
+    ],
+    fixes: paymentFixes('test-live-separation'),
+  },
   'scan.check_failed': {
     title: 'A check could not finish',
     severity: 'info', category: 'Scan notes', owasp: null, learn: null,

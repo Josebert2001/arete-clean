@@ -1,6 +1,6 @@
 -- SecureBuild RLS check: user A must not see or change user B's data.
 -- Paste into the Supabase SQL editor AFTER applying
--- 20261205000000_securebuild.sql. Everything runs inside one transaction that
+-- 20261205000000_securebuild.sql and 20261206000000_securebuild_audit.sql. Everything runs inside one transaction that
 -- ends in ROLLBACK, so the two test users and their rows never persist.
 -- Success = the final SELECT prints 'all SecureBuild RLS checks passed'.
 -- Any failed check raises an exception naming it.
@@ -27,6 +27,10 @@ VALUES ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000
         'b.example.com', NOW() + INTERVAL '90 days', FALSE);
 INSERT INTO sb_ndpa_responses (project_id, item_key, answer)
 VALUES ('00000000-0000-4000-8000-0000000000b1', 'privacy-policy', 'yes');
+INSERT INTO sb_checklist_answers (project_id, checklist, item_key, answer)
+VALUES ('00000000-0000-4000-8000-0000000000b1', 'payments', 'webhook-signature', 'no');
+INSERT INTO sb_wizard_progress (project_id, current_step, threat_model)
+VALUES ('00000000-0000-4000-8000-0000000000b1', 3, '{"data":"customer BVNs"}');
 
 -- Act as user A.
 SET LOCAL ROLE authenticated;
@@ -42,6 +46,12 @@ BEGIN
   SELECT count(*) INTO n FROM sb_badges;         IF n <> 0 THEN RAISE EXCEPTION 'A can read B''s badges'; END IF;
   SELECT count(*) INTO n FROM sb_ndpa_responses; IF n <> 0 THEN RAISE EXCEPTION 'A can read B''s NDPA answers'; END IF;
   SELECT count(*) INTO n FROM sb_badges_public;  IF n <> 0 THEN RAISE EXCEPTION 'a private badge is public'; END IF;
+  SELECT count(*) INTO n FROM sb_checklist_answers; IF n <> 0 THEN RAISE EXCEPTION 'A can read B''s checklist answers'; END IF;
+  SELECT count(*) INTO n FROM sb_wizard_progress;   IF n <> 0 THEN RAISE EXCEPTION 'A can read B''s threat model'; END IF;
+  UPDATE sb_wizard_progress SET current_step = 1;
+  GET DIAGNOSTICS n = ROW_COUNT; IF n <> 0 THEN RAISE EXCEPTION 'A can change B''s wizard progress'; END IF;
+  DELETE FROM sb_checklist_answers;
+  GET DIAGNOSTICS n = ROW_COUNT; IF n <> 0 THEN RAISE EXCEPTION 'A can delete B''s checklist answers'; END IF;
 
   UPDATE sb_projects SET name = 'hijacked' WHERE id = '00000000-0000-4000-8000-0000000000b1';
   GET DIAGNOSTICS n = ROW_COUNT; IF n <> 0 THEN RAISE EXCEPTION 'A can rename B''s project'; END IF;
@@ -54,6 +64,13 @@ BEGIN
     INSERT INTO sb_ndpa_responses (project_id, item_key, answer)
     VALUES ('00000000-0000-4000-8000-0000000000b1', 'consent', 'yes');
     RAISE EXCEPTION 'A can answer NDPA items on B''s project';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    INSERT INTO sb_checklist_answers (project_id, checklist, item_key, answer)
+    VALUES ('00000000-0000-4000-8000-0000000000b1', 'wizard', 'auth.hashing', 'yes');
+    RAISE EXCEPTION 'A can answer the checklist on B''s project';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 

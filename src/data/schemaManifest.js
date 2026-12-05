@@ -439,6 +439,18 @@ export const SCHEMA_MANIFEST = [
       { kind: 'bucket_private', bucket: 'securebuild-reports' },
     ],
   },
+  {
+    file: '20261206000000_securebuild_audit.sql', risk: 'feature',
+    what: 'SecureBuild Phase 2: payment checklist answers, the audit wizard\'s saved progress, and fix-plan reports',
+    missing: 'The payment checklist and the audit wizard say they are not set up yet, and the fix-plan PDF cannot be saved.',
+    checks: [
+      { kind: 'relation', name: 'public.sb_checklist_answers' },
+      { kind: 'relation', name: 'public.sb_wizard_progress' },
+      { kind: 'policy', table: 'public.sb_checklist_answers', name: 'sb_checklist_own' },
+      { kind: 'policy', table: 'public.sb_wizard_progress', name: 'sb_wizard_own' },
+      { kind: 'constraint', table: 'public.sb_reports', name: 'sb_reports_type_allowed' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */
