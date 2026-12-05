@@ -156,8 +156,9 @@ function Roadmap() {
             probabilities of success. Version: {result.version}.
           </p>
           <p className="text-sm text-coffee-700">
-            Starter worksheets are available now. Full pathways, reviewed capstones, career
-            mentoring, employer referrals, and Linux VMs are in development.
+            Starter worksheets, <Link to="/pathways" className="underline">career pathways</Link>{' '}
+            and <Link to="/labs" className="underline">browser Linux labs</Link> are available now.
+            Reviewed capstones, career mentoring and employer referrals are in development.
           </p>
           {result.purpleInterest && (
             <p className="mt-4 text-sm text-moss">

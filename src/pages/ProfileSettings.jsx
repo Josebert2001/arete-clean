@@ -9,6 +9,7 @@ import ProfileForm from '../components/ProfileForm';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { getGoogleStatus } from '../utils/googleApi';
 import { assembleUserData } from '../utils/userDataExport';
+import { loadPortfolioForExport } from '../utils/portfolioApi';
 import { usePlan } from '../context/PlanContext';
 import { formatNaira } from '../data/plans';
 
@@ -93,16 +94,17 @@ export default function ProfileSettings() {
     setExporting(true);
     setDataError('');
     try {
-      const [progress, attendance, materials, google, billing, career] = await Promise.all([
+      const [progress, attendance, materials, google, billing, career, portfolio] = await Promise.all([
         supabase.from('user_progress').select('*').eq('user_id', user.id),
         supabase.from('attendance_records').select('*').eq('student_id', user.id),
         supabase.from('course_materials_visible').select('id, course_code, course_slug, department, display_name, file_size, file_type, description, uploaded_at, uploaded_by_me').eq('uploaded_by_me', true),
         getGoogleStatus(),
         loadBilling(user.id),
         loadCareer(user.id),
+        loadPortfolioForExport(user.id),
       ]);
       if (progress.error || attendance.error || materials.error || google.error) throw new Error('Could not load all your data. Please try again.');
-      const data = assembleUserData({ profile, progress: progress.data ?? [], attendance: attendance.data ?? [], materials: materials.data ?? [], google, billing, career });
+      const data = assembleUserData({ profile, progress: progress.data ?? [], attendance: attendance.data ?? [], materials: materials.data ?? [], google, billing, career, portfolio });
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url;

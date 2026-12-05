@@ -25,7 +25,7 @@ export default function CareerHomeCard() {
         {profile ? 'Open my career roadmap' : 'Find my career direction'} <ArrowRight size={15} />
       </Link>
       <p className="text-xs text-coffee-600 mt-4">
-        Discovery and starter practice · Full assessed pathways and Linux labs are in development
+        Discovery, starter practice, career pathways and browser Linux labs
       </p>
     </section>
   );
