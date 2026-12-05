@@ -20,6 +20,40 @@ number, or year level. Independent welcome and home screens lead into security p
 Before deploying this flow, apply `supabase/migrations/20261108010000_independent_learners.sql`.
 See [the rollout guide](docs/cybersecurity-entry-rollout.md) for database and auth redirect checks.
 
+### SecureBuild — security checks for Nigerian builders
+
+`/securebuild` ("Build it. Break it. Secure it.") is a guided, passive security check for
+products built by startups, students, freelancers, IoT makers and SME teams. A builder
+answers five profile questions, adds a project, **proves they own the domain** (DNS TXT
+`arete-verify=<token>` or `/.well-known/arete-verify.txt`), and runs checks: TLS, security
+headers, cookies, exposed files, known-vulnerable dependencies (OSV.dev), secrets in code
+and database exposure hints. Every finding explains the problem in plain English, with
+fixes for React, Node/Express, Django, Laravel and Flutter, an OWASP reference and an
+Areté lesson. The project gets a 0–100 score and A–F grade, a PDF report, an NDPA 2023
+readiness checklist with templates, and — for grade B or better on the verified live
+site — a public badge valid for 90 days. Full guide: [docs/securebuild.md](docs/securebuild.md).
+
+```mermaid
+flowchart LR
+  B[Builder's browser] -->|own rows via RLS| DB[(Supabase: sb_* tables)]
+  B -->|upload .zip / lockfile| UP[(securebuild-uploads, private)]
+  B -->|POST verify / scan / report| R["api/securebuild/[action].js"]
+  R --> V[verify: DNS TXT or well-known file]
+  R --> S[scan]
+  S -->|SSRF-safe fetch, pinned IP| SITE[Builder's verified website]
+  S -->|read then delete| UP
+  S --> OSV[OSV.dev]
+  S --> GH[GitHub public repo]
+  S -->|service role: scans, findings, badges| DB
+  R --> P[report: pdf-lib] -->|service role| REP[(securebuild-reports, private)]
+  P -->|10-min signed link| B
+  W[Any website] -->|img| BADGE[GET badge SVG] -->|anon: sb_badges_public| DB
+  C[Daily cron] -->|sweep uploads older than 1 h| UP
+```
+
+Apply `supabase/migrations/20261205000000_securebuild.sql` before deploying, and set
+`SUPABASE_SERVICE_ROLE_KEY` (the scanner, verification and reports write with it).
+
 ### Cybersecurity career discovery
 
 `/careers` introduces blue team, red team, GRC, AppSec and planned specialties.
@@ -118,6 +152,11 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 /signin                 Sign-in (Google or email magic link)
 /setup-profile          Post-signup profile setup (level/department)
 /welcome                Landing page for new signed-in users
+/securebuild            SecureBuild landing (public, prerendered)
+/securebuild/start      Builder profile (five questions)
+/securebuild/projects   Projects; /:id for verify, scan, results, badge; /:id/ndpa for the NDPA checklist
+/securebuild/verify/:id Public badge check page
+/securebuild/admin      SecureBuild research dashboard + CSV export (admins)
 ```
 
 Legacy `/tracks` (bare) redirects to `/lab`; `/modules` and `/modules/:id` redirect to the Java track.
@@ -181,7 +220,7 @@ CRON_SECRET=                  # required by the 03:00 UTC material orphan sweep
 # --- Auth + database + storage ---
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=    # server only: material registration and orphan sweep
+SUPABASE_SERVICE_ROLE_KEY=    # server only: material registration, orphan sweep, SecureBuild verify/scan/report
 
 # --- CORS ---
 ALLOWED_ORIGIN=https://www.aretecyb.tech   # the one origin allowed to read /api/* cross-origin; unset = none (fail closed)
