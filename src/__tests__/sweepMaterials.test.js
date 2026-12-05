@@ -7,6 +7,8 @@ import handler from '../../api/cron/sweep-materials.js';
 const oldSecret = process.env.CRON_SECRET;
 let list;
 let remove;
+let sbList;
+let sbRemove;
 function response() {
   return { code: null, body: null, setHeader() { return this; }, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; }, end() { return this; } };
 }
@@ -26,8 +28,15 @@ beforeEach(() => {
       { id: '3', name: 'fresh.pdf', created_at: new Date().toISOString() },
     ], error: null });
   remove = vi.fn(async () => ({ error: null }));
+  sbList = vi.fn(async folder => folder === ''
+    ? { data: [{ name: '11111111-1111-4111-8111-111111111111', id: null }], error: null }
+    : { data: [
+      { id: 's1', name: '1-a.zip', created_at: '2020-01-01T00:00:00Z' },
+      { id: 's2', name: '2-b.json', created_at: new Date().toISOString() },
+    ], error: null });
+  sbRemove = vi.fn(async () => ({ error: null }));
   mocks.client.mockReturnValue({
-    storage: { from: () => ({ list, remove }) },
+    storage: { from: (bucket) => (bucket === 'securebuild-uploads' ? { list: sbList, remove: sbRemove } : { list, remove }) },
     from: () => ({ select: () => ({ in: async () => ({ data: [{ file_path: 'cyb-224/kept.pdf' }], error: null }) }) }),
   });
 });
@@ -48,7 +57,17 @@ describe('material orphan sweep', () => {
   it('removes only old unregistered objects', async () => {
     const res = await call();
     expect(res.code).toBe(200);
-    expect(res.body).toEqual({ scanned: 3, removed: 1 });
+    expect(res.body).toEqual({ scanned: 3, removed: 1, securebuildRemoved: 1 });
     expect(remove).toHaveBeenCalledWith(['cyb-224/orphan.pdf']);
+  });
+  it('removes SecureBuild uploads left over an hour, and only those', async () => {
+    await call();
+    expect(sbRemove).toHaveBeenCalledWith(['11111111-1111-4111-8111-111111111111/1-a.zip']);
+  });
+  it('still answers for materials when the SecureBuild bucket is missing', async () => {
+    sbList.mockResolvedValue({ data: null, error: { message: 'Bucket not found' } });
+    const res = await call();
+    expect(res.code).toBe(200);
+    expect(res.body).toMatchObject({ removed: 1, securebuildRemoved: 0 });
   });
 });

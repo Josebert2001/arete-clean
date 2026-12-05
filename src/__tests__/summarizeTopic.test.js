@@ -93,8 +93,8 @@ describe('canSummarize', () => {
 });
 
 describe('client and server caps agree', () => {
-  it('never offers more text than api/summarize.js accepts', () => {
-    // MAX_TEXT_CHARS in api/summarize.js. Keep these two in step by hand — the
+  it('never offers more text than api/_lib/summarizeHandler.js accepts', () => {
+    // MAX_TEXT_CHARS in api/_lib/summarizeHandler.js. Keep these two in step by hand — the
     // API is not importable from a browser test.
     expect(MAX_SUMMARY_CHARS).toBe(32000);
   });

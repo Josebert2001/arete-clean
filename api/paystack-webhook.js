@@ -25,6 +25,7 @@
 
 import { isValidWebhookSignature, paystackConfigured } from './_lib/paystack.js';
 import { settlePayment, revokePayment, REFERENCE_PATTERN } from './_lib/billing.js';
+import { settleReviewPayment, REVIEW_REFERENCE_PATTERN } from './_lib/securebuild/reviewPayments.js';
 import { captureApiError } from './_lib/sentry.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -86,6 +87,24 @@ export default async function handler(req, res) {
   const reference = refund
     ? (event?.data?.transaction_reference ?? event?.data?.transaction?.reference ?? event?.data?.reference)
     : event?.data?.reference;
+
+  // A SecureBuild student review (sbrev_ reference). A refund is handled by a
+  // person on /securebuild/admin, so it is only logged here.
+  if ((event?.event === 'charge.success' || refund) && typeof reference === 'string' && REVIEW_REFERENCE_PATTERN.test(reference)) {
+    if (refund) {
+      console.error(JSON.stringify({ route: 'paystack-webhook', reference, outcome: 'review_refund_needs_admin' }));
+      return res.status(200).json({ received: true, status: 'manual' });
+    }
+    try {
+      const outcome = await settleReviewPayment(reference);
+      if (outcome.status !== 'paid') console.error(JSON.stringify({ route: 'paystack-webhook', reference, outcome: outcome.status }));
+      return res.status(200).json({ received: true, status: outcome.status });
+    } catch (err) {
+      console.error('paystack-webhook: review settlement failed:', err);
+      await captureApiError(err, { route: 'paystack-webhook', kind: 'sb_review' });
+      return res.status(500).json({ error: 'Could not process event.' });
+    }
+  }
 
   // Acknowledge everything we do not act on, or Paystack keeps retrying it.
   if ((event?.event !== 'charge.success' && !refund) || typeof reference !== 'string' || !REFERENCE_PATTERN.test(reference)) {

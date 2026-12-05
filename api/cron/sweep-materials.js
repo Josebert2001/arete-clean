@@ -8,6 +8,34 @@ const BATCH = 50;
 const MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT = { namespace: 'sweep-materials', limit: 3, windowMs: 60 * 60 * 1000 };
 
+// SecureBuild uploads are deleted by the scan that reads them. Anything still
+// there an hour later belongs to a scan that crashed or was never started, so
+// it goes — none of it is meant to be kept. Folders are "<uid>/".
+const SB_BUCKET = 'securebuild-uploads';
+const SB_MIN_AGE_MS = 60 * 60 * 1000;
+
+export async function sweepSecureBuildUploads(db, now = Date.now()) {
+  const store = db.storage.from(SB_BUCKET);
+  const { data: folders, error } = await store.list('', { limit: MAX_FOLDERS });
+  // Bucket missing (migration not applied) or listing failed: report, do not fail the cron.
+  if (error) return { removed: 0, error: 'Could not list SecureBuild uploads.' };
+  let removed = 0;
+  for (const folder of folders ?? []) {
+    if (folder.id) continue;
+    const { data: objects, error: listError } = await store.list(folder.name, { limit: 100, sortBy: { column: 'created_at', order: 'asc' } });
+    if (listError) return { removed, error: 'Could not list SecureBuild uploads.' };
+    const stale = (objects ?? [])
+      .filter((o) => o.id && Date.parse(o.created_at) < now - SB_MIN_AGE_MS)
+      .map((o) => `${folder.name}/${o.name}`);
+    if (stale.length) {
+      const { error: removeError } = await store.remove(stale);
+      if (removeError) return { removed, error: 'Could not remove SecureBuild uploads.' };
+      removed += stale.length;
+    }
+  }
+  return { removed, error: null };
+}
+
 export default async function handler(req, res) {
   applyApiHeaders(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -63,5 +91,7 @@ export default async function handler(req, res) {
       }
     }
   }
-  return res.status(200).json({ scanned, removed });
+  const securebuild = await sweepSecureBuildUploads(db);
+  if (securebuild.error) console.error(securebuild.error);
+  return res.status(200).json({ scanned, removed, securebuildRemoved: securebuild.removed });
 }

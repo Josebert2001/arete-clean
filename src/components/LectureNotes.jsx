@@ -23,6 +23,7 @@ import {
   canSummarize,
   getCachedSummary,
   requestSummary,
+  SUMMARIZE_PROBE_URL,
 } from '../utils/summarizeTopic';
 import { useAutoMarkRead } from './useReadingProgress';
 import ListenToTopic from './ListenToTopic';
@@ -1193,7 +1194,7 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
   // generated — checked before the live call, and the reason the button can
   // appear at all offline.
   const explanations = useExplanations(notesKey);
-  const summarizeStatus = useApiAvailability('/api/summarize');
+  const summarizeStatus = useApiAvailability(SUMMARIZE_PROBE_URL);
 
   // Pre-generated plain-English rewrites for this course, loaded once and
   // shared by every topic below. Undefined while loading, null once it's clear

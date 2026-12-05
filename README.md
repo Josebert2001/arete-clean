@@ -20,6 +20,79 @@ number, or year level. Independent welcome and home screens lead into security p
 Before deploying this flow, apply `supabase/migrations/20261108010000_independent_learners.sql`.
 See [the rollout guide](docs/cybersecurity-entry-rollout.md) for database and auth redirect checks.
 
+### SecureBuild — security checks for Nigerian builders
+
+`/securebuild` ("Build it. Break it. Secure it.") is a guided, passive security check for
+products built by startups, students, freelancers, IoT makers and SME teams. A builder
+answers five profile questions, adds a project, **proves they own the domain** (DNS TXT
+`arete-verify=<token>` or `/.well-known/arete-verify.txt`), and runs checks: TLS, security
+headers, cookies, exposed files, known-vulnerable dependencies (OSV.dev), secrets in code
+and database exposure hints. Every finding explains the problem in plain English, with
+fixes for React, Node/Express, Django, Laravel and Flutter, an OWASP reference and an
+Areté lesson. The project gets a 0–100 score and A–F grade, a PDF report, an NDPA 2023
+readiness checklist with templates, and — for grade B or better on the verified live
+site — a public badge valid for 90 days.
+
+Phase 2 adds **payment checks** for Paystack and Flutterwave (a six-item checklist with
+wrong and right code for Node/Express, Laravel and Django, plus static checks for
+unsigned webhooks, missing server-side verification and leaked or misplaced keys) and a
+**guided audit**: eight steps in about 30 minutes — threat model (STRIDE), sign-in and
+sessions, input and the OWASP Top 10, data protection, dependencies and secrets, cloud
+and database settings, logging and incident readiness — ending in a prioritised fix plan
+(on screen, as text, or as a PDF) that merges the answers with the latest scan. Progress
+is saved, so a builder can stop and resume.
+
+Phase 3 adds **IoT device checks** for hardware makers: an eleven-item checklist (ETSI EN
+303 645 / OWASP IoT Top 10) with wrong and right code for Arduino (ESP32), ESP-IDF and
+MicroPython, and a firmware-source scan for hard-coded Wi-Fi/MQTT/OTA credentials,
+default logins, disabled TLS verification, plaintext MQTT and HTTP, unprotected OTA, and
+flash encryption or secure boot left off in `sdkconfig`. It also adds a public **incident
+playbook** at `/securebuild/incident` — "I got hacked. What now?" — with the first hour,
+key rotation, evidence, a 72-hour clock for the NDPC notice and the CERT/ngCERT report,
+the breach-notice templates and a downloadable checklist, and a **Security Advisor**
+(`/securebuild/projects/:id/advisor`) that answers questions from SecureBuild's own guides
+with numbered sources — defensive only, pasted secrets removed before any model sees them,
+and nothing stored. It uses the existing AI keys; with none set it lists the matching
+sections. Finally, a **Student Auditor programme** (`/securebuild/auditors`): Areté
+students who have solved 12 of the 18 Security rooms and been approved by an admin review
+what a builder chose to share — scan findings and checklist answers, never the product's
+name, address or code — and write a plain-English second opinion. Reviews are a free pilot
+until a price is set in `src/data/plans.js`; then builders pay through Paystack and Areté
+pays the auditor by transfer. An admin reads each auditor's first two reviews before the
+builder sees them. Full guide: [docs/securebuild.md](docs/securebuild.md).
+
+```mermaid
+flowchart LR
+  B[Builder's browser] -->|own rows via RLS: profile, projects, NDPA,<br/>payment + audit answers, wizard progress| DB[(Supabase: sb_* tables)]
+  B -->|upload .zip / lockfile| UP[(securebuild-uploads, private)]
+  B -->|POST verify / scan / report / advisor| R["api/securebuild/[action].js"]
+  R --> ADV[advisor: BM25 over SecureBuild guides] --> AI[model chain: Gemini / Groq / OpenRouter]
+  R --> REV[reviews: request, pay, verify] -->|sbrev_ checkout + verify| PS[Paystack]
+  PS -->|charge.success webhook| R
+  A[Student auditor's browser] -->|claim / read shared material / submit:<br/>SECURITY DEFINER functions only| DB
+  R --> V[verify: DNS TXT or well-known file]
+  R --> S[scan]
+  S -->|SSRF-safe fetch, pinned IP| SITE[Builder's verified website]
+  S -->|read then delete| UP
+  S --> OSV[OSV.dev]
+  S --> GH[GitHub public repo]
+  S --> PAY[payment checks: webhooks, verify, keys]
+  S --> IOT[IoT firmware checks: credentials, TLS, OTA, sdkconfig]
+  S -->|service role: scans, findings, badges| DB
+  R --> P[report: pdf-lib] -->|service role| REP[(securebuild-reports, private)]
+  P -->|10-min signed link| B
+  W[Any website] -->|img| BADGE[GET badge SVG] -->|anon: sb_badges_public| DB
+  C[Daily cron] -->|sweep uploads older than 1 h| UP
+```
+
+Apply `supabase/migrations/20261205000000_securebuild.sql` and then
+`20261206000000_securebuild_audit.sql` (payment and audit answers, wizard progress) and
+`20261207000000_securebuild_iot.sql` (IoT answers) and
+`20261208000000_securebuild_auditors.sql` (student reviews) and
+`20261209000000_securebuild_review_check.sql` (admin check of each auditor's first two
+reviews) before deploying, and set
+`SUPABASE_SERVICE_ROLE_KEY` (the scanner, verification and reports write with it).
+
 ### Cybersecurity career discovery
 
 `/careers` introduces blue team, red team, GRC, AppSec and planned specialties.
@@ -118,6 +191,16 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 /signin                 Sign-in (Google or email magic link)
 /setup-profile          Post-signup profile setup (level/department)
 /welcome                Landing page for new signed-in users
+/securebuild            SecureBuild landing (public, prerendered)
+/securebuild/start      Builder profile (five questions)
+/securebuild/projects   Projects; /:id for verify, scan, results, badge; /:id/ndpa for the NDPA checklist;
+                        /:id/payments for payment checks; /:id/audit for the guided audit;
+                        /:id/iot for IoT device checks; /:id/advisor for the Security Advisor
+/securebuild/auditors   Student Auditor programme: apply, the review queue, your reviews
+/securebuild/auditors/reviews/:id  An auditor's review workspace
+/securebuild/incident   "I got hacked" incident playbook (public, prerendered)
+/securebuild/verify/:id Public badge check page
+/securebuild/admin      SecureBuild research dashboard + CSV export (admins)
 ```
 
 Legacy `/tracks` (bare) redirects to `/lab`; `/modules` and `/modules/:id` redirect to the Java track.
@@ -181,7 +264,7 @@ CRON_SECRET=                  # required by the 03:00 UTC material orphan sweep
 # --- Auth + database + storage ---
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=    # server only: material registration and orphan sweep
+SUPABASE_SERVICE_ROLE_KEY=    # server only: material registration, orphan sweep, SecureBuild verify/scan/report
 
 # --- CORS ---
 ALLOWED_ORIGIN=https://www.aretecyb.tech   # the one origin allowed to read /api/* cross-origin; unset = none (fail closed)
