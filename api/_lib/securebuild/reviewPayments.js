@@ -29,24 +29,48 @@ export function reviewCallbackUrl(projectId) {
 }
 
 const FAILED = new Set(['failed', 'abandoned', 'reversed']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ROW_FIELDS = 'id, owner_id, project_id, status, amount_kobo, currency, paid_at, payment_reference';
+
+async function needsRefund(message, context) {
+  const err = new Error(`securebuild review: ${message}`);
+  console.error(err.message, context);
+  await captureApiError(err, { route: 'securebuild-review-payment', ...context });
+}
 
 // → { status: 'paid' | 'pending' | 'failed' | 'unknown' | 'mismatch' | 'cancelled', projectId? }
 // Throws only when Paystack or the database is unreachable.
+//
+// A builder who clicks "Pay now" twice gets two checkouts, and the request
+// row keeps only the newest reference. An older reference that is paid later
+// is still settled: Paystack's own record of it (read with our secret key,
+// never a webhook body) names the request it was opened for.
 export async function settleReviewPayment(reference, { expectedUserId } = {}) {
   if (typeof reference !== 'string' || !REVIEW_REFERENCE_PATTERN.test(reference)) return { status: 'unknown' };
   const db = serviceRoleClient();
   if (!db) throw new Error('securebuild review: service role is not configured');
 
-  const { data: row, error } = await db
+  const { data: byRef, error } = await db
     .from('sb_review_requests')
-    .select('id, owner_id, project_id, status, amount_kobo, currency, paid_at')
+    .select(ROW_FIELDS)
     .eq('payment_reference', reference)
     .maybeSingle();
   if (error) throw new Error(`securebuild review: could not read request: ${error.message}`);
-  if (!row || (expectedUserId && row.owner_id !== expectedUserId)) return { status: 'unknown' };
-  if (row.paid_at) return { status: 'paid', projectId: row.project_id };
+  if (byRef && expectedUserId && byRef.owner_id !== expectedUserId) return { status: 'unknown' };
+  if (byRef?.paid_at) return { status: 'paid', projectId: byRef.project_id };
 
   const tx = await verifyTransaction(reference);
+  let row = byRef;
+  if (!row) {
+    // A superseded checkout: find its request through Paystack's record.
+    const requestId = tx.metadata?.kind === 'sb_review' ? tx.metadata.request_id : null;
+    if (typeof requestId !== 'string' || !UUID_RE.test(requestId)) return { status: 'unknown' };
+    const { data, error: idError } = await db.from('sb_review_requests').select(ROW_FIELDS).eq('id', requestId).maybeSingle();
+    if (idError) throw new Error(`securebuild review: could not read request: ${idError.message}`);
+    row = data;
+  }
+  if (!row || (expectedUserId && row.owner_id !== expectedUserId)) return { status: 'unknown' };
+
   if (tx.status !== 'success') {
     return { status: FAILED.has(tx.status) ? 'failed' : 'pending', projectId: row.project_id };
   }
@@ -57,20 +81,35 @@ export async function settleReviewPayment(reference, { expectedUserId } = {}) {
     return { status: 'mismatch', projectId: row.project_id };
   }
 
+  if (row.paid_at) {
+    // Both checkouts were paid: the request is open once, the second charge goes back.
+    await needsRefund('a second checkout was paid for a request that is already paid', { reference, requestId: row.id });
+    return { status: 'paid', projectId: row.project_id };
+  }
   if (row.status !== 'awaiting_payment') {
-    // Paid for a request that was cancelled meanwhile: a person must refund it.
-    const err = new Error('securebuild review: payment received for a request that is no longer awaiting payment');
-    console.error(err.message, { reference, status: row.status });
-    await captureApiError(err, { route: 'securebuild-review-payment', reference });
+    await needsRefund('payment received for a request that is no longer awaiting payment', { reference, status: row.status });
     return { status: 'cancelled', projectId: row.project_id };
   }
 
-  const { error: updateError } = await db
+  const { data: updated, error: updateError } = await db
     .from('sb_review_requests')
-    .update({ status: 'open', paid_at: new Date().toISOString(), provider_transaction_id: tx.transactionId ?? null })
+    .update({ status: 'open', paid_at: new Date().toISOString(), payment_reference: reference, provider_transaction_id: tx.transactionId ?? null })
     .eq('id', row.id)
     .eq('status', 'awaiting_payment')
-    .eq('payment_reference', reference);
+    .is('paid_at', null)
+    .select('id');
   if (updateError) throw new Error(`securebuild review: could not mark paid: ${updateError.message}`);
-  return { status: 'paid', projectId: row.project_id };
+  if (Array.isArray(updated) && updated.length === 1) return { status: 'paid', projectId: row.project_id };
+
+  // The row moved between the read and the update: the browser return and the
+  // webhook settling the same payment at once, or an admin cancelling it.
+  const { data: now, error: rereadError } = await db.from('sb_review_requests').select(ROW_FIELDS).eq('id', row.id).maybeSingle();
+  if (rereadError) throw new Error(`securebuild review: could not re-read request: ${rereadError.message}`);
+  if (now?.paid_at && now.payment_reference === reference) return { status: 'paid', projectId: row.project_id };
+  if (now?.paid_at) {
+    await needsRefund('a second checkout was paid for a request that is already paid', { reference, requestId: row.id });
+    return { status: 'paid', projectId: row.project_id };
+  }
+  await needsRefund('payment received for a request that is no longer awaiting payment', { reference, status: now?.status ?? 'missing' });
+  return { status: 'cancelled', projectId: row.project_id };
 }

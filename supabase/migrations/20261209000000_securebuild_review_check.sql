@@ -10,7 +10,9 @@
 --  builder (sb_admin_publish_review) or sends it back with a note
 --  (sb_admin_return_review); a returned review is a live claim again, the
 --  draft and the note go back to the auditor, and the 7-day clock restarts.
---  From the third review on, submissions reach the builder at once.
+--  From the third review on, submissions reach the builder at once. Until
+--  then, a held review counts towards the two requests an auditor may hold,
+--  so a new auditor cannot fill the queue with unchecked reviews.
 --
 --  Every path that hands a request to a different auditor (claim, release,
 --  revoke, cancel) clears the draft and the note, so one auditor's words never
@@ -48,13 +50,22 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_uid UUID := auth.uid();
-  r     sb_review_requests%ROWTYPE;
+  v_uid       UUID := auth.uid();
+  r           sb_review_requests%ROWTYPE;
+  v_published INTEGER;
+  v_in_hand   INTEGER;
 BEGIN
   IF NOT sb_is_auditor() THEN RAISE EXCEPTION 'Approved auditors only.' USING ERRCODE = '42501'; END IF;
-  IF (SELECT count(*) FROM sb_review_requests
-       WHERE auditor_id = v_uid AND sb_claim_live(status, claimed_at)) >= 2 THEN
-    RAISE EXCEPTION 'Finish one of your two reviews before taking another.' USING ERRCODE = '22023';
+  -- Until an admin has published two of their reviews, a review waiting for
+  -- that check still counts as work in hand: a new auditor holds at most two
+  -- requests (taken or waiting) at a time, so builders are not left queueing
+  -- behind reviews nobody has checked yet.
+  SELECT count(*) INTO v_published FROM sb_review_requests WHERE auditor_id = v_uid AND status = 'submitted';
+  SELECT count(*) INTO v_in_hand FROM sb_review_requests
+   WHERE auditor_id = v_uid
+     AND (sb_claim_live(status, claimed_at) OR (status = 'held' AND v_published < 2));
+  IF v_in_hand >= 2 THEN
+    RAISE EXCEPTION 'Finish one of your two reviews (or wait for an admin to check them) before taking another.' USING ERRCODE = '22023';
   END IF;
   SELECT * INTO r FROM sb_review_requests WHERE id = p_request FOR UPDATE;
   IF NOT FOUND OR r.owner_id = v_uid THEN RAISE EXCEPTION 'Unknown review.' USING ERRCODE = 'P0002'; END IF;

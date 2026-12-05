@@ -107,7 +107,8 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     first 2 reviews before the builder sees them** (migration `20261209000000`): they are
     held in columns the builder cannot read, and the admin publishes them or sends them back
     with a note, which reopens the claim for 7 days with the draft prefilled. From the third
-    review on, submissions reach the builder at once. Everything an auditor does is a
+    review on, submissions reach the builder at once. Until then a held review counts towards
+    the two requests an auditor may hold. Everything an auditor does is a
     `SECURITY DEFINER` function in `20261208000000` (`sb_claim_review`, `sb_review_material`,
     `sb_submit_review`, …) — they have no read access to any builder table.
 
@@ -116,7 +117,9 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     is set *and* billing is on (`PAYSTACK_SECRET_KEY` + service-role key), the request waits
     for payment through the same Paystack account as Premium (reference `sbrev_…`, settled
     only after Paystack's verify API confirms the amount, by the browser return trip or the
-    webhook). Areté pays the auditor by bank transfer and records it on the admin panel;
+    webhook). A builder who opens a second checkout is still credited for the first if they
+    pay it: the request is found through Paystack's own record of that payment, and a
+    request paid twice is flagged to Sentry for a refund. Areté pays the auditor by bank transfer and records it on the admin panel;
     nothing in the app moves money out. A refund (including a paid request cancelled by an
     admin) is done in the Paystack dashboard.
 

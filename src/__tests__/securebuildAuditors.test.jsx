@@ -314,7 +314,7 @@ describe('settleReviewPayment', () => {
   });
 
   it('opens the request once Paystack confirms the full amount', async () => {
-    mocks.svc = serviceDb({ sb_review_requests: [{ data: row, error: null }, { data: null, error: null }] });
+    mocks.svc = serviceDb({ sb_review_requests: [{ data: row, error: null }, { data: [{ id: REQUEST }], error: null }] });
     fetch.mockResolvedValue(paid());
     expect(await settleReviewPayment(REF, { expectedUserId: USER })).toEqual({ status: 'paid', projectId: PROJECT });
     const [update] = calls(mocks.svc, 'update')[0];
@@ -351,6 +351,55 @@ describe('settleReviewPayment', () => {
     expect((await settleReviewPayment(REF)).status).toBe('failed');
   });
 
+  it('settles an older checkout the request no longer names, through Paystack\'s record', async () => {
+    const OLD = `sbrev_${'d'.repeat(32)}`;
+    mocks.svc = serviceDb({ sb_review_requests: [
+      { data: null, error: null },
+      { data: { ...row, payment_reference: REF }, error: null },
+      { data: [{ id: REQUEST }], error: null },
+    ] });
+    fetch.mockResolvedValue(paid({ reference: OLD, metadata: { kind: 'sb_review', request_id: REQUEST } }));
+    expect(await settleReviewPayment(OLD, { expectedUserId: USER })).toEqual({ status: 'paid', projectId: PROJECT });
+    expect(calls(mocks.svc, 'eq')).toContainEqual(['id', REQUEST]);
+    expect(calls(mocks.svc, 'update')[0][0]).toMatchObject({ status: 'open', payment_reference: OLD });
+  });
+
+  it('ignores a reference Paystack does not tie to a review request', async () => {
+    const OLD = `sbrev_${'d'.repeat(32)}`;
+    mocks.svc = serviceDb({ sb_review_requests: [{ data: null, error: null }] });
+    fetch.mockResolvedValue(paid({ reference: OLD, metadata: { kind: 'premium' } }));
+    expect((await settleReviewPayment(OLD)).status).toBe('unknown');
+    expect(calls(mocks.svc, 'update')).toEqual([]);
+  });
+
+  it('notices when the update matched nothing: settled twice at once, or cancelled meanwhile', async () => {
+    mocks.svc = serviceDb({ sb_review_requests: [
+      { data: row, error: null }, { data: [], error: null },
+      { data: { ...row, status: 'open', paid_at: '2026-12-05T00:00:00Z', payment_reference: REF }, error: null },
+    ] });
+    fetch.mockResolvedValue(paid());
+    expect((await settleReviewPayment(REF)).status).toBe('paid');
+    expect(mocks.capture).not.toHaveBeenCalled();
+
+    mocks.svc = serviceDb({ sb_review_requests: [
+      { data: row, error: null }, { data: [], error: null }, { data: { ...row, status: 'cancelled' }, error: null },
+    ] });
+    expect((await settleReviewPayment(REF)).status).toBe('cancelled');
+    expect(mocks.capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('flags a second paid checkout for a request that is already paid', async () => {
+    const OLD = `sbrev_${'d'.repeat(32)}`;
+    mocks.svc = serviceDb({ sb_review_requests: [
+      { data: null, error: null },
+      { data: { ...row, status: 'open', paid_at: '2026-12-05T00:00:00Z', payment_reference: REF }, error: null },
+    ] });
+    fetch.mockResolvedValue(paid({ reference: OLD, metadata: { kind: 'sb_review', request_id: REQUEST } }));
+    expect((await settleReviewPayment(OLD)).status).toBe('paid');
+    expect(mocks.capture).toHaveBeenCalledTimes(1);
+    expect(calls(mocks.svc, 'update')).toEqual([]);
+  });
+
   it('flags a payment for a request cancelled meanwhile, for a person to refund', async () => {
     mocks.svc = serviceDb({ sb_review_requests: [{ data: { ...row, status: 'cancelled' }, error: null }] });
     fetch.mockResolvedValue(paid());
@@ -373,7 +422,7 @@ describe('Paystack webhook for a review', () => {
   it('settles an sbrev_ charge through the review path, verified with Paystack', async () => {
     mocks.svc = serviceDb({ sb_review_requests: [
       { data: { id: REQUEST, owner_id: USER, project_id: PROJECT, status: 'awaiting_payment', amount_kobo: 500000, currency: 'NGN', paid_at: null }, error: null },
-      { data: null, error: null },
+      { data: [{ id: REQUEST }], error: null },
     ] });
     fetch.mockResolvedValue(paystackOk({ status: 'success', reference: REF, amount: 500000, currency: 'NGN', id: 7 }));
     const r = await send({ event: 'charge.success', data: { reference: REF, amount: 1 } });
@@ -526,6 +575,9 @@ describe('first reviews are checked by an admin', () => {
     expect(fn('sb_submit_review')).toContain(`v_published < ${HELD_FIRST_REVIEWS}`);
     expect(fn('sb_submit_review')).toMatch(/SET status = 'held'[^;]*held_summary = btrim\(p_summary\), held_body = btrim\(p_body\)/);
     expect(fn('sb_admin_return_review')).toContain(`BETWEEN ${RETURN_NOTE_MIN} AND ${RETURN_NOTE_MAX}`);
+    // A held review counts as work in hand until two are published.
+    expect(fn('sb_claim_review')).toContain(`(status = 'held' AND v_published < ${HELD_FIRST_REVIEWS})`);
+    expect(fn('sb_claim_review')).toContain(`IF v_in_hand >= ${MAX_LIVE_CLAIMS} THEN`);
     // The builder's grant names its columns; the held text is not among them.
     const grant = SQL.slice(SQL.indexOf('GRANT SELECT (id, project_id'), SQL.indexOf('ON sb_review_requests TO authenticated'));
     expect(grant).not.toMatch(/held_|admin_note/);
