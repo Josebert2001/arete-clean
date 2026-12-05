@@ -37,5 +37,11 @@ Disallow: /explainer
 Disallow: /planner
 Disallow: /review
 Disallow: /lab
+Disallow: /labs
+Disallow: /portfolio
+
+# Learners' public portfolios are shared by link, not found by search. The
+# page also carries a noindex tag for an engine that follows a link anyway.
+Disallow: /p/
 
 Sitemap: https://www.aretecyb.tech/sitemap.xml

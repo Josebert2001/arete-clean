@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Clock, Download, BookMarked, Bug, PlayCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, Download, BookMarked, Bug, PlayCircle, Terminal } from 'lucide-react';
 import { trackMeta } from '../data/trackMeta';
 import { useProgress } from '../components/useProgress';
 import { useAuth } from '../context/AuthContext';
@@ -64,6 +64,7 @@ const unitWord = (slug, count = 1) => {
 
 // The tools that live inside Code Lab and are not in the main nav.
 const TOOLS = [
+  { to: '/labs', icon: Terminal, title: 'Linux labs', text: 'Investigate and audit simulated servers at a real Linux prompt.' },
   { to: '/install', icon: Download, title: 'Install guide', text: 'Set up Java, Python and a C compiler on your own laptop.' },
   { to: '/cheatsheet', icon: BookMarked, title: 'Cheatsheets', text: 'The syntax you reach for most, one page per language.' },
   { to: '/explainer', icon: Bug, title: 'Code Explainer', text: 'Paste any snippet and get a plain-English breakdown.' },
@@ -262,7 +263,7 @@ export default function CodeLab() {
       {/* Tools that live inside Code Lab */}
       <section aria-labelledby="lab-tools">
         <h2 id="lab-tools" className="mb-4 font-display text-xl font-bold text-ink">Tools</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {TOOLS.map(tool => (
             <Link
               key={tool.to}

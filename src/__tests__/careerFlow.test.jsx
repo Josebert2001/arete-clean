@@ -122,7 +122,10 @@ describe('career discovery experience', () => {
     expect(screen.getByRole('heading', { name: 'Blue team', exact: true })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Red team', exact: true })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Purple team', exact: true })).toBeInTheDocument();
-    expect(screen.getByText(/Full assessed pathways, practitioner reviews/)).toBeInTheDocument();
+    expect(screen.getByText(/Practitioner reviews and employer\s+referrals are still in development/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /See the SOC analyst pathway/ })).toHaveAttribute('href', '/pathways/soc');
+    expect(screen.getByRole('link', { name: /See the Ethical hacker pathway/ })).toHaveAttribute('href', '/pathways/ethical-hacking');
+    expect(screen.getByRole('link', { name: /See the GRC analyst pathway/ })).toHaveAttribute('href', '/pathways/grc');
   });
   it.each(['__proto__', 'constructor', 'purple'])(
     'does not open an unavailable or inherited starter: %s',

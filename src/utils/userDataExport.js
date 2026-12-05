@@ -1,6 +1,6 @@
 // Accept only fields the signed-in student already received through RLS.
 // In particular, Google refresh tokens and uploaded file bytes are excluded.
-export function assembleUserData({ profile, progress, attendance, materials, google, billing = null, career = null }) {
+export function assembleUserData({ profile, progress, attendance, materials, google, billing = null, career = null, portfolio = null }) {
   return {
     exportedAt: new Date().toISOString(),
     profile,
@@ -15,6 +15,9 @@ export function assembleUserData({ profile, progress, attendance, materials, goo
     // never held by Areté, so there is nothing more to include.
     billing,
     career,
+    // The portfolio row (handle, published, content). null when the table is
+    // not there yet; a draft kept only on the device is not in the database.
+    portfolio,
     feedback: null, // feedback has INSERT-only RLS; students cannot read it back.
   };
 }
