@@ -60,6 +60,10 @@ export default function SecureBuildLanding({ startHref = SECUREBUILD_SIGN_IN }) 
           <a href="#how" className="btn-ghost">How it works</a>
         </div>
         <p className="text-xs text-coffee-600 mt-4">Google or email sign-in · No card needed</p>
+        <p className="text-sm text-coffee-700 mt-6 flex items-start gap-2">
+          <AlertTriangle size={16} className="text-rust shrink-0 mt-0.5" aria-hidden="true" />
+          <span>Already hacked, or leaked a key? <a href="/securebuild/incident" className="underline underline-offset-2 font-medium text-ink">Open the incident playbook</a> — no sign-in needed.</span>
+        </p>
       </section>
 
       <section aria-labelledby="sb-facts" className="pb-12 sm:pb-16">

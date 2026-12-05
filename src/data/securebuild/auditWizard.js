@@ -269,7 +269,7 @@ export const WIZARD_STEPS = [
       item('log.incident-plan', 'high', 'You have a written incident plan',
         'Do you have a written plan: who leads, how to revoke keys and sessions, and how to notify the NDPC within 72 hours of learning of a breach?',
         'The NDPA requires notifying the Nigeria Data Protection Commission within 72 hours of becoming aware of a breach that risks people\'s rights. Working that out during a breach is too late.',
-        'Write one page: contacts, steps to rotate keys and log everyone out, where backups are, and who notifies the NDPC and affected users. The NDPA checklist has breach-notice templates.',
+        'Write one page: contacts, steps to rotate keys and log everyone out, where backups are, and who notifies the NDPC and affected users. SecureBuild’s incident playbook (/securebuild/incident) is a ready-made first draft, and has the breach-notice templates.',
         { learn: ROOMS.ir }),
       item('log.retention', 'low', 'Logs are kept long enough, and protected',
         'Are logs kept for at least about 90 days, with access limited to the people who need it?',

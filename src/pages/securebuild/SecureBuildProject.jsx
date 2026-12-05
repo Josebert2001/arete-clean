@@ -109,6 +109,7 @@ export default function SecureBuildProject() {
       <Section title="Data protection (NDPA 2023)" id="sb-ndpa">
         <p className="text-sm text-coffee-700 mb-4">A plain-English checklist for the Nigeria Data Protection Act 2023, with a readiness score and templates for a privacy policy, consent wording and breach notices. Guidance, not legal advice.</p>
         <Link to={`/securebuild/projects/${project.id}/ndpa`} className="btn-primary text-sm"><Scale size={16} /> Open the checklist <ArrowRight size={14} /></Link>
+        <p className="text-sm text-coffee-700 mt-4">Something has already gone wrong? <Link to="/securebuild/incident" className="underline underline-offset-2 text-ink">Open the incident playbook</Link> — the first hour, key rotation, and the 72-hour notices.</p>
       </Section>
 
       <Section title="Details" id="sb-details">

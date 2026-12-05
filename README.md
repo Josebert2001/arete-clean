@@ -46,7 +46,10 @@ Phase 3 adds **IoT device checks** for hardware makers: an eleven-item checklist
 303 645 / OWASP IoT Top 10) with wrong and right code for Arduino (ESP32), ESP-IDF and
 MicroPython, and a firmware-source scan for hard-coded Wi-Fi/MQTT/OTA credentials,
 default logins, disabled TLS verification, plaintext MQTT and HTTP, unprotected OTA, and
-flash encryption or secure boot left off in `sdkconfig`. Full guide: [docs/securebuild.md](docs/securebuild.md).
+flash encryption or secure boot left off in `sdkconfig`. It also adds a public **incident
+playbook** at `/securebuild/incident` — "I got hacked. What now?" — with the first hour,
+key rotation, evidence, a 72-hour clock for the NDPC notice and the CERT/ngCERT report,
+the breach-notice templates and a downloadable checklist. Full guide: [docs/securebuild.md](docs/securebuild.md).
 
 ```mermaid
 flowchart LR
@@ -176,6 +179,7 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 /securebuild/projects   Projects; /:id for verify, scan, results, badge; /:id/ndpa for the NDPA checklist;
                         /:id/payments for payment checks; /:id/audit for the guided audit;
                         /:id/iot for IoT device checks
+/securebuild/incident   "I got hacked" incident playbook (public, prerendered)
 /securebuild/verify/:id Public badge check page
 /securebuild/admin      SecureBuild research dashboard + CSV export (admins)
 ```

@@ -67,6 +67,21 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     `.bin` image) and the scan pins its IoT findings to the item they break. IoT answers
     join the guided audit's fix plan once any is given (weight 3 → high, 2 → medium,
     1 → low).
+12. **Incident playbook** (`/securebuild/incident`, public, prerendered, no sign-in) — "I got
+    hacked. What now?": a *Right now* box (money moving → bank and payment provider; data
+    leaking → maintenance mode), then seven phases and 30 tickable steps: the first hour
+    (write down when you became aware, do not wipe, contain, change passwords from a clean
+    device, one lead and a timeline), rotating every key (in the right order, Paystack /
+    Flutterwave / cloud / code access, looking for what the attacker left behind), keeping
+    evidence, assessing what was affected, reporting, recovering and the review afterwards.
+    A **72-hour clock** from "when did you become aware" shows the two deadlines: the NDPC
+    notice (NDPA 2023 s.40) and the CERT report through the sector CERT/SOC or ngCERT
+    (`cert.gov.ng/incident-report`, `incident@cert.gov.ng`; Cybercrimes (Amendment) Act 2024
+    s.21). The NDPC and user breach-notice templates are on the page, and the whole
+    checklist downloads as text. Progress stays in this browser (`securebuild-incident-v1`
+    in localStorage): the page must work for someone who cannot trust their own accounts,
+    and nothing about their incident is sent anywhere. *Guidance, not legal advice; not yet
+    reviewed by a lawyer.*
 
 ## What the scanner checks (all passive)
 
