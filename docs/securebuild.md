@@ -82,6 +82,14 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     in localStorage): the page must work for someone who cannot trust their own accounts,
     and nothing about their incident is sent anywhere. *Guidance, not legal advice; not yet
     reviewed by a lawyer.*
+13. **Security Advisor** (`/projects/:id/advisor`) — plain-language questions answered from
+    SecureBuild's **own** guides only (the finding catalogue, payment, IoT and audit checks,
+    the NDPA checklist and the incident playbook — about 150 sections), with the sections it
+    used listed as numbered sources linking back to them. Retrieval is a BM25 ranker in
+    memory (`api/_lib/securebuild/advisor.js`): no web search, no vector database, no new
+    service. The answer comes from the shared model chain (`api/_lib/model.js`, light tier:
+    Gemini flash-lite → Groq → OpenRouter, whichever keys are set). Questions and answers are
+    not stored.
 
 ## What the scanner checks (all passive)
 
@@ -121,6 +129,14 @@ line, type and a masked preview.
 - **Audit log** `sb_audit_events` records every verify, scan and report (no grants to
   students; never holds secrets).
 - **Daily cap fails closed**: if the scan count cannot be read, no scan runs.
+- **Advisor is defensive only.** A filter refuses requests to attack, get into or test
+  someone else's system before any model is called; the system prompt forbids exploit
+  code, payloads and phishing content, demands citations, and treats the question and the
+  sources as data. Anything shaped like a real secret (Paystack/Flutterwave keys, AWS keys,
+  GitHub tokens, service-role JWTs…) is replaced with `[secret removed]` before the
+  question reaches a model, and the builder is told to rotate it. Questions are never
+  logged. Limits: 8 per 10 minutes per IP, 20 per hour per builder. With no model key, or
+  every provider failing, it still returns the three most relevant sections.
 
 ## Setup
 
@@ -144,6 +160,7 @@ line, type and a masked preview.
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | client, RLS reads, public badge view |
 | `SUPABASE_SERVICE_ROLE_KEY` | verify, scan, report write results; without it those answer 503 |
 | `CRON_SECRET` | the daily sweep also clears stale SecureBuild uploads |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` | optional, already used by the tutor: the Security Advisor's answers. Without any, it lists matching sections only |
 
 The GitHub repo check uses GitHub's API unauthenticated (60 requests/hour per server IP).
 

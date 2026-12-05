@@ -49,13 +49,18 @@ default logins, disabled TLS verification, plaintext MQTT and HTTP, unprotected 
 flash encryption or secure boot left off in `sdkconfig`. It also adds a public **incident
 playbook** at `/securebuild/incident` — "I got hacked. What now?" — with the first hour,
 key rotation, evidence, a 72-hour clock for the NDPC notice and the CERT/ngCERT report,
-the breach-notice templates and a downloadable checklist. Full guide: [docs/securebuild.md](docs/securebuild.md).
+the breach-notice templates and a downloadable checklist, and a **Security Advisor**
+(`/securebuild/projects/:id/advisor`) that answers questions from SecureBuild's own guides
+with numbered sources — defensive only, pasted secrets removed before any model sees them,
+and nothing stored. It uses the existing AI keys; with none set it lists the matching
+sections. Full guide: [docs/securebuild.md](docs/securebuild.md).
 
 ```mermaid
 flowchart LR
   B[Builder's browser] -->|own rows via RLS: profile, projects, NDPA,<br/>payment + audit answers, wizard progress| DB[(Supabase: sb_* tables)]
   B -->|upload .zip / lockfile| UP[(securebuild-uploads, private)]
-  B -->|POST verify / scan / report| R["api/securebuild/[action].js"]
+  B -->|POST verify / scan / report / advisor| R["api/securebuild/[action].js"]
+  R --> ADV[advisor: BM25 over SecureBuild guides] --> AI[model chain: Gemini / Groq / OpenRouter]
   R --> V[verify: DNS TXT or well-known file]
   R --> S[scan]
   S -->|SSRF-safe fetch, pinned IP| SITE[Builder's verified website]
@@ -178,7 +183,7 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 /securebuild/start      Builder profile (five questions)
 /securebuild/projects   Projects; /:id for verify, scan, results, badge; /:id/ndpa for the NDPA checklist;
                         /:id/payments for payment checks; /:id/audit for the guided audit;
-                        /:id/iot for IoT device checks
+                        /:id/iot for IoT device checks; /:id/advisor for the Security Advisor
 /securebuild/incident   "I got hacked" incident playbook (public, prerendered)
 /securebuild/verify/:id Public badge check page
 /securebuild/admin      SecureBuild research dashboard + CSV export (admins)

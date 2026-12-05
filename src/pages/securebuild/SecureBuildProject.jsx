@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Pencil, Trash2, Scale, ArrowRight, CreditCard, ClipboardCheck, Cpu } from 'lucide-react';
+import { Pencil, Trash2, Scale, ArrowRight, CreditCard, ClipboardCheck, Cpu, Bot } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
 import { useProject } from '../../components/securebuild/useSecureBuild';
@@ -110,6 +110,11 @@ export default function SecureBuildProject() {
         <p className="text-sm text-coffee-700 mb-4">A plain-English checklist for the Nigeria Data Protection Act 2023, with a readiness score and templates for a privacy policy, consent wording and breach notices. Guidance, not legal advice.</p>
         <Link to={`/securebuild/projects/${project.id}/ndpa`} className="btn-primary text-sm"><Scale size={16} /> Open the checklist <ArrowRight size={14} /></Link>
         <p className="text-sm text-coffee-700 mt-4">Something has already gone wrong? <Link to="/securebuild/incident" className="underline underline-offset-2 text-ink">Open the incident playbook</Link> — the first hour, key rotation, and the 72-hour notices.</p>
+      </Section>
+
+      <Section title="Security Advisor" id="sb-advisor">
+        <p className="text-sm text-coffee-700 mb-4">Ask a security question in plain words and get an answer from SecureBuild’s own guides, with the sections it used.</p>
+        <Link to={`/securebuild/projects/${project.id}/advisor`} className="btn-primary text-sm"><Bot size={16} /> Ask the advisor <ArrowRight size={14} /></Link>
       </Section>
 
       <Section title="Details" id="sb-details">
