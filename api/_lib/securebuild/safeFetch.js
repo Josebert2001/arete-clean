@@ -12,9 +12,10 @@
 //       verified site (isSameSite); anything else is reported, never fetched
 //    5. hard caps on time, bytes read and redirect count
 //
-//  Certificates are NOT enforced here (rejectUnauthorized: false): a site with
-//  an expired certificate still has headers worth checking, and nothing secret
-//  is ever sent. The TLS check reports certificate problems separately.
+//  Certificates are validated, as Node does by default. The ownership check
+//  reads a file over this connection, and an unvalidated one could be forged
+//  in transit. A site with a broken certificate gets that reported by the TLS
+//  check; its header and exposed-file checks then record "could not finish".
 // ============================================================================
 
 import dns from 'node:dns/promises';
@@ -73,8 +74,10 @@ export function nodeTransport({ url, address, method, headers, timeoutMs, maxByt
       method,
       headers: { 'User-Agent': USER_AGENT, Accept: '*/*', ...headers },
       lookup: pinnedLookup,
+      // Certificates are validated (Node's default): a forged connection must
+      // not be able to answer an ownership check. A site whose certificate is
+      // broken gets that reported by the TLS check instead.
       servername: url.hostname,
-      rejectUnauthorized: false,
       agent: false,
       timeout: timeoutMs,
     }, (res) => {

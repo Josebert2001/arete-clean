@@ -146,6 +146,10 @@ line, type and a masked preview.
   loopback, link-local, CGNAT, multicast, documentation and IPv6 transition ranges; the
   connection is pinned to the checked address (no DNS rebinding); redirects are followed by
   hand, re-validated each hop and must stay on the verified site; byte and time caps.
+- **Certificates are always validated**, including in the TLS check: a certificate Node
+  rejects (expired, self-signed, wrong name…) is reported by its error code, never by
+  switching validation off. So the ownership file cannot be forged in transit; a site with
+  a broken certificate verifies by DNS and gets "could not finish" on its header checks.
 - **Builders cannot forge results.** `authenticated` can write only its profile, project
   details, NDPA answers, a finding's status and a badge's `public` flag (column-level
   grants). Verification, scans, findings, reports and badges are written by the server with

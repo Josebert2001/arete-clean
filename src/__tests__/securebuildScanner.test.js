@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 import { analyzeHeaders, analyzeCookies } from '../../api/_lib/securebuild/checks/headers.js';
 import { checkExposedFiles } from '../../api/_lib/securebuild/checks/exposedFiles.js';
-import { analyzeHandshake } from '../../api/_lib/securebuild/checks/tls.js';
+import { analyzeHandshake, handshakeFromError, isCertificateError } from '../../api/_lib/securebuild/checks/tls.js';
 import { runSiteChecks } from '../../api/_lib/securebuild/checks/site.js';
 import { scanSecrets, maskSecret } from '../../api/_lib/securebuild/secrets.js';
 import { readUpload, ArchiveError } from '../../api/_lib/securebuild/archive.js';
@@ -108,6 +108,23 @@ describe('TLS', () => {
     expect(analyzeHandshake({ authorized: false, cert: { valid_to: 'Nov 1 00:00:00 2026 GMT' } }, now).map((f) => f.key)).toEqual(['tls.cert_expired']);
     expect(analyzeHandshake({ authorized: false, authorizationError: 'SELF_SIGNED_CERT_IN_CHAIN', cert: { valid_to: 'Jun 1 00:00:00 2027 GMT' } }, now).map((f) => f.key)).toEqual(['tls.cert_invalid']);
     expect(analyzeHandshake({ authorized: true, cert: { valid_to: 'Dec 15 00:00:00 2026 GMT' } }, now).map((f) => f.key)).toEqual(['tls.cert_expiring']);
+  });
+  it('reports a certificate that strict validation rejected, without switching validation off', () => {
+    expect(analyzeHandshake(handshakeFromError('CERT_HAS_EXPIRED'), now)).toEqual([{ key: 'tls.cert_expired', evidence: 'The certificate has expired.' }]);
+    expect(analyzeHandshake(handshakeFromError('DEPTH_ZERO_SELF_SIGNED_CERT'), now)).toEqual([
+      { key: 'tls.cert_invalid', evidence: 'Certificate problem: DEPTH_ZERO_SELF_SIGNED_CERT.' },
+    ]);
+    expect(handshakeFromError('ERR_TLS_CERT_ALTNAME_INVALID').ok).toBe(true);
+    expect(handshakeFromError('ECONNREFUSED')).toEqual({ ok: false, error: 'ECONNREFUSED' });
+    expect(isCertificateError('ETIMEDOUT')).toBe(false);
+  });
+  it('never turns certificate validation off anywhere in the scanner', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+    for (const file of walk('api').filter((f) => f.endsWith('.js'))) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED/);
+    }
   });
 });
 

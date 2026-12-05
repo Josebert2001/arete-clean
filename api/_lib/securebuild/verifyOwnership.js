@@ -14,6 +14,7 @@
 
 import dns from 'node:dns/promises';
 import { safeRequest } from './safeFetch.js';
+import { isCertificateError } from './checks/tls.js';
 
 export const VERIFY_PATH = '/.well-known/arete-verify.txt';
 export const TXT_PREFIX = 'arete-verify=';
@@ -65,7 +66,11 @@ export async function checkFile(host, token) {
     }
     return { ok: false, detail: `${VERIFY_PATH} exists but does not contain this project's token.` };
   } catch (err) {
-    return { ok: false, detail: err?.name === 'BlockedTargetError' ? err.message : `Could not fetch https://${host}${VERIFY_PATH}.` };
+    if (err?.name === 'BlockedTargetError') return { ok: false, detail: err.message };
+    if (isCertificateError(err?.code)) {
+      return { ok: false, detail: `https://${host} has an HTTPS certificate problem (${err.code}). Fix the certificate, or verify with the DNS record instead.` };
+    }
+    return { ok: false, detail: `Could not fetch https://${host}${VERIFY_PATH}.` };
   }
 }
 
