@@ -6,6 +6,7 @@ import InstallPreview from '../components/InstallPreview';
 import CybersecurityLanding, { CYBERSECURITY_TITLE, CYBERSECURITY_DESCRIPTION } from '../components/CybersecurityLanding';
 import CareerExplorer, { CAREERS_TITLE, CAREERS_DESCRIPTION } from '../components/CareerExplorer';
 import AboutPreview from '../components/AboutPreview';
+import SecureBuildLanding, { SECUREBUILD_TITLE, SECUREBUILD_DESCRIPTION } from '../components/securebuild/SecureBuildLanding';
 import { tracks, installHowToJsonLd } from '../data/installGuides';
 import { loadPublicNotes, glossaryJsonLd } from '../data/publicNotes';
 import {
@@ -63,6 +64,17 @@ export async function collectPages({ buildDate } = {}) {
     priority: '0.9',
     jsonLd: [],
     html: renderToStaticMarkup(<CybersecurityLanding />),
+  });
+  pages.push({
+    path: '/securebuild',
+    title: SECUREBUILD_TITLE,
+    description: SECUREBUILD_DESCRIPTION,
+    canonical: `${SITE_URL}/securebuild`,
+    ogType: 'website',
+    changefreq: 'monthly',
+    priority: '0.8',
+    jsonLd: [],
+    html: renderToStaticMarkup(<SecureBuildLanding />),
   });
 
   // "/" writes dist/index.html — the same file Vercel serves as the SPA

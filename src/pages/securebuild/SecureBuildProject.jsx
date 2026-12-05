@@ -1,0 +1,82 @@
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Pencil, Trash2 } from 'lucide-react';
+import { usePageTitle } from '../../utils/usePageTitle';
+import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
+import { useProject } from '../../components/securebuild/useSecureBuild';
+import ProjectForm from '../../components/securebuild/ProjectForm';
+import VerifyDomain from '../../components/securebuild/VerifyDomain';
+import { SbLoading, SbNotice, SbPage } from '../../components/securebuild/SbUi';
+
+const label = (list, v) => list.find((x) => x.value === v)?.label ?? '—';
+
+function Section({ title, children, id }) {
+  return (
+    <section aria-labelledby={id} className="bg-paper border border-coffee-200 rounded-2xl p-5 sm:p-6 mb-5">
+      <h2 id={id} className="font-display text-xl font-bold text-ink mb-4">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+// /securebuild/projects/:id — one product: its details, ownership proof and
+// (from the next part of Phase 1) its scans and findings.
+export default function SecureBuildProject() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { status, project, reload, update, remove } = useProject(id);
+  const [editing, setEditing] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  usePageTitle(project ? `${project.name} — SecureBuild` : 'SecureBuild project');
+
+  if (status === 'loading') return <SbLoading />;
+  if (status !== 'ready') return <SbPage back={{ to: '/securebuild/projects', label: 'Your projects' }}><SbNotice status={status} /></SbPage>;
+
+  const onDelete = async () => {
+    if (!window.confirm(`Delete "${project.name}" and all its scans? This cannot be undone.`)) return;
+    const err = await remove();
+    if (err) setDeleteError(err);
+    else navigate('/securebuild/projects', { replace: true });
+  };
+
+  return (
+    <SbPage back={{ to: '/securebuild/projects', label: 'Your projects' }}>
+      <p className="text-xs font-mono uppercase tracking-widest text-rust mb-2">{label(PROJECT_TYPES, project.type)} · {label(PROJECT_CATEGORIES, project.category)}</p>
+      <h1 className="display-heading text-3xl sm:text-4xl text-ink mb-2 break-words">{project.name}</h1>
+      {project.description && <p className="text-coffee-700 leading-relaxed mb-6">{project.description}</p>}
+
+      <Section title="Prove you own it" id="sb-verify">
+        {project.url
+          ? <VerifyDomain project={project} onVerified={reload} />
+          : <p className="text-sm text-coffee-700">Add your live URL under Details to run the website checks. You can still check your code and dependencies without one.</p>}
+      </Section>
+
+      <Section title="Details" id="sb-details">
+        {editing ? (
+          <ProjectForm
+            idPrefix="sb-edit"
+            initial={project}
+            onCancel={() => setEditing(false)}
+            onSave={async (values) => {
+              const err = await update(values);
+              if (!err) setEditing(false);
+              return err;
+            }}
+          />
+        ) : (
+          <>
+            <dl className="grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
+              <dt className="text-coffee-600">Live URL</dt><dd className="text-ink break-all">{project.url || '—'}</dd>
+              <dt className="text-coffee-600">GitHub</dt><dd className="text-ink break-all">{project.repo_url || '—'}</dd>
+            </dl>
+            <div className="flex flex-wrap gap-3 mt-5">
+              <button type="button" className="btn-ghost text-sm" onClick={() => setEditing(true)}><Pencil size={14} /> Edit details</button>
+              <button type="button" className="btn-ghost text-sm text-rust" onClick={onDelete}><Trash2 size={14} /> Delete project</button>
+            </div>
+            {deleteError && <p className="text-sm text-rust mt-3" role="alert">{deleteError}</p>}
+          </>
+        )}
+      </Section>
+    </SbPage>
+  );
+}

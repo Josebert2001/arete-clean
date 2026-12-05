@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Mail, ArrowLeft, CloudUpload, BookOpen, BrainCircuit, Shield, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePageTitle } from '../utils/usePageTitle';
-import { rememberSecurityEntry, clearSecurityEntry, SECURITY_START, rememberCareerEntry, hasCareerEntry, CAREER_START } from '../utils/learningEntry';
+import { rememberSecurityEntry, clearSecurityEntry, SECURITY_START, rememberCareerEntry, hasCareerEntry, CAREER_START, rememberSecureBuildEntry, hasSecureBuildEntry, SECUREBUILD_START } from '../utils/learningEntry';
 
 const VALUE_PROPS = [
   { icon: CloudUpload,   text: 'Progress syncs across all your devices automatically' },
@@ -30,10 +30,11 @@ export default function SignIn() {
   const securityEntry = new URLSearchParams(search).get('learn') === 'cybersecurity';
   const requestedEntry = new URLSearchParams(search).get('learn');
   const careerEntry = requestedEntry === 'career' || (!requestedEntry && hasCareerEntry());
+  const secureBuildEntry = requestedEntry === 'securebuild' || (!requestedEntry && hasSecureBuildEntry());
   const { user, profileComplete, profileLoading, authLoading, authEnabled, signInWithEmail, signInWithGoogle } = useAuth();
   useEffect(() => {
     if (user && profileComplete) clearSecurityEntry();
-    else { rememberSecurityEntry(search); rememberCareerEntry(search); }
+    else { rememberSecurityEntry(search); rememberCareerEntry(search); rememberSecureBuildEntry(search); }
   }, [search, user, profileComplete]);
   const [email,  setEmail]  = useState('');
   const [status, setStatus] = useState('idle'); // idle | sending | sent | error
@@ -41,7 +42,7 @@ export default function SignIn() {
   const [resendError, setResendError] = useState('');
   const [googleStatus, setGoogleStatus] = useState('idle'); // idle | redirecting | error
 
-  if (!authLoading && user && profileComplete) return <Navigate to={careerEntry ? CAREER_START : securityEntry ? SECURITY_START : '/'} replace />;
+  if (!authLoading && user && profileComplete) return <Navigate to={careerEntry ? CAREER_START : secureBuildEntry ? SECUREBUILD_START : securityEntry ? SECURITY_START : '/'} replace />;
   // Only route an incomplete-profile user to setup once their profile has
   // actually been fetched — otherwise a returning user whose profile is still
   // loading (e.g. right after a Google redirect) flashes through /setup-profile

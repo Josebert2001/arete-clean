@@ -198,6 +198,7 @@ export default function Navbar() {
     // every student to a roadmap that answered "Career saving is unavailable".
     // Move it back to primaryLinks once that flag is on.
     { to: '/careers', label: 'Careers', also: ['/career', '/career-quiz'] },
+    { to: '/securebuild', label: 'SecureBuild' },
   ];
 
   const matches = (link) =>

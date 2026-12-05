@@ -1,0 +1,164 @@
+// SecureBuild data access. Reads and the writes a builder may make themselves
+// go straight to Supabase through their own RLS-scoped session; anything that
+// produces a result (verification, scans, reports, badges) goes through
+// /api/securebuild/*, because only the server may write those.
+
+import { useCallback, useEffect, useState } from 'react';
+import { supabase, authHeaders } from '../../lib/supabase';
+import { fetchJsonWithFallback } from '../../utils/apiClient';
+import { useAuth } from '../../context/AuthContext';
+
+// PostgREST answers PGRST205 (or Postgres 42P01) while the migration is not
+// applied. The pages then say "not set up yet" instead of an error.
+export function isNotSetUp(error) {
+  return error?.code === 'PGRST205' || error?.code === '42P01' || /sb_[a-z_]+.*(does not exist|schema cache)/i.test(error?.message ?? '');
+}
+
+function statusFor(error) {
+  return isNotSetUp(error) ? 'not_set_up' : 'error';
+}
+
+export async function callSecureBuild(action, body) {
+  try {
+    return await fetchJsonWithFallback(
+      `/api/securebuild/${action}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+        body: JSON.stringify(body ?? {}),
+      },
+      'SecureBuild needs the server functions. In local development run `vercel dev`.',
+    );
+  } catch {
+    return { error: 'Network error — check your connection and try again.' };
+  }
+}
+
+export function useSbProfile() {
+  const { user } = useAuth();
+  const [state, setState] = useState({ status: 'loading', profile: null });
+
+  const load = useCallback(async () => {
+    if (!supabase || !user) { setState({ status: 'error', profile: null }); return; }
+    const { data, error } = await supabase.from('sb_profiles').select('*').eq('user_id', user.id).maybeSingle();
+    if (error) {
+      console.error('SecureBuild profile load failed:', error.message);
+      setState({ status: statusFor(error), profile: null });
+      return;
+    }
+    setState({ status: data ? 'ready' : 'missing', profile: data });
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => { if (!cancelled) await load(); })();
+    return () => { cancelled = true; };
+  }, [load]);
+
+  const save = useCallback(async (answers) => {
+    const row = {
+      user_id: user.id,
+      platform_found: answers.platform_found,
+      builder_type: answers.builder_type,
+      product_category: answers.product_category,
+      main_concern: answers.main_concern,
+      concern_other: answers.main_concern === 'other' ? String(answers.concern_other ?? '').trim().slice(0, 200) : null,
+      prior_audit: answers.prior_audit,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = await supabase.from('sb_profiles').upsert(row);
+    if (error) return isNotSetUp(error) ? 'SecureBuild is not set up on the database yet.' : (error.message || 'Could not save your answers.');
+    await load();
+    return '';
+  }, [user, load]);
+
+  return { ...state, save, reload: load };
+}
+
+const PROJECT_FIELDS = 'id, name, description, category, type, url, repo_url, verified, verified_host, verify_method, verified_at, verify_token, created_at';
+
+export function useProjects() {
+  const { user } = useAuth();
+  const [state, setState] = useState({ status: 'loading', projects: [] });
+
+  const load = useCallback(async () => {
+    if (!supabase || !user) { setState({ status: 'error', projects: [] }); return; }
+    const { data, error } = await supabase.from('sb_projects').select(PROJECT_FIELDS).order('created_at', { ascending: false });
+    if (error) {
+      console.error('SecureBuild projects load failed:', error.message);
+      setState({ status: statusFor(error), projects: [] });
+      return;
+    }
+    setState({ status: 'ready', projects: data ?? [] });
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => { if (!cancelled) await load(); })();
+    return () => { cancelled = true; };
+  }, [load]);
+
+  const create = useCallback(async (values) => {
+    const { data, error } = await supabase.from('sb_projects').insert(cleanProject(values)).select('id').single();
+    if (error) return { error: error.message || 'Could not create the project.' };
+    await load();
+    return { id: data.id };
+  }, [load]);
+
+  return { ...state, create, reload: load };
+}
+
+export function cleanProject(values) {
+  const blank = (v) => (String(v ?? '').trim() ? String(v).trim() : null);
+  return {
+    name: String(values.name ?? '').trim(),
+    description: blank(values.description),
+    category: values.category,
+    type: values.type,
+    url: blank(values.url),
+    repo_url: blank(values.repo_url)?.replace(/\/$/, '') ?? null,
+  };
+}
+
+export function useProject(projectId) {
+  const [state, setState] = useState({ status: 'loading', project: null, scans: [] });
+
+  const load = useCallback(async () => {
+    if (!supabase) { setState({ status: 'error', project: null, scans: [] }); return; }
+    const { data: project, error } = await supabase.from('sb_projects').select(PROJECT_FIELDS).eq('id', projectId).maybeSingle();
+    if (error) {
+      console.error('SecureBuild project load failed:', error.message);
+      setState({ status: statusFor(error), project: null, scans: [] });
+      return;
+    }
+    if (!project) { setState({ status: 'not_found', project: null, scans: [] }); return; }
+    const { data: scans, error: scanError } = await supabase
+      .from('sb_scans')
+      .select('id, status, sources, target_host, score, grade, error, created_at, finished_at')
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (scanError) console.error('SecureBuild scans load failed:', scanError.message);
+    setState({ status: 'ready', project, scans: scans ?? [] });
+  }, [projectId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => { if (!cancelled) await load(); })();
+    return () => { cancelled = true; };
+  }, [load]);
+
+  const update = useCallback(async (values) => {
+    const { error } = await supabase.from('sb_projects').update(cleanProject(values)).eq('id', projectId);
+    if (error) return error.message || 'Could not save the project.';
+    await load();
+    return '';
+  }, [projectId, load]);
+
+  const remove = useCallback(async () => {
+    const { error } = await supabase.from('sb_projects').delete().eq('id', projectId);
+    return error ? (error.message || 'Could not delete the project.') : '';
+  }, [projectId]);
+
+  return { ...state, reload: load, update, remove };
+}

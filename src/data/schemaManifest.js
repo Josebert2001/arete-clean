@@ -417,6 +417,28 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'class_material_reports' },
     ],
   },
+  {
+    file: '20261205000000_securebuild.sql', risk: 'feature',
+    what: 'SecureBuild: builder profiles, projects, scans, NDPA answers, reports and badges',
+    missing: 'Every SecureBuild page says it is not set up yet, and scans cannot be saved.',
+    checks: [
+      { kind: 'relation', name: 'public.sb_profiles' },
+      { kind: 'relation', name: 'public.sb_projects' },
+      { kind: 'relation', name: 'public.sb_scans' },
+      { kind: 'relation', name: 'public.sb_findings' },
+      { kind: 'relation', name: 'public.sb_ndpa_responses' },
+      { kind: 'relation', name: 'public.sb_reports' },
+      { kind: 'relation', name: 'public.sb_badges' },
+      { kind: 'relation', name: 'public.sb_audit_events' },
+      { kind: 'relation', name: 'public.sb_badges_public' },
+      { kind: 'function', name: 'sb_owns_project' },
+      { kind: 'function', name: 'sb_admin_profile_export' },
+      { kind: 'function', name: 'sb_admin_scan_stats' },
+      { kind: 'policy', table: 'storage.objects', name: 'SecureBuild owners upload to own folder' },
+      { kind: 'bucket_private', bucket: 'securebuild-uploads' },
+      { kind: 'bucket_private', bucket: 'securebuild-reports' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */
