@@ -1,5 +1,8 @@
 // ============================================================================
-//  Arete — Lecture-Note Topic Summariser Serverless Function (Vercel)
+//  Arete — Lecture-Note Topic Summariser ("Key points")
+//  Served by api/simplify.js as POST { action: 'summarize', ... } — it used to
+//  be its own function, api/summarize.js, and was folded in to stay inside
+//  Vercel Hobby's 12-function cap. Prompt, cap and rate bucket are unchanged.
 //  Condenses a whole lecture-note topic into an exam-ready recap. Client caches
 //  results in localStorage, so each topic costs one model call per device.
 //
@@ -14,11 +17,11 @@
 //  _lib/model.js) so a provider that rejects the request is retried on the next.
 // ============================================================================
 
-import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, PROBE_RATE_LIMIT } from './_lib/request-policy.js';
-import { captureApiError } from './_lib/sentry.js';
-import { getStudentFromRequest } from './_lib/supabase.js';
-import { denyIfOverDailyQuota } from './_lib/plan.js';
-import { buildModelChain, hasAnyProvider, generateTextWithFallback } from './_lib/model.js';
+import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, PROBE_RATE_LIMIT } from './request-policy.js';
+import { captureApiError } from './sentry.js';
+import { getStudentFromRequest } from './supabase.js';
+import { denyIfOverDailyQuota } from './plan.js';
+import { buildModelChain, hasAnyProvider, generateTextWithFallback } from './model.js';
 
 const SYSTEM_PROMPT = `You are Areté's lecture-note summariser for University of Uyo students in Nigeria. You will be given the full text of one lecture-note topic. The student has already read it — produce the revision recap they would want the night before the exam.
 
@@ -49,7 +52,7 @@ const RATE_LIMIT = {
 // UUY-CYB 222's OWASP topic alone serialises to roughly 25,000 characters.
 const MAX_TEXT_CHARS = 32000;
 
-export default async function handler(req, res) {
+export default async function summarizeHandler(req, res) {
   applyApiHeaders(res);
 
   if (req.method === 'OPTIONS') return res.status(200).end();
