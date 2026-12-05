@@ -6,6 +6,8 @@ import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profil
 import { useProject } from '../../components/securebuild/useSecureBuild';
 import ProjectForm from '../../components/securebuild/ProjectForm';
 import VerifyDomain from '../../components/securebuild/VerifyDomain';
+import ScanPanel from '../../components/securebuild/ScanPanel';
+import ScanResults from '../../components/securebuild/ScanResults';
 import { SbLoading, SbNotice, SbPage } from '../../components/securebuild/SbUi';
 
 const label = (list, v) => list.find((x) => x.value === v)?.label ?? '—';
@@ -20,12 +22,14 @@ function Section({ title, children, id }) {
 }
 
 // /securebuild/projects/:id — one product: its details, ownership proof and
-// (from the next part of Phase 1) its scans and findings.
+// its scans, score trend and findings.
 export default function SecureBuildProject() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { status, project, reload, update, remove } = useProject(id);
+  const { status, project, scans, reload, update, remove } = useProject(id);
   const [editing, setEditing] = useState(false);
+  const [selectedScan, setSelectedScan] = useState(null);
+  const [lastRun, setLastRun] = useState(null);
   const [deleteError, setDeleteError] = useState('');
   usePageTitle(project ? `${project.name} — SecureBuild` : 'SecureBuild project');
 
@@ -49,6 +53,26 @@ export default function SecureBuildProject() {
         {project.url
           ? <VerifyDomain project={project} onVerified={reload} />
           : <p className="text-sm text-coffee-700">Add your live URL under Details to run the website checks. You can still check your code and dependencies without one.</p>}
+      </Section>
+
+      <Section title="Run a check" id="sb-scan">
+        <ScanPanel
+          project={project}
+          onDone={async (data) => {
+            setLastRun(data);
+            if (data?.scanId) setSelectedScan(data.scanId);
+            await reload();
+          }}
+        />
+        {lastRun?.problems?.length > 0 && (
+          <ul className="mt-4 text-sm text-ember list-disc pl-5" role="status">
+            {lastRun.problems.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        )}
+      </Section>
+
+      <Section title="Results" id="sb-results">
+        <ScanResults scans={scans} selectedId={selectedScan} onSelect={setSelectedScan} />
       </Section>
 
       <Section title="Details" id="sb-details">

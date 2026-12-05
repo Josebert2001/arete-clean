@@ -12,6 +12,7 @@
 
 const ROUTES = {
   verify: () => import('../_securebuild/verify.js'),
+  scan: () => import('../_securebuild/scan.js'),
 };
 
 // A scan can take ~30 s (each check is capped well below this).

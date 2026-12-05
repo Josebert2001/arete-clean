@@ -111,6 +111,8 @@ export async function safeRequest(rawUrl, {
   timeoutMs = 8000,
   maxBytes = 64 * 1024,
   maxRedirects = 5,
+  // false: answer with the first response, redirect or not (still SSRF-checked).
+  follow = true,
 } = {}) {
   let current = rawUrl;
   const redirects = [];
@@ -123,6 +125,7 @@ export async function safeRequest(rawUrl, {
     const address = await resolvePublic(target.host);
     const res = await transport({ url: target.url, address, method, headers, timeoutMs, maxBytes });
     const location = res.headers?.location;
+    if (!follow) return { ...res, finalUrl: target.url.toString(), redirects, offsiteRedirect: null };
     if (res.status >= 300 && res.status < 400 && location) {
       let next;
       try {
