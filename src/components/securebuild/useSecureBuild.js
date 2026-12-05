@@ -221,3 +221,48 @@ export function useNdpaResponses(projectId) {
 
   return { ...state, save, reload: load };
 }
+
+// The project's badges (newest first). Only `public` is the builder's to set;
+// everything else is written by the scanner.
+export function useBadges(projectId) {
+  const [state, setState] = useState({ status: 'loading', badges: [] });
+
+  const load = useCallback(async () => {
+    if (!supabase) { setState({ status: 'error', badges: [] }); return; }
+    const { data, error } = await supabase
+      .from('sb_badges')
+      .select('id, scan_id, grade, host, issued_at, expires_at, public')
+      .eq('project_id', projectId)
+      .order('issued_at', { ascending: false })
+      .limit(10);
+    if (error) {
+      console.error('SecureBuild badges load failed:', error.message);
+      setState({ status: statusFor(error), badges: [] });
+      return;
+    }
+    setState({ status: 'ready', badges: data ?? [] });
+  }, [projectId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => { if (!cancelled) await load(); })();
+    return () => { cancelled = true; };
+  }, [load]);
+
+  const setPublic = useCallback(async (badgeId, isPublic) => {
+    const { error } = await supabase.from('sb_badges').update({ public: isPublic }).eq('id', badgeId);
+    if (error) return error.message || 'Could not change the badge.';
+    await load();
+    return '';
+  }, [load]);
+
+  return { ...state, reload: load, setPublic };
+}
+
+/** Ask the server for a PDF and start the download from its signed link. */
+export async function downloadReport(body) {
+  const data = await callSecureBuild('report', body);
+  if (!data?.url) return data?.error || 'Could not create the report.';
+  window.location.assign(data.url);
+  return '';
+}

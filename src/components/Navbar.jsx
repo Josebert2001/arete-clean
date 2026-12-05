@@ -175,7 +175,7 @@ export default function Navbar() {
       ? [
           { to: '/teach', label: 'Take Attendance' },
           { to: '/register', label: 'Register' },
-          ...(role === 'admin' ? [{ to: '/admin', label: 'Admin' }] : []),
+          ...(role === 'admin' ? [{ to: '/admin', label: 'Admin' }, { to: '/securebuild/admin', label: 'SecureBuild admin' }] : []),
         ]
       : independent ? [] : [
           { to: '/attendance', label: 'Check In' },

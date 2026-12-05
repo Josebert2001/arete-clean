@@ -8,6 +8,7 @@ import {
 import { useProject, useNdpaResponses } from '../../components/securebuild/useSecureBuild';
 import NdpaItem from '../../components/securebuild/NdpaItem';
 import NdpaTemplates from '../../components/securebuild/NdpaTemplates';
+import ReportButton from '../../components/securebuild/ReportButton';
 import { SbLoading, SbNotice, SbPage } from '../../components/securebuild/SbUi';
 
 const LEVEL_TONE = { moss: 'text-moss', ember: 'text-ember', rust: 'text-rust' };
@@ -68,6 +69,11 @@ export default function SecureBuildNdpa() {
             <span className="font-medium text-ink">Start with: </span>
             {gaps.map((g) => g.title).join(' · ')}
           </p>
+        )}
+        {answered > 0 && (
+          <div className="mt-4">
+            <ReportButton projectId={project.id} type="ndpa" label="Download PDF report" />
+          </div>
         )}
       </section>
 

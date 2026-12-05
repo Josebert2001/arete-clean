@@ -8,6 +8,8 @@ import ProjectForm from '../../components/securebuild/ProjectForm';
 import VerifyDomain from '../../components/securebuild/VerifyDomain';
 import ScanPanel from '../../components/securebuild/ScanPanel';
 import ScanResults from '../../components/securebuild/ScanResults';
+import BadgePanel from '../../components/securebuild/BadgePanel';
+import ReportButton from '../../components/securebuild/ReportButton';
 import { SbLoading, SbNotice, SbPage } from '../../components/securebuild/SbUi';
 
 const label = (list, v) => list.find((x) => x.value === v)?.label ?? '—';
@@ -35,6 +37,9 @@ export default function SecureBuildProject() {
 
   if (status === 'loading') return <SbLoading />;
   if (status !== 'ready') return <SbPage back={{ to: '/securebuild/projects', label: 'Your projects' }}><SbNotice status={status} /></SbPage>;
+
+  // The scan ScanResults is showing — same rule it uses.
+  const shownScan = scans.find((s) => s.id === selectedScan) ?? scans.find((s) => s.status === 'done') ?? scans[0];
 
   const onDelete = async () => {
     if (!window.confirm(`Delete "${project.name}" and all its scans? This cannot be undone.`)) return;
@@ -73,6 +78,15 @@ export default function SecureBuildProject() {
 
       <Section title="Results" id="sb-results">
         <ScanResults scans={scans} selectedId={selectedScan} onSelect={setSelectedScan} />
+        {shownScan?.status === 'done' && (
+          <div className="mt-5">
+            <ReportButton key={shownScan.id} projectId={project.id} type="audit" scanId={shownScan.id} label="Download PDF report" />
+          </div>
+        )}
+      </Section>
+
+      <Section title="Badge" id="sb-badge">
+        <BadgePanel key={scans[0]?.id ?? 'none'} projectId={project.id} />
       </Section>
 
       <Section title="Data protection (NDPA 2023)" id="sb-ndpa">
