@@ -1,4 +1,4 @@
-// POST /api/securebuild/report  { projectId, type: 'audit' | 'ndpa', scanId? }
+// POST /api/securebuild/report  { projectId, type: 'audit' | 'ndpa' | 'wizard', scanId? }
 // Builds a PDF from what the builder can already read (through their own RLS
 // client, so a report can never include someone else's scan), stores it in
 // the private securebuild-reports bucket, and answers with a 10-minute signed
@@ -6,7 +6,7 @@
 // only way in.
 
 import { guard, loadOwnProject, audit, UUID_RE } from './common.js';
-import { buildAuditPdf, buildNdpaPdf } from '../_lib/securebuild/pdf.js';
+import { buildAuditPdf, buildNdpaPdf, buildWizardPdf } from '../_lib/securebuild/pdf.js';
 
 const IP_LIMIT = { namespace: 'sb-report', limit: 20, windowMs: 10 * 60 * 1000 };
 const USER_LIMIT = { namespace: 'sb-report', limit: 30, windowMs: 60 * 60 * 1000 };
@@ -15,7 +15,8 @@ export const LINK_SECONDS = 600;
 
 export function reportFileName(projectName, type, date = new Date()) {
   const slug = String(projectName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'project';
-  return `${slug}-${type === 'ndpa' ? 'ndpa-readiness' : 'security-report'}-${date.toISOString().slice(0, 10)}.pdf`;
+  const kind = { ndpa: 'ndpa-readiness', wizard: 'audit-fix-plan' }[type] ?? 'security-report';
+  return `${slug}-${kind}-${date.toISOString().slice(0, 10)}.pdf`;
 }
 
 async function loadScan(db, projectId, scanId) {
@@ -30,13 +31,40 @@ async function loadScan(db, projectId, scanId) {
   return { scan: data?.[0] ?? null };
 }
 
+// Everything the wizard's fix plan is built from, read through the builder's
+// own RLS client: both checklists, their saved progress, and the latest
+// finished scan with its findings.
+async function wizardInputs(db, projectId) {
+  const [answerRes, progressRes, scanRes] = await Promise.all([
+    db.from('sb_checklist_answers').select('checklist, item_key, answer').eq('project_id', projectId),
+    db.from('sb_wizard_progress').select('current_step, completed_steps, threat_model').eq('project_id', projectId).maybeSingle(),
+    loadScan(db, projectId, null),
+  ]);
+  const error = answerRes.error || progressRes.error || scanRes.error;
+  if (error) return { error };
+  const answers = {};
+  const paymentAnswers = {};
+  for (const r of answerRes.data ?? []) (r.checklist === 'payments' ? paymentAnswers : answers)[r.item_key] = r.answer;
+  let findings = [];
+  if (scanRes.scan) {
+    const { data, error: findError } = await db
+      .from('sb_findings')
+      .select('id, finding_key, severity, title, evidence_masked, status')
+      .eq('scan_id', scanRes.scan.id)
+      .limit(500);
+    if (findError) return { error: findError };
+    findings = data ?? [];
+  }
+  return { answers, paymentAnswers, findings, scan: scanRes.scan, progress: progressRes.data ?? {} };
+}
+
 export default async function report(req, res) {
   const ctx = await guard(req, res, { route: 'securebuild/report', ipLimit: IP_LIMIT, userLimit: USER_LIMIT });
   if (!ctx) return;
   const { student, svc } = ctx;
 
   const { projectId, type, scanId } = req.body || {};
-  if (type !== 'audit' && type !== 'ndpa') return res.status(400).json({ error: 'Unknown report type.' });
+  if (!['audit', 'ndpa', 'wizard'].includes(type)) return res.status(400).json({ error: 'Unknown report type.' });
   if (scanId != null && (typeof scanId !== 'string' || !UUID_RE.test(scanId))) return res.status(400).json({ error: 'Unknown scan.' });
 
   const { project, error, status } = await loadOwnProject(student, projectId);
@@ -64,6 +92,14 @@ export default async function report(req, res) {
       }
       reportScanId = scan.id;
       pdf = await buildAuditPdf({ project, scan, findings: findings ?? [], generatedAt });
+    } else if (type === 'wizard') {
+      const built = await wizardInputs(student.db, project.id);
+      if (built.error) {
+        console.error('SecureBuild report wizard lookup failed:', built.error.message);
+        return res.status(500).json({ error: 'Could not load your audit answers.' });
+      }
+      reportScanId = built.scan?.id ?? null;
+      pdf = await buildWizardPdf({ project, ...built, generatedAt });
     } else {
       const { data: rows, error: ndpaError } = await student.db
         .from('sb_ndpa_responses')

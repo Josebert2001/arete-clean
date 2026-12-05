@@ -1,7 +1,7 @@
 # SecureBuild
 
 *Build it. Break it. Secure it.* A guided, passive security check for Nigerian builders,
-inside Areté. Phase 1 (MVP) is what this document describes.
+inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment checks and the guided audit).
 
 ## What a builder does
 
@@ -30,6 +30,34 @@ inside Areté. Phase 1 (MVP) is what this document describes.
    90 days. Private until the owner makes it public; then embeddable as an SVG linking to
    `/securebuild/verify/:id`, which states what was and was not checked.
 
+9. **Payment checks** (`/projects/:id/payments`) — six Paystack / Flutterwave items: secret
+   keys server-only, webhook signatures, server-side verification, amount and currency,
+   idempotency, test/live separation. Each has a plain-English reason and wrong and right
+   code for Node/Express, Laravel and Django (webhooks for both providers). The latest
+   scan that looked at code pins its payment findings to the item they break. Score:
+   "x of 6 in place".
+10. **Guided audit** (`/projects/:id/audit`) — eight steps, about 30 minutes:
+    1. Threat model — what data, who the users are, entry points, and the six STRIDE
+       questions (free text, saved as the builder types).
+    2. Sign-in and sessions — password hashing, rate limits, 2FA, JWTs, cookies, reset.
+    3. Input and the OWASP Top 10 — access control/IDOR, SQL injection, validation, XSS,
+       uploads, SSRF, CORS, debug mode.
+    4. Data protection — HTTPS, encryption at rest, sensitive fields, tested backups,
+       minimisation.
+    5. Dependencies and secrets — shows the latest scan, then lockfiles, updates, `.env`
+       hygiene and key rotation.
+    6. Cloud and database — Supabase RLS, Firebase rules, MongoDB exposure, private
+       buckets, admin panels, least privilege ("Does not apply" where it fits).
+    7. Logging and incident readiness — events, no secrets in logs, alerts, a written plan
+       including NDPC notification within 72 hours, retention.
+    8. Fix plan — Fix now / Fix next / When you can, built by `buildFixPlan()` from the
+       latest scan's open findings, the answers, and the payment answers. Download as
+       text or PDF.
+
+    The current step, completed steps and threat model live in `sb_wizard_progress`;
+    answers in `sb_checklist_answers`. Leave at any point and the audit reopens on the
+    same step.
+
 ## What the scanner checks (all passive)
 
 | Check | Where | Notes |
@@ -41,6 +69,7 @@ inside Areté. Phase 1 (MVP) is what this document describes.
 | Dependencies | upload / repo | npm, Composer and pip lockfiles against OSV.dev |
 | Secrets | upload / repo | Paystack, Flutterwave, AWS, GitHub, Slack, Google, private keys, Supabase service-role JWTs; masked before storage |
 | Database exposure | upload / repo | connection strings with credentials, open Firebase rules |
+| Payments | upload / repo | Paystack webhook without an HMAC-SHA512 check of `x-paystack-signature`, Flutterwave webhook without `verif-hash`, signature compared with `==`, no call to the provider's verify endpoint, a payment secret behind `VITE_` / `NEXT_PUBLIC_` / `REACT_APP_` / `EXPO_PUBLIC_`…, a secret key in client or mobile code, a test key in production config or a live key in example/dev files. Heuristic: evidence says what was not seen, since a backend in another repo is invisible |
 
 Nothing is attacked, brute-forced or changed. Found secrets are never stored: only file,
 line, type and a masked preview.
@@ -71,10 +100,14 @@ line, type and a masked preview.
 
 1. Apply `supabase/migrations/20261205000000_securebuild.sql` in the Supabase SQL editor.
    It creates the `sb_*` tables, RLS, the public badge view, the admin RPCs and both private
-   buckets. `/admin` → Database setup shows whether it has been applied.
+   buckets. Then apply `20261206000000_securebuild_audit.sql` (Phase 2: `sb_checklist_answers`,
+   `sb_wizard_progress`, and the `wizard` report type). `/admin` → Database setup shows
+   whether each has been applied. Until the second one is, the payment and audit pages
+   show "SecureBuild is not set up yet"; Phase 1 keeps working.
 2. Optional: run `supabase/tests/securebuild_rls.sql` in the SQL editor. It creates two
    throwaway users inside a transaction, asserts user A cannot read or change user B's rows
-   or forge verification, scans or badges, and rolls back.
+   (including payment/audit answers and wizard progress) or forge verification, scans or
+   badges, and rolls back. Apply both migrations first.
 3. Make sure these are set in Vercel (no new variables are introduced by SecureBuild):
 
 | Variable | Why |
@@ -105,7 +138,8 @@ user id. Category strings come from the `csv` field in `src/data/securebuild/pro
 
 ```bash
 npm test -- securebuild     # SSRF, ownership verification, scanner, secrets masking, OSV,
-                            # scan API, score/grade, NDPA, PDFs, badge, CSV, verify page
+                            # scan API, score/grade, NDPA, PDFs, badge, CSV, verify page,
+                            # payment checks + page, audit wizard + fix plan
 ```
 
 Live scanning needs network access to the target and is not exercised by the unit tests;

@@ -11,6 +11,9 @@ import { GRADE_MEANING, severityCounts } from '../../../src/data/securebuild/sco
 import {
   NDPA_ITEMS, NDPA_DISCLAIMER, ndpaScore, ndpaLevel, ndpaProgress,
 } from '../../../src/data/securebuild/ndpaChecklist.js';
+import {
+  THREAT_QUESTIONS, WIZARD_STEPS, PRIORITY_LABEL, WIZARD_DISCLAIMER, buildFixPlan, cleanThreatModel, cleanCompleted, entrySourceLabel,
+} from '../../../src/data/securebuild/auditWizard.js';
 import { SITE_URL } from '../../../src/data/siteMeta.js';
 
 // WinAnsi = Latin-1 printable plus these from the 0x80–0x9F block.
@@ -221,4 +224,68 @@ export async function buildNdpaPdf({ project, responses, generatedAt = new Date(
   w.text(NDPA_DISCLAIMER, { size: 8.5, font: bold, color: MUTED, gap: 2 });
   w.text('These answers are the builder\'s own; SecureBuild has not checked them.', { size: 8.5, color: MUTED });
   return w.finish(`SecureBuild NDPA readiness · ${project?.name ?? ''} · ${day(generatedAt)} · Guidance, not legal advice`);
+}
+
+const PRIORITY_COLOUR = { now: RUST, next: SEVERITY_COLOUR.medium, later: MUTED };
+
+/**
+ * The audit wizard's fix plan: the builder's threat model, then the plan
+ * built by the same buildFixPlan() the page uses.
+ * @param {{ project, answers, paymentAnswers, findings, scan, progress, generatedAt? }} input
+ */
+export async function buildWizardPdf({ project, answers, paymentAnswers, findings, scan, progress, generatedAt = new Date() }) {
+  const w = await writer(`SecureBuild audit fix plan — ${project?.name ?? 'project'}`);
+  const { bold } = w.fonts;
+  const threat = cleanThreatModel(progress?.threat_model);
+  const completed = cleanCompleted(progress?.completed_steps);
+  const plan = buildFixPlan({ answers, paymentAnswers, findings, threat });
+
+  w.text('SECUREBUILD GUIDED AUDIT — FIX PLAN', { size: 9, font: bold, color: RUST, gap: 6 });
+  w.text(project?.name ?? 'Untitled project', { size: 22, font: bold, gap: 8 });
+  w.text(`Generated ${day(generatedAt)}. ${completed.length} of ${WIZARD_STEPS.length} audit steps marked done.`, { color: MUTED, gap: 2 });
+  w.text(scan
+    ? `Includes the scan of ${day(scan.finished_at ?? scan.created_at)}${Number.isFinite(scan.score) ? ` (score ${scan.score}/100, grade ${scan.grade ?? '-'})` : ''}.`
+    : 'No finished scan yet: this plan is built from the answers alone.', { color: MUTED, gap: 10 });
+  w.rule();
+
+  w.text(`${PRIORITY_LABEL.now}: ${plan.counts.now}   ·   ${PRIORITY_LABEL.next}: ${plan.counts.next}   ·   ${PRIORITY_LABEL.later}: ${plan.counts.later}`, { size: 14, font: bold, gap: 4 });
+  if (plan.unanswered) w.text(`${plan.unanswered} question${plan.unanswered === 1 ? ' was' : 's were'} not answered and are not in the plan.`, { size: 9, color: MUTED, gap: 4 });
+  w.text('Order: scan findings and "No" answers on critical and high items first, then medium items and "Not sure" on important ones, then the rest.', { size: 8.5, color: MUTED, gap: 10 });
+  w.rule();
+
+  const asked = THREAT_QUESTIONS.filter((q) => threat[q.key]);
+  if (asked.length) {
+    w.text('Threat model (your answers)', { size: 13, font: bold, gap: 4 });
+    for (const q of asked) {
+      const value = q.choice ? (q.choice.find((c) => c.value === threat[q.key])?.label ?? threat[q.key]) : threat[q.key];
+      w.text(q.label, { size: 9.5, font: bold, gap: 1 });
+      w.text(value, { size: 9.5, indent: 10, gap: 4 });
+    }
+    w.rule();
+  }
+
+  if (!plan.entries.length) {
+    w.text('Nothing to fix from these answers and the latest scan.', { font: bold, gap: 4 });
+    w.text('That is a good sign, not a guarantee: run the audit and the scan again after every major release.', { gap: 10 });
+  }
+  for (const p of ['now', 'next', 'later']) {
+    const group = plan.entries.filter((e) => e.priority === p);
+    if (!group.length) continue;
+    w.keepTogether(60);
+    w.text(`${PRIORITY_LABEL[p]} (${group.length})`, { size: 14, font: bold, color: PRIORITY_COLOUR[p], gap: 6 });
+    group.forEach((e, i) => {
+      w.keepTogether(60);
+      w.text(`${i + 1}. [${SEVERITY_LABEL[e.severity] ?? 'Info'}] ${e.title}`, { size: 11, font: bold, gap: 1 });
+      w.text(entrySourceLabel(e), { size: 8.5, color: MUTED, gap: 2 });
+      if (e.why) w.text(e.why, { size: 9.5, gap: 2 });
+      if (e.fix) w.text(`Fix: ${e.fix}`, { size: 9.5, gap: 2 });
+      if (e.learn?.path) w.text(`Learn: ${e.learn.label}, ${SITE_URL}${e.learn.path}`, { size: 8.5, color: MUTED, gap: 2 });
+      w.space(6);
+    });
+  }
+
+  w.rule();
+  w.text(`Wrong and right code for each fix is in SecureBuild: ${SITE_URL}/securebuild`, { size: 9, color: MUTED, gap: 6 });
+  w.text(WIZARD_DISCLAIMER, { size: 8.5, color: MUTED });
+  return w.finish(`SecureBuild audit fix plan · ${project?.name ?? ''} · ${day(generatedAt)}`);
 }

@@ -233,6 +233,61 @@ export function useChecklistAnswers(projectId, checklist) {
   return useAnswerRows('sb_checklist_answers', projectId, checklist);
 }
 
+// Where the builder is in the audit wizard, so it resumes where they left
+// off: { current_step, completed_steps, threat_model }. A project with no row
+// yet starts at step 1. `save` upserts the whole row and rolls back on error.
+export function useWizardProgress(projectId) {
+  const [state, setState] = useState({ status: 'loading', progress: null });
+  const current = useRef(null);
+
+  const load = useCallback(async () => {
+    if (!supabase) { setState({ status: 'error', progress: null }); return; }
+    const { data, error } = await supabase
+      .from('sb_wizard_progress')
+      .select('current_step, completed_steps, threat_model, started_at, updated_at')
+      .eq('project_id', projectId)
+      .maybeSingle();
+    if (error) {
+      console.error('SecureBuild wizard load failed:', error.message);
+      setState({ status: statusFor(error), progress: null });
+      return;
+    }
+    const progress = data
+      ? { current_step: data.current_step, completed_steps: data.completed_steps ?? [], threat_model: data.threat_model ?? {} }
+      : { current_step: 1, completed_steps: [], threat_model: {} };
+    current.current = progress;
+    setState({ status: 'ready', progress });
+  }, [projectId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => { if (!cancelled) await load(); })();
+    return () => { cancelled = true; };
+  }, [load]);
+
+  const save = useCallback(async (patch) => {
+    const before = current.current;
+    const next = { ...before, ...patch };
+    current.current = next;
+    setState((s) => ({ ...s, progress: next }));
+    const { error } = await supabase.from('sb_wizard_progress').upsert({
+      project_id: projectId,
+      current_step: next.current_step,
+      completed_steps: next.completed_steps,
+      threat_model: next.threat_model,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      current.current = before;
+      setState((s) => ({ ...s, progress: before }));
+      return error.message || 'Could not save your progress.';
+    }
+    return '';
+  }, [projectId]);
+
+  return { ...state, save, reload: load };
+}
+
 // One scan's findings, optionally of one check type ('payments', …). A scan
 // that is not finished has none to show.
 export function useScanFindings(scan, checkType) {

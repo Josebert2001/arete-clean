@@ -31,11 +31,20 @@ and database exposure hints. Every finding explains the problem in plain English
 fixes for React, Node/Express, Django, Laravel and Flutter, an OWASP reference and an
 Areté lesson. The project gets a 0–100 score and A–F grade, a PDF report, an NDPA 2023
 readiness checklist with templates, and — for grade B or better on the verified live
-site — a public badge valid for 90 days. Full guide: [docs/securebuild.md](docs/securebuild.md).
+site — a public badge valid for 90 days.
+
+Phase 2 adds **payment checks** for Paystack and Flutterwave (a six-item checklist with
+wrong and right code for Node/Express, Laravel and Django, plus static checks for
+unsigned webhooks, missing server-side verification and leaked or misplaced keys) and a
+**guided audit**: eight steps in about 30 minutes — threat model (STRIDE), sign-in and
+sessions, input and the OWASP Top 10, data protection, dependencies and secrets, cloud
+and database settings, logging and incident readiness — ending in a prioritised fix plan
+(on screen, as text, or as a PDF) that merges the answers with the latest scan. Progress
+is saved, so a builder can stop and resume. Full guide: [docs/securebuild.md](docs/securebuild.md).
 
 ```mermaid
 flowchart LR
-  B[Builder's browser] -->|own rows via RLS| DB[(Supabase: sb_* tables)]
+  B[Builder's browser] -->|own rows via RLS: profile, projects, NDPA,<br/>payment + audit answers, wizard progress| DB[(Supabase: sb_* tables)]
   B -->|upload .zip / lockfile| UP[(securebuild-uploads, private)]
   B -->|POST verify / scan / report| R["api/securebuild/[action].js"]
   R --> V[verify: DNS TXT or well-known file]
@@ -44,6 +53,7 @@ flowchart LR
   S -->|read then delete| UP
   S --> OSV[OSV.dev]
   S --> GH[GitHub public repo]
+  S --> PAY[payment checks: webhooks, verify, keys]
   S -->|service role: scans, findings, badges| DB
   R --> P[report: pdf-lib] -->|service role| REP[(securebuild-reports, private)]
   P -->|10-min signed link| B
@@ -51,7 +61,8 @@ flowchart LR
   C[Daily cron] -->|sweep uploads older than 1 h| UP
 ```
 
-Apply `supabase/migrations/20261205000000_securebuild.sql` before deploying, and set
+Apply `supabase/migrations/20261205000000_securebuild.sql` and then
+`20261206000000_securebuild_audit.sql` (payment and audit answers, wizard progress) before deploying, and set
 `SUPABASE_SERVICE_ROLE_KEY` (the scanner, verification and reports write with it).
 
 ### Cybersecurity career discovery
@@ -154,7 +165,8 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 /welcome                Landing page for new signed-in users
 /securebuild            SecureBuild landing (public, prerendered)
 /securebuild/start      Builder profile (five questions)
-/securebuild/projects   Projects; /:id for verify, scan, results, badge; /:id/ndpa for the NDPA checklist
+/securebuild/projects   Projects; /:id for verify, scan, results, badge; /:id/ndpa for the NDPA checklist;
+                        /:id/payments for payment checks; /:id/audit for the guided audit
 /securebuild/verify/:id Public badge check page
 /securebuild/admin      SecureBuild research dashboard + CSV export (admins)
 ```

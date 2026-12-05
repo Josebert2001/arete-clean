@@ -7,7 +7,7 @@ const SCAN = '33333333-3333-4333-8333-333333333333';
 const BADGE = '44444444-4444-4444-8444-444444444444';
 
 const state = vi.hoisted(() => ({
-  project: null, scans: [], findings: [], ndpa: [], uploads: [], inserts: [], signed: null, badge: null, badgeError: null, queries: [],
+  project: null, scans: [], findings: [], ndpa: [], checklist: [], wizard: null, uploads: [], inserts: [], signed: null, badge: null, badgeError: null, queries: [],
 }));
 
 // Enough of the supabase-js query builder for report.js and badge.js.
@@ -18,6 +18,7 @@ function table(name) {
     if (name === 'sb_scans') return state.scans.filter((s) => q.filters.every(([c, v]) => s[c] === v)).slice(0, 1);
     if (name === 'sb_findings') return state.findings;
     if (name === 'sb_ndpa_responses') return state.ndpa;
+    if (name === 'sb_checklist_answers') return state.checklist;
     return null;
   };
   const builder = {
@@ -29,6 +30,7 @@ function table(name) {
     maybeSingle() {
       if (name === 'sb_projects') return Promise.resolve({ data: state.project, error: null });
       if (name === 'sb_badges_public') return Promise.resolve({ data: state.badge, error: state.badgeError });
+      if (name === 'sb_wizard_progress') return Promise.resolve({ data: state.wizard, error: null });
       return Promise.resolve({ data: null, error: null });
     },
     then(resolve) { return resolve({ data: result(), error: null }); },
@@ -62,7 +64,7 @@ vi.mock('../../api/_lib/request-policy.js', () => ({
   denyIfUserRateLimited: async () => false,
 }));
 
-const { buildAuditPdf, buildNdpaPdf, toWinAnsi, wrapText } = await import('../../api/_lib/securebuild/pdf.js');
+const { buildAuditPdf, buildNdpaPdf, buildWizardPdf, toWinAnsi, wrapText } = await import('../../api/_lib/securebuild/pdf.js');
 const { default: report, reportFileName } = await import('../../api/_securebuild/report.js');
 const { default: badge, badgeSvg } = await import('../../api/_securebuild/badge.js');
 
@@ -87,7 +89,7 @@ beforeEach(() => {
   Object.assign(state, {
     project: { id: PROJECT, owner_id: USER, name: 'KoboPay', url: 'https://kobo.example.com' },
     scans: [{ id: SCAN, project_id: PROJECT, status: 'done', sources: ['url'], target_host: 'kobo.example.com', score: 61, grade: 'C', created_at: '2026-12-01T10:00:00Z', finished_at: '2026-12-01T10:00:30Z' }],
-    findings, ndpa: [], uploads: [], inserts: [], signed: null, badge: null, badgeError: null, queries: [],
+    findings, ndpa: [], checklist: [], wizard: null, uploads: [], inserts: [], signed: null, badge: null, badgeError: null, queries: [],
   });
 });
 
@@ -130,9 +132,24 @@ describe('PDF reports', () => {
     }
   });
 
+  it('builds a wizard fix-plan PDF from nothing, and from a full set of inputs', async () => {
+    const empty = await buildWizardPdf({ project: null, answers: null, paymentAnswers: undefined, findings: null, scan: null, progress: null });
+    expect((await PDFDocument.load(empty)).getPageCount()).toBe(1);
+    const full = await buildWizardPdf({
+      project: { name: 'KoboPay 🚀' },
+      answers: { 'auth.password-hashing': 'no', 'cloud.supabase-rls': 'not_sure', 'auth.mfa': 'yes' },
+      paymentAnswers: { 'webhook-signature': 'no' },
+      findings,
+      scan: state.scans[0],
+      progress: { completed_steps: [1, 2, 9], threat_model: { data: 'BVN → wallet ₦', money: 'yes', bogus: 'x' } },
+    });
+    expect((await PDFDocument.load(full)).getPageCount()).toBeGreaterThanOrEqual(1);
+  });
+
   it('names the file after the project and the date', () => {
     expect(reportFileName('Kobo Pay!', 'audit', new Date('2026-12-05T00:00:00Z'))).toBe('kobo-pay-security-report-2026-12-05.pdf');
     expect(reportFileName('', 'ndpa', new Date('2026-12-05T00:00:00Z'))).toBe('project-ndpa-readiness-2026-12-05.pdf');
+    expect(reportFileName('KoboPay', 'wizard', new Date('2026-12-05T00:00:00Z'))).toBe('kobopay-audit-fix-plan-2026-12-05.pdf');
   });
 });
 
@@ -185,6 +202,33 @@ describe('POST /api/securebuild/report', () => {
     expect(r.code).toBe(200);
     expect(state.uploads[0].path).toMatch(/\/ndpa-\d+\.pdf$/);
     expect(state.inserts.find((i) => i.table === 'sb_reports').row).toMatchObject({ scan_id: null, type: 'ndpa' });
+  });
+});
+
+describe('POST /api/securebuild/report — wizard', () => {
+  const call = async (body) => { const r = res(); await report({ method: 'POST', body, headers: {} }, r); return r; };
+
+  it('builds the fix plan from the caller’s own answers and latest scan', async () => {
+    state.checklist = [
+      { checklist: 'wizard', item_key: 'auth.password-hashing', answer: 'no' },
+      { checklist: 'payments', item_key: 'idempotency', answer: 'not_sure' },
+    ];
+    state.wizard = { current_step: 8, completed_steps: [1, 2, 3], threat_model: { money: 'yes' } };
+    const r = await call({ projectId: PROJECT, type: 'wizard' });
+    expect(r.code).toBe(200);
+    expect(state.uploads[0].path).toMatch(/\/wizard-\d+\.pdf$/);
+    expect(state.signed.opts.download).toMatch(/^kobopay-audit-fix-plan-/);
+    expect(state.inserts.find((i) => i.table === 'sb_reports').row).toMatchObject({ scan_id: SCAN, type: 'wizard' });
+    for (const t of ['sb_checklist_answers', 'sb_wizard_progress']) {
+      expect(state.queries.find((q) => q.name === t).filters).toContainEqual(['project_id', PROJECT]);
+    }
+  });
+
+  it('works with no scan and no saved progress', async () => {
+    state.scans = [];
+    const r = await call({ projectId: PROJECT, type: 'wizard' });
+    expect(r.code).toBe(200);
+    expect(state.inserts.find((i) => i.table === 'sb_reports').row).toMatchObject({ scan_id: null, type: 'wizard' });
   });
 });
 

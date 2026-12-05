@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Pencil, Trash2, Scale, ArrowRight, CreditCard } from 'lucide-react';
+import { Pencil, Trash2, Scale, ArrowRight, CreditCard, ClipboardCheck } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
 import { useProject } from '../../components/securebuild/useSecureBuild';
@@ -87,6 +87,11 @@ export default function SecureBuildProject() {
 
       <Section title="Badge" id="sb-badge">
         <BadgePanel key={scans[0]?.id ?? 'none'} projectId={project.id} />
+      </Section>
+
+      <Section title="Guided audit" id="sb-audit">
+        <p className="text-sm text-coffee-700 mb-4">About 30 minutes, in eight steps: threat model, sign-in, input and the OWASP Top 10, data protection, dependencies and secrets, cloud settings, logging — then a prioritised fix plan that combines your answers with your latest scan. Your place is saved.</p>
+        <Link to={`/securebuild/projects/${project.id}/audit`} className="btn-primary text-sm"><ClipboardCheck size={16} /> Start or resume the audit <ArrowRight size={14} /></Link>
       </Section>
 
       <Section title="Payments (Paystack / Flutterwave)" id="sb-payments">
