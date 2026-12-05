@@ -60,6 +60,7 @@ export default function SecureBuildAudit() {
   const wizard = useWizardProgress(id);
   const answers = useChecklistAnswers(id, 'wizard');
   const payments = useChecklistAnswers(id, 'payments');
+  const iot = useChecklistAnswers(id, 'iot');
   const latest = (scans ?? []).find((s) => s.status === 'done');
   const findings = useScanFindings(latest, null);
   const [navError, setNavError] = useState('');
@@ -88,6 +89,7 @@ export default function SecureBuildAudit() {
     ? buildFixPlan({
       answers: answersOf(answers.responses),
       paymentAnswers: payments.status === 'ready' ? answersOf(payments.responses) : {},
+      iotAnswers: iot.status === 'ready' ? answersOf(iot.responses) : {},
       findings: findings.rows,
       threat: wizard.progress.threat_model,
     })
@@ -154,7 +156,7 @@ export default function SecureBuildAudit() {
           <>
             <p className="text-sm text-coffee-700 mb-4 flex items-start gap-2">
               <CreditCard size={16} className="shrink-0 mt-0.5 text-coffee-600" aria-hidden="true" />
-              <span>Takes payments? <Link to={`/securebuild/projects/${id}/payments`} className="underline underline-offset-2">Payment checks</Link> answers are included here too.</span>
+              <span>Your <Link to={`/securebuild/projects/${id}/payments`} className="underline underline-offset-2">Payment checks</Link>{project.type === 'iot_device' && <> and <Link to={`/securebuild/projects/${id}/iot`} className="underline underline-offset-2">IoT device checks</Link></>} answers are included here too.</span>
             </p>
             <FixPlan project={project} plan={plan} hasScan={Boolean(latest)} />
           </>

@@ -40,7 +40,13 @@ unsigned webhooks, missing server-side verification and leaked or misplaced keys
 sessions, input and the OWASP Top 10, data protection, dependencies and secrets, cloud
 and database settings, logging and incident readiness — ending in a prioritised fix plan
 (on screen, as text, or as a PDF) that merges the answers with the latest scan. Progress
-is saved, so a builder can stop and resume. Full guide: [docs/securebuild.md](docs/securebuild.md).
+is saved, so a builder can stop and resume.
+
+Phase 3 adds **IoT device checks** for hardware makers: an eleven-item checklist (ETSI EN
+303 645 / OWASP IoT Top 10) with wrong and right code for Arduino (ESP32), ESP-IDF and
+MicroPython, and a firmware-source scan for hard-coded Wi-Fi/MQTT/OTA credentials,
+default logins, disabled TLS verification, plaintext MQTT and HTTP, unprotected OTA, and
+flash encryption or secure boot left off in `sdkconfig`. Full guide: [docs/securebuild.md](docs/securebuild.md).
 
 ```mermaid
 flowchart LR
@@ -54,6 +60,7 @@ flowchart LR
   S --> OSV[OSV.dev]
   S --> GH[GitHub public repo]
   S --> PAY[payment checks: webhooks, verify, keys]
+  S --> IOT[IoT firmware checks: credentials, TLS, OTA, sdkconfig]
   S -->|service role: scans, findings, badges| DB
   R --> P[report: pdf-lib] -->|service role| REP[(securebuild-reports, private)]
   P -->|10-min signed link| B
@@ -62,7 +69,8 @@ flowchart LR
 ```
 
 Apply `supabase/migrations/20261205000000_securebuild.sql` and then
-`20261206000000_securebuild_audit.sql` (payment and audit answers, wizard progress) before deploying, and set
+`20261206000000_securebuild_audit.sql` (payment and audit answers, wizard progress) and
+`20261207000000_securebuild_iot.sql` (IoT answers) before deploying, and set
 `SUPABASE_SERVICE_ROLE_KEY` (the scanner, verification and reports write with it).
 
 ### Cybersecurity career discovery
@@ -166,7 +174,8 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 /securebuild            SecureBuild landing (public, prerendered)
 /securebuild/start      Builder profile (five questions)
 /securebuild/projects   Projects; /:id for verify, scan, results, badge; /:id/ndpa for the NDPA checklist;
-                        /:id/payments for payment checks; /:id/audit for the guided audit
+                        /:id/payments for payment checks; /:id/audit for the guided audit;
+                        /:id/iot for IoT device checks
 /securebuild/verify/:id Public badge check page
 /securebuild/admin      SecureBuild research dashboard + CSV export (admins)
 ```

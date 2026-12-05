@@ -47,6 +47,7 @@ const SecureBuildProject = lazy(() => import('./pages/securebuild/SecureBuildPro
 const SecureBuildNdpa = lazy(() => import('./pages/securebuild/SecureBuildNdpa'));
 const SecureBuildPayments = lazy(() => import('./pages/securebuild/SecureBuildPayments'));
 const SecureBuildAudit = lazy(() => import('./pages/securebuild/SecureBuildAudit'));
+const SecureBuildIot = lazy(() => import('./pages/securebuild/SecureBuildIot'));
 const SecureBuildVerify = lazy(() => import('./pages/securebuild/SecureBuildVerify'));
 const SecureBuildAdmin = lazy(() => import('./pages/securebuild/SecureBuildAdmin'));
 const Privacy = lazy(() => import('./pages/Privacy'));
@@ -295,6 +296,7 @@ export default function App() {
             <Route path="/securebuild/projects/:id/ndpa" element={<RequireAuth><SecureBuildNdpa /></RequireAuth>} />
             <Route path="/securebuild/projects/:id/payments" element={<RequireAuth><SecureBuildPayments /></RequireAuth>} />
             <Route path="/securebuild/projects/:id/audit" element={<RequireAuth><SecureBuildAudit /></RequireAuth>} />
+            <Route path="/securebuild/projects/:id/iot" element={<RequireAuth><SecureBuildIot /></RequireAuth>} />
             <Route path="/securebuild/verify/:id" element={<SecureBuildVerify />} />
             <Route path="/securebuild/admin" element={<RequireAuth><SecureBuildAdmin /></RequireAuth>} />
             <Route path="/career-quiz" element={<RequireAuth><CareerQuiz /></RequireAuth>} />

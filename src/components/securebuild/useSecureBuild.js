@@ -216,6 +216,11 @@ function useAnswerRows(table, projectId, checklist) {
       const restored = { ...current.current };
       if (before[itemKey]) restored[itemKey] = before[itemKey]; else delete restored[itemKey];
       put(restored);
+      if (isNotSetUp(error)) return 'SecureBuild is not set up on the database yet.';
+      // A checklist this database's CHECK does not list yet (its migration is not applied).
+      if (error.code === '23514' && /checklist_allowed/.test(error.message ?? '')) {
+        return 'This checklist is not set up on the database yet — ask the site admin to apply the latest SecureBuild migration.';
+      }
       return error.message || 'Could not save that answer.';
     }
     return '';

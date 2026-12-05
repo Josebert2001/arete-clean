@@ -11,6 +11,7 @@
 // entry for it. OWASP references use the 2021 list.
 
 import { paymentFixes } from './paymentChecks.js';
+import { iotFixes } from './iotChecks.js';
 
 const OWASP = {
   A01: 'A01:2021 Broken Access Control',
@@ -19,6 +20,14 @@ const OWASP = {
   A06: 'A06:2021 Vulnerable and Outdated Components',
   A07: 'A07:2021 Identification and Authentication Failures',
   A08: 'A08:2021 Software and Data Integrity Failures',
+};
+
+// OWASP IoT Top 10 (2018) — the IoT findings cite this list, not the web one.
+const IOT = {
+  I1: 'OWASP IoT I1:2018 Weak, Guessable, or Hardcoded Passwords',
+  I4: 'OWASP IoT I4:2018 Lack of Secure Update Mechanism',
+  I7: 'OWASP IoT I7:2018 Insecure Data Transfer and Storage',
+  I10: 'OWASP IoT I10:2018 Lack of Physical Hardening',
 };
 
 const ROOM = (id, label) => ({ path: `/tracks/security/${id}`, label });
@@ -385,6 +394,85 @@ export const FINDINGS = {
     fixes: [
       { label: 'Firestore rules', lang: 'text', code: "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{db}/documents {\n    match /users/{uid}/{doc=**} {\n      allow read, write: if request.auth != null && request.auth.uid == uid;\n    }\n  }\n}" },
     ],
+  },
+
+  // ── IoT firmware source — fixes come from iotChecks.js ──────────────────
+  'iot.hardcoded_credentials': {
+    title: 'A password or token is written into the firmware source',
+    severity: 'high', category: 'IoT firmware', owasp: IOT.I1, learn: IR_ROOM,
+    explain: 'A Wi-Fi password, MQTT login or cloud token in the source ends up in git, in every firmware image and in every device. Anyone with the code — or one unit and a USB cable to dump its flash — can use your broker or cloud account as you.',
+    steps: [
+      'Change the password or token now: treat the old one as known.',
+      'Provision credentials at setup (Wi-Fi provisioning, a factory step) and store them in NVS or a file on the device that is not in git.',
+      'Give each device its own MQTT/cloud credential so one leaked unit can be revoked alone.',
+    ],
+    fixes: iotFixes('iot-no-hardcoded-secrets'),
+  },
+  'iot.default_credentials': {
+    title: 'The device uses a default login',
+    severity: 'critical', category: 'IoT firmware', owasp: IOT.I1, learn: IR_ROOM,
+    explain: 'A login like admin/admin is the same on every unit and the first thing botnets try. Mirai took over hundreds of thousands of devices with a short list of these.',
+    steps: [
+      'Generate a unique password per device at manufacture (print it on the label), or make the owner set one at first use.',
+      'Refuse to run the control page until a non-default password is set.',
+    ],
+    fixes: iotFixes('iot-no-default-passwords'),
+  },
+  'iot.tls_not_verified': {
+    title: 'TLS certificate checks are turned off',
+    severity: 'high', category: 'IoT firmware', owasp: IOT.I7, learn: NET_ROOM,
+    explain: 'setInsecure(), skipping the name check or CERT_NONE encrypts the connection but accepts any server. Anyone on the network path can pose as your broker or API and send the device commands or fake data.',
+    steps: ['Load your server\'s CA certificate (setCACert) or the ESP-IDF certificate bundle, and remove setInsecure / skip flags.'],
+    fixes: iotFixes('iot-encrypted-transport'),
+  },
+  'iot.plaintext_mqtt': {
+    title: 'MQTT runs without TLS',
+    severity: 'medium', category: 'IoT firmware', owasp: IOT.I7, learn: NET_ROOM,
+    explain: 'On port 1883, the MQTT login and every message travel in plain text. Anyone on the same Wi-Fi or along the route can read them, and replay or change commands.',
+    steps: ['Move the broker to MQTTS on port 8883 and verify its certificate on the device.', 'Turn off the plain listener on the broker once devices have moved.'],
+    fixes: iotFixes('iot-encrypted-transport'),
+  },
+  'iot.plaintext_http': {
+    title: 'The device sends data over plain HTTP',
+    severity: 'medium', category: 'IoT firmware', owasp: IOT.I7, learn: NET_ROOM,
+    explain: 'Readings, tokens and commands sent over http:// to the internet can be read and changed in transit.',
+    steps: ['Use https:// with certificate verification for every request that leaves the local network.'],
+    fixes: iotFixes('iot-encrypted-transport'),
+  },
+  'iot.ota_no_password': {
+    title: 'Network firmware updates (ArduinoOTA) have no password',
+    severity: 'high', category: 'IoT firmware', owasp: IOT.I4, learn: HASH_ROOM,
+    explain: 'ArduinoOTA without a password lets anyone on the same network upload their own firmware to the device.',
+    steps: ['Remove ArduinoOTA from production builds, or protect it with a per-device password (setPasswordHash) loaded from NVS.', 'Ship updates over HTTPS with signed images instead.'],
+    fixes: iotFixes('iot-secure-updates'),
+  },
+  'iot.ota_insecure_transport': {
+    title: 'Firmware updates are downloaded over plain HTTP',
+    severity: 'high', category: 'IoT firmware', owasp: IOT.I4, learn: HASH_ROOM,
+    explain: 'An update fetched over http:// can be swapped in transit, putting someone else\'s code on every device that updates.',
+    steps: ['Serve updates over HTTPS and verify the certificate.', 'Sign images and enable secure boot (or signed-app verification) so a wrong image is refused.'],
+    fixes: iotFixes('iot-secure-updates'),
+  },
+  'iot.no_flash_encryption': {
+    title: 'Flash encryption is not enabled (ESP-IDF)',
+    severity: 'medium', category: 'IoT firmware', owasp: IOT.I10, learn: IR_ROOM,
+    explain: 'Without flash encryption, anyone holding a device can read its whole flash — Wi-Fi passwords, tokens and your firmware — with a USB-serial adapter.',
+    steps: ['Enable flash encryption (and NVS encryption) for production builds, following Espressif\'s security guide.', 'Test the release process on spare boards first: release mode burns eFuses and cannot be undone.'],
+    fixes: iotFixes('iot-flash-protection'),
+  },
+  'iot.no_secure_boot': {
+    title: 'Secure boot is not enabled (ESP-IDF)',
+    severity: 'low', category: 'IoT firmware', owasp: IOT.I10, learn: HASH_ROOM,
+    explain: 'Without secure boot the chip runs any firmware flashed to it, so a modified image can be installed on a device someone has in hand.',
+    steps: ['Enable Secure Boot v2 for production builds and keep the signing key offline.'],
+    fixes: iotFixes('iot-flash-protection'),
+  },
+  'iot.secret_logged': {
+    title: 'A password or token is printed to the serial console',
+    severity: 'low', category: 'IoT firmware', owasp: IOT.I10, learn: IR_ROOM,
+    explain: 'Serial logs are readable by anyone with a USB cable, and get pasted into forums and support chats.',
+    steps: ['Never print secrets; print that a step happened instead.', 'Compile debug output out of release builds.'],
+    fixes: iotFixes('iot-debug-closed'),
   },
 
   // ─── Scan notes (never deduct) ───────────────────────────────────────────

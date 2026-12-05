@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Pencil, Trash2, Scale, ArrowRight, CreditCard, ClipboardCheck } from 'lucide-react';
+import { Pencil, Trash2, Scale, ArrowRight, CreditCard, ClipboardCheck, Cpu } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
 import { useProject } from '../../components/securebuild/useSecureBuild';
@@ -98,6 +98,13 @@ export default function SecureBuildProject() {
         <p className="text-sm text-coffee-700 mb-4">Six checks for taking money safely — secret keys, webhook signatures, server-side verification, amounts, double credits and test/live keys — with wrong and right code for Node/Express, Laravel and Django. Your code scans flag the ones they can see.</p>
         <Link to={`/securebuild/projects/${project.id}/payments`} className="btn-primary text-sm"><CreditCard size={16} /> Open payment checks <ArrowRight size={14} /></Link>
       </Section>
+
+      {project.type === 'iot_device' && (
+        <Section title="IoT device" id="sb-iot">
+          <p className="text-sm text-coffee-700 mb-4">Eleven checks for a connected device — default passwords, secrets in firmware, TLS, safe updates, flash protection, debug ports and more — with wrong and right firmware for Arduino (ESP32), ESP-IDF and MicroPython. Upload your firmware source above and the scan checks it too.</p>
+          <Link to={`/securebuild/projects/${project.id}/iot`} className="btn-primary text-sm"><Cpu size={16} /> Open IoT device checks <ArrowRight size={14} /></Link>
+        </Section>
+      )}
 
       <Section title="Data protection (NDPA 2023)" id="sb-ndpa">
         <p className="text-sm text-coffee-700 mb-4">A plain-English checklist for the Nigeria Data Protection Act 2023, with a readiness score and templates for a privacy policy, consent wording and breach notices. Guidance, not legal advice.</p>

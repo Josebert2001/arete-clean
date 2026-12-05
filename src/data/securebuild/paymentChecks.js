@@ -17,6 +17,8 @@
 // hash you set in its dashboard, and verify a payment at
 // GET https://api.flutterwave.com/v3/transactions/:id/verify.
 
+import { checklistScore, checklistGaps } from './checklistScore.js';
+
 export const PAYMENT_ITEMS = [
   {
     key: 'secret-server-only',
@@ -532,34 +534,12 @@ export const FINDING_ITEM = {
   'payments.key_environment_mismatch': 'test-live-separation',
 };
 
-const ANSWERED = ['yes', 'no', 'not_sure'];
-const obj = (a) => (a && typeof a === 'object' ? a : {});
-
-/**
- * How much of the checklist is in place: items answered Yes, counted and
- * weighted. "No", "Not sure" and unanswered all count as not in place.
- * @param {Record<string, string>} answers  item key → 'yes' | 'no' | 'not_sure'
- */
+/** How much of the checklist is in place — see checklistScore(). */
 export function paymentScore(answers) {
-  const a = obj(answers);
-  const total = PAYMENT_ITEMS.reduce((s, i) => s + i.weight, 0);
-  const got = PAYMENT_ITEMS.reduce((s, i) => s + (a[i.key] === 'yes' ? i.weight : 0), 0);
-  return {
-    inPlace: PAYMENT_ITEMS.filter((i) => a[i.key] === 'yes').length,
-    answered: PAYMENT_ITEMS.filter((i) => ANSWERED.includes(a[i.key])).length,
-    total: PAYMENT_ITEMS.length,
-    score: Math.round((100 * got) / total),
-  };
+  return checklistScore(PAYMENT_ITEMS, answers);
 }
 
-/**
- * What to fix first: a known "No" before a "Not sure" before an unanswered
- * item, heaviest first within each.
- */
+/** What to fix first: a known "No", then "Not sure", then unanswered, heaviest first. */
 export function paymentGaps(answers) {
-  const a = obj(answers);
-  const rank = (k) => ({ no: 0, not_sure: 1 }[a[k]] ?? 2);
-  return PAYMENT_ITEMS
-    .filter((i) => a[i.key] !== 'yes')
-    .sort((x, y) => rank(x.key) - rank(y.key) || y.weight - x.weight);
+  return checklistGaps(PAYMENT_ITEMS, answers);
 }

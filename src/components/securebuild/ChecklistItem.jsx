@@ -25,17 +25,18 @@ function ExampleCode({ kind, code, id }) {
   );
 }
 
-// One payments checklist item: the question, three answers, any scan finding
-// that bears on it, and — behind a click — why it matters with WRONG / RIGHT
-// code for each stack.
-export default function PaymentItem({ item, response, findings = [], onAnswer, index }) {
+// One item of a weighted checklist (payments, IoT): the question, three
+// answers, any scan finding that bears on it, and — behind a click — why it
+// matters, with WRONG / RIGHT code for each stack when the item has examples.
+export default function ChecklistItem({ item, response, findings = [], onAnswer, index, idPrefix = 'sb-check' }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState(0);
   const [note, setNote] = useState(response?.note ?? '');
   const [error, setError] = useState('');
   const answer = response?.answer ?? null;
-  const base = `sb-pay-${item.key}`;
-  const example = item.examples[Math.min(tab, item.examples.length - 1)];
+  const base = `${idPrefix}-${item.key}`;
+  const examples = item.examples ?? [];
+  const example = examples[Math.min(tab, examples.length - 1)];
 
   const save = async (nextAnswer, nextNote) => {
     setError('');
@@ -45,7 +46,7 @@ export default function PaymentItem({ item, response, findings = [], onAnswer, i
 
   return (
     <li className="bg-paper border border-coffee-200 rounded-xl p-4">
-      <p className="text-[11px] font-mono uppercase tracking-wide text-coffee-600 mb-1">Check {index + 1}</p>
+      <p className="text-[11px] font-mono uppercase tracking-wide text-coffee-600 mb-1">Check {index + 1}{item.ref ? ` · ${item.ref}` : ''}</p>
       <h3 className="font-semibold text-ink mb-1">{item.title}</h3>
 
       {findings.length > 0 && (
@@ -100,32 +101,36 @@ export default function PaymentItem({ item, response, findings = [], onAnswer, i
         aria-controls={`${base}-why`}
         onClick={() => setOpen((o) => !o)}
       >
-        Why this matters, with code <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        {examples.length ? 'Why this matters, with code' : 'Why this matters'} <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {open && (
         <div id={`${base}-why`} className="mt-3 space-y-3 text-sm">
           <p className="text-coffee-700 leading-relaxed">{item.explain}</p>
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Your stack">
-            {item.examples.map((ex, i) => (
-              <button
-                key={ex.label}
-                type="button"
-                role="tab"
-                id={`${base}-tab-${i}`}
-                aria-selected={tab === i}
-                aria-controls={`${base}-panel`}
-                onClick={() => setTab(i)}
-                className={`text-xs px-2.5 py-1.5 rounded-full border ${tab === i ? 'border-ink bg-ink text-cream' : 'border-coffee-200 text-coffee-700'}`}
-              >
-                {ex.label}
-              </button>
-            ))}
-          </div>
-          <div id={`${base}-panel`} role="tabpanel" aria-labelledby={`${base}-tab-${Math.min(tab, item.examples.length - 1)}`} className="space-y-3">
-            <ExampleCode kind="wrong" code={example.wrong} id={`${base}-wrong`} />
-            <ExampleCode kind="right" code={example.right} id={`${base}-right`} />
-          </div>
+          {example && (
+            <>
+              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Your stack">
+                {examples.map((ex, i) => (
+                  <button
+                    key={ex.label}
+                    type="button"
+                    role="tab"
+                    id={`${base}-tab-${i}`}
+                    aria-selected={tab === i}
+                    aria-controls={`${base}-panel`}
+                    onClick={() => setTab(i)}
+                    className={`text-xs px-2.5 py-1.5 rounded-full border ${tab === i ? 'border-ink bg-ink text-cream' : 'border-coffee-200 text-coffee-700'}`}
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
+              <div id={`${base}-panel`} role="tabpanel" aria-labelledby={`${base}-tab-${Math.min(tab, examples.length - 1)}`} className="space-y-3">
+                <ExampleCode kind="wrong" code={example.wrong} id={`${base}-wrong`} />
+                <ExampleCode kind="right" code={example.right} id={`${base}-right`} />
+              </div>
+            </>
+          )}
           {answer && (
             <div>
               <label htmlFor={`${base}-note`} className="block text-xs font-medium text-coffee-700 mb-1">Your note (optional, for your team)</label>

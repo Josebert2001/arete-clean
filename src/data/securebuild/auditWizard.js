@@ -12,6 +12,7 @@
 // page and the PDF both say so.
 
 import { PAYMENT_ITEMS } from './paymentChecks.js';
+import { IOT_ITEMS } from './iotChecks.js';
 import { findingInfo } from './findings.js';
 
 const ROOM = (id, label) => ({ path: `/tracks/security/${id}`, label });
@@ -343,6 +344,7 @@ export function threatModelBytes(model) {
 }
 
 const PAYMENT_SEVERITY = (weight) => (weight >= 3 ? 'high' : 'medium');
+const WEIGHT_SEVERITY = (weight) => (weight >= 3 ? 'high' : weight === 2 ? 'medium' : 'low');
 
 /**
  * The fix plan: one ordered list built from the latest scan's open findings,
@@ -354,14 +356,16 @@ const PAYMENT_SEVERITY = (weight) => (weight >= 3 ? 'high' : 'medium');
  *   later — low findings and "No"s, and every other "Not sure"
  * Within a priority: scan findings first, then "No", then "Not sure", each by severity.
  * Payments checklist items are included when the threat model says the
- * product moves money, or when any payments answer exists.
+ * product moves money, or when any payments answer exists; IoT checklist
+ * items when any IoT answer exists.
  *
  * @returns {{ entries: Array<{ id, priority, source, severity, answer?, title, why, fix, learn? }>,
  *             unanswered: number, counts: { now: number, next: number, later: number } }}
  */
-export function buildFixPlan({ answers, paymentAnswers, findings, threat } = {}) {
+export function buildFixPlan({ answers, paymentAnswers, iotAnswers, findings, threat } = {}) {
   const a = obj(answers);
   const pay = obj(paymentAnswers);
+  const iot = obj(iotAnswers);
   const t = obj(threat);
   const entries = [];
 
@@ -395,6 +399,12 @@ export function buildFixPlan({ answers, paymentAnswers, findings, threat } = {})
     }
   }
 
+  if (IOT_ITEMS.some((i) => VALID.has(iot[i.key]))) {
+    for (const i of IOT_ITEMS) {
+      fromAnswer(i.key, iot[i.key], WEIGHT_SEVERITY(i.weight), i.title, i.explain, 'Open IoT device checks for wrong and right firmware for your stack.', null, 'iot');
+    }
+  }
+
   const urgent = (s) => s === 'critical' || s === 'high';
   const priorityOf = (e) => {
     if (e.answer === 'not_sure') return urgent(e.severity) ? 'next' : 'later';
@@ -414,7 +424,7 @@ export function buildFixPlan({ answers, paymentAnswers, findings, threat } = {})
 }
 
 export const PRIORITY_LABEL = { now: 'Fix now', next: 'Fix next', later: 'When you can' };
-const SOURCE_LABEL = { scan: 'Scan finding', wizard: 'Your answer', payments: 'Payment checks' };
+const SOURCE_LABEL = { scan: 'Scan finding', wizard: 'Your answer', payments: 'Payment checks', iot: 'IoT device checks' };
 const ANSWER_WORD = { no: 'No', not_sure: 'Not sure' };
 
 export function entrySourceLabel(e) {

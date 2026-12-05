@@ -451,6 +451,14 @@ export const SCHEMA_MANIFEST = [
       { kind: 'constraint', table: 'public.sb_reports', name: 'sb_reports_type_allowed' },
     ],
   },
+  {
+    file: '20261207000000_securebuild_iot.sql', risk: 'feature',
+    what: 'SecureBuild Phase 3: lets the IoT device checklist save its answers',
+    missing: 'Answers on the IoT device checklist fail to save. The firmware checks in a scan still run.',
+    checks: [
+      { kind: 'constraint', table: 'public.sb_checklist_answers', name: 'sb_checklist_answers_checklist_allowed' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

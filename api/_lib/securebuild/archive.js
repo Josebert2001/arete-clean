@@ -13,7 +13,7 @@ export const LIMITS = {
   maxRatio: 200,
 };
 
-const SKIP_DIRS = /(^|\/)(node_modules|\.git|vendor|dist|build|\.next|\.nuxt|coverage|__pycache__|\.venv|venv|Pods|\.gradle|\.dart_tool)\//;
+const SKIP_DIRS = /(^|\/)(node_modules|\.git|vendor|dist|build|\.next|\.nuxt|coverage|__pycache__|\.venv|venv|Pods|\.gradle|\.dart_tool|\.pio)\//;
 const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|svg|pdf|zip|gz|tgz|rar|7z|jar|class|so|dll|exe|bin|woff2?|ttf|otf|eot|mp[34]|mov|avi|wav|ogg|psd|apk|aab|ipa|db|sqlite)$/i;
 
 export class ArchiveError extends Error {

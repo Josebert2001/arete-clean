@@ -42,9 +42,8 @@ async function wizardInputs(db, projectId) {
   ]);
   const error = answerRes.error || progressRes.error || scanRes.error;
   if (error) return { error };
-  const answers = {};
-  const paymentAnswers = {};
-  for (const r of answerRes.data ?? []) (r.checklist === 'payments' ? paymentAnswers : answers)[r.item_key] = r.answer;
+  const byList = { wizard: {}, payments: {}, iot: {} };
+  for (const r of answerRes.data ?? []) if (byList[r.checklist]) byList[r.checklist][r.item_key] = r.answer;
   let findings = [];
   if (scanRes.scan) {
     const { data, error: findError } = await db
@@ -55,7 +54,7 @@ async function wizardInputs(db, projectId) {
     if (findError) return { error: findError };
     findings = data ?? [];
   }
-  return { answers, paymentAnswers, findings, scan: scanRes.scan, progress: progressRes.data ?? {} };
+  return { answers: byList.wizard, paymentAnswers: byList.payments, iotAnswers: byList.iot, findings, scan: scanRes.scan, progress: progressRes.data ?? {} };
 }
 
 export default async function report(req, res) {

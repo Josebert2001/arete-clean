@@ -60,7 +60,7 @@ export default function ScanPanel({ project, onDone }) {
         </label>
         <div className="p-3 rounded-lg border border-coffee-200 bg-cream text-sm">
           <label htmlFor="sb-scan-file" className="block font-medium text-ink mb-1">Your code or dependency file <span className="font-normal text-coffee-600">(optional)</span></label>
-          <p className="text-xs text-coffee-600 mb-2">A .zip of your source (≤ 20 MB, without node_modules), or package-lock.json, composer.lock or requirements.txt. Deleted as soon as it has been scanned.</p>
+          <p className="text-xs text-coffee-600 mb-2">A .zip of your source (≤ 20 MB, without node_modules) — web, mobile or device firmware source (Arduino, ESP-IDF, MicroPython; not .bin images) — or package-lock.json, composer.lock or requirements.txt. Deleted as soon as it has been scanned.</p>
           <input id="sb-scan-file" type="file" accept=".zip,.json,.lock,.txt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-xs w-full" />
         </div>
         {project.repo_url && (

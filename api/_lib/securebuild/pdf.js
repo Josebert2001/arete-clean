@@ -233,12 +233,12 @@ const PRIORITY_COLOUR = { now: RUST, next: SEVERITY_COLOUR.medium, later: MUTED 
  * built by the same buildFixPlan() the page uses.
  * @param {{ project, answers, paymentAnswers, findings, scan, progress, generatedAt? }} input
  */
-export async function buildWizardPdf({ project, answers, paymentAnswers, findings, scan, progress, generatedAt = new Date() }) {
+export async function buildWizardPdf({ project, answers, paymentAnswers, iotAnswers, findings, scan, progress, generatedAt = new Date() }) {
   const w = await writer(`SecureBuild audit fix plan — ${project?.name ?? 'project'}`);
   const { bold } = w.fonts;
   const threat = cleanThreatModel(progress?.threat_model);
   const completed = cleanCompleted(progress?.completed_steps);
-  const plan = buildFixPlan({ answers, paymentAnswers, findings, threat });
+  const plan = buildFixPlan({ answers, paymentAnswers, iotAnswers, findings, threat });
 
   w.text('SECUREBUILD GUIDED AUDIT — FIX PLAN', { size: 9, font: bold, color: RUST, gap: 6 });
   w.text(project?.name ?? 'Untitled project', { size: 22, font: bold, gap: 8 });

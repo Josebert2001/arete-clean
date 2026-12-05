@@ -57,6 +57,16 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     The current step, completed steps and threat model live in `sb_wizard_progress`;
     answers in `sb_checklist_answers`. Leave at any point and the audit reopens on the
     same step.
+11. **IoT device checks** (`/projects/:id/iot`, shown for projects of type *IoT device*) —
+    eleven items drawn from ETSI EN 303 645 and the OWASP IoT Top 10: no default or shared
+    passwords, no credentials in firmware, encrypted and verified transport, signed and
+    authenticated updates, flash encryption and secure boot, debug ports closed, local
+    interfaces locked, per-device identity, a written update plan, current components,
+    and a factory reset that wipes data. The code-level items have wrong and right
+    examples for Arduino (ESP32), ESP-IDF and MicroPython. Upload firmware **source** (not a
+    `.bin` image) and the scan pins its IoT findings to the item they break. IoT answers
+    join the guided audit's fix plan once any is given (weight 3 → high, 2 → medium,
+    1 → low).
 
 ## What the scanner checks (all passive)
 
@@ -70,6 +80,7 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
 | Secrets | upload / repo | Paystack, Flutterwave, AWS, GitHub, Slack, Google, private keys, Supabase service-role JWTs; masked before storage |
 | Database exposure | upload / repo | connection strings with credentials, open Firebase rules |
 | Payments | upload / repo | Paystack webhook without an HMAC-SHA512 check of `x-paystack-signature`, Flutterwave webhook without `verif-hash`, signature compared with `==`, no call to the provider's verify endpoint, a payment secret behind `VITE_` / `NEXT_PUBLIC_` / `REACT_APP_` / `EXPO_PUBLIC_`…, a secret key in client or mobile code, a test key in production config or a live key in example/dev files. Heuristic: evidence says what was not seen, since a backend in another repo is invisible |
+| IoT firmware | upload / repo | Only when the code looks like firmware (`.ino`, `platformio.ini`, `sdkconfig`, ESP/Arduino headers, MicroPython `network`/`machine`). Wi-Fi, MQTT, OTA, hotspot and cloud credentials hard-coded in source or `sdkconfig` (masked, one finding per kind per file), default logins such as `admin`/`admin`, TLS verification switched off (`setInsecure`, `CERT_NONE`), plain MQTT on 1883 or HTTP to a public host, `ArduinoOTA` without a password, firmware fetched over HTTP, flash encryption / secure boot off in `sdkconfig`, and a secret printed to the serial log. Placeholders, examples, tests and library folders (`.pio`, `managed_components`) are skipped. Fuses and settings burned onto the chip are invisible to a source scan, and the evidence says so |
 
 Nothing is attacked, brute-forced or changed. Found secrets are never stored: only file,
 line, type and a masked preview.
@@ -103,7 +114,10 @@ line, type and a masked preview.
    buckets. Then apply `20261206000000_securebuild_audit.sql` (Phase 2: `sb_checklist_answers`,
    `sb_wizard_progress`, and the `wizard` report type). `/admin` → Database setup shows
    whether each has been applied. Until the second one is, the payment and audit pages
-   show "SecureBuild is not set up yet"; Phase 1 keeps working.
+   show "SecureBuild is not set up yet"; Phase 1 keeps working. Then apply
+   `20261207000000_securebuild_iot.sql` (Phase 3: allows the `iot` checklist in
+   `sb_checklist_answers`). Until it is, IoT answers fail to save with a clear message;
+   the scan's IoT findings still work.
 2. Optional: run `supabase/tests/securebuild_rls.sql` in the SQL editor. It creates two
    throwaway users inside a transaction, asserts user A cannot read or change user B's rows
    (including payment/audit answers and wizard progress) or forge verification, scans or
