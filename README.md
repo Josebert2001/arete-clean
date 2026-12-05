@@ -53,7 +53,12 @@ the breach-notice templates and a downloadable checklist, and a **Security Advis
 (`/securebuild/projects/:id/advisor`) that answers questions from SecureBuild's own guides
 with numbered sources — defensive only, pasted secrets removed before any model sees them,
 and nothing stored. It uses the existing AI keys; with none set it lists the matching
-sections. Full guide: [docs/securebuild.md](docs/securebuild.md).
+sections. Finally, a **Student Auditor programme** (`/securebuild/auditors`): Areté
+students who have solved 12 of the 18 Security rooms and been approved by an admin review
+what a builder chose to share — scan findings and checklist answers, never the product's
+name, address or code — and write a plain-English second opinion. Reviews are a free pilot
+until a price is set in `src/data/plans.js`; then builders pay through Paystack and Areté
+pays the auditor by transfer. Full guide: [docs/securebuild.md](docs/securebuild.md).
 
 ```mermaid
 flowchart LR
@@ -61,6 +66,9 @@ flowchart LR
   B -->|upload .zip / lockfile| UP[(securebuild-uploads, private)]
   B -->|POST verify / scan / report / advisor| R["api/securebuild/[action].js"]
   R --> ADV[advisor: BM25 over SecureBuild guides] --> AI[model chain: Gemini / Groq / OpenRouter]
+  R --> REV[reviews: request, pay, verify] -->|sbrev_ checkout + verify| PS[Paystack]
+  PS -->|charge.success webhook| R
+  A[Student auditor's browser] -->|claim / read shared material / submit:<br/>SECURITY DEFINER functions only| DB
   R --> V[verify: DNS TXT or well-known file]
   R --> S[scan]
   S -->|SSRF-safe fetch, pinned IP| SITE[Builder's verified website]
@@ -78,7 +86,8 @@ flowchart LR
 
 Apply `supabase/migrations/20261205000000_securebuild.sql` and then
 `20261206000000_securebuild_audit.sql` (payment and audit answers, wizard progress) and
-`20261207000000_securebuild_iot.sql` (IoT answers) before deploying, and set
+`20261207000000_securebuild_iot.sql` (IoT answers) and
+`20261208000000_securebuild_auditors.sql` (student reviews) before deploying, and set
 `SUPABASE_SERVICE_ROLE_KEY` (the scanner, verification and reports write with it).
 
 ### Cybersecurity career discovery
@@ -184,6 +193,8 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 /securebuild/projects   Projects; /:id for verify, scan, results, badge; /:id/ndpa for the NDPA checklist;
                         /:id/payments for payment checks; /:id/audit for the guided audit;
                         /:id/iot for IoT device checks; /:id/advisor for the Security Advisor
+/securebuild/auditors   Student Auditor programme: apply, the review queue, your reviews
+/securebuild/auditors/reviews/:id  An auditor's review workspace
 /securebuild/incident   "I got hacked" incident playbook (public, prerendered)
 /securebuild/verify/:id Public badge check page
 /securebuild/admin      SecureBuild research dashboard + CSV export (admins)

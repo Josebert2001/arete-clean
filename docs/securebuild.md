@@ -90,6 +90,31 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     service. The answer comes from the shared model chain (`api/_lib/model.js`, light tier:
     Gemini flash-lite → Groq → OpenRouter, whichever keys are set). Questions and answers are
     not stored.
+14. **Student review** (project page → *Student review*) — a builder asks an approved Areté
+    student auditor for a written second opinion. They tick what the auditor may read
+    (latest scan, payment/IoT answers, guided audit + threat model, NDPA answers) and
+    consent; the project's name, address, repository, uploaded code, notes and the
+    builder's identity are never shared. The auditor reads it in a workspace at
+    `/securebuild/auditors/reviews/:id` and writes a summary and a review, which the builder
+    sees on the project page under a disclaimer that it is one supervised learner's opinion,
+    not a penetration test, audit opinion or certification. **The auditor never touches the
+    product.**
+
+    Students apply at `/securebuild/auditors`: at least 12 of the 18 Security rooms solved
+    (counted from their `security-progress-v1` row, which is self-reported) plus an
+    admin's approval on `/securebuild/admin`, and five commitments ticked. Up to 2 reviews at
+    a time; a claim lapses back to the queue after 7 days. Everything an auditor does is a
+    `SECURITY DEFINER` function in `20261208000000` (`sb_claim_review`, `sb_review_material`,
+    `sb_submit_review`, …) — they have no read access to any builder table.
+
+    **Money:** while `SECUREBUILD_REVIEW.priceKobo` in `src/data/plans.js` is `null` (as
+    shipped), a request is a free pilot review and goes straight to the queue. Once a price
+    is set *and* billing is on (`PAYSTACK_SECRET_KEY` + service-role key), the request waits
+    for payment through the same Paystack account as Premium (reference `sbrev_…`, settled
+    only after Paystack's verify API confirms the amount, by the browser return trip or the
+    webhook). Areté pays the auditor by bank transfer and records it on the admin panel;
+    nothing in the app moves money out. A refund (including a paid request cancelled by an
+    admin) is done in the Paystack dashboard.
 
 ## What the scanner checks (all passive)
 
@@ -137,6 +162,12 @@ line, type and a masked preview.
   question reaches a model, and the builder is told to rotate it. Questions are never
   logged. Limits: 8 per 10 minutes per IP, 20 per hour per builder. With no model key, or
   every provider failing, it still returns the three most relevant sections.
+- **Student auditors see only what was shared.** `sb_review_material()` answers only to the
+  auditor holding a live claim and returns the product's type and category — never its
+  name, URL, repository, notes, uploads or owner. The builder's column grant on
+  `sb_review_requests` excludes the auditor's id and the payout. The price is read on the
+  server, never from the request; a review payment opens the request only when Paystack's
+  verify API reports the full amount in naira for a reference Areté minted.
 
 ## Setup
 
@@ -148,7 +179,10 @@ line, type and a masked preview.
    show "SecureBuild is not set up yet"; Phase 1 keeps working. Then apply
    `20261207000000_securebuild_iot.sql` (Phase 3: allows the `iot` checklist in
    `sb_checklist_answers`). Until it is, IoT answers fail to save with a clear message;
-   the scan's IoT findings still work.
+   the scan's IoT findings still work. Then apply `20261208000000_securebuild_auditors.sql`
+   (Phase 3: `sb_auditors`, `sb_review_requests` and the auditor/admin functions). Until it
+   is, the Student review section and `/securebuild/auditors` say the programme is not set
+   up.
 2. Optional: run `supabase/tests/securebuild_rls.sql` in the SQL editor. It creates two
    throwaway users inside a transaction, asserts user A cannot read or change user B's rows
    (including payment/audit answers and wizard progress) or forge verification, scans or
@@ -161,6 +195,7 @@ line, type and a masked preview.
 | `SUPABASE_SERVICE_ROLE_KEY` | verify, scan, report write results; without it those answer 503 |
 | `CRON_SECRET` | the daily sweep also clears stale SecureBuild uploads |
 | `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` | optional, already used by the tutor: the Security Advisor's answers. Without any, it lists matching sections only |
+| `PAYSTACK_SECRET_KEY` | optional, already used by Premium: paid student reviews. Only matters once a review price is set in `plans.js` |
 
 The GitHub repo check uses GitHub's API unauthenticated (60 requests/hour per server IP).
 
@@ -185,7 +220,8 @@ user id. Category strings come from the `csv` field in `src/data/securebuild/pro
 ```bash
 npm test -- securebuild     # SSRF, ownership verification, scanner, secrets masking, OSV,
                             # scan API, score/grade, NDPA, PDFs, badge, CSV, verify page,
-                            # payment checks + page, audit wizard + fix plan
+                            # payment checks + page, audit wizard + fix plan, IoT checks,
+                            # incident playbook, advisor, student auditor programme
 ```
 
 Live scanning needs network access to the target and is not exercised by the unit tests;
@@ -197,4 +233,6 @@ The NDPA checklist, templates and every legal notice are guidance written for bu
 have not been reviewed by a lawyer. Section references were checked against secondary
 sources. Have a Nigerian data protection lawyer review `src/data/securebuild/ndpaChecklist.js`,
 `ndpaTemplates.js`, the landing page's legal notice and the scan consent text before
-relying on them commercially.
+relying on them commercially. The same goes for the incident playbook
+(`incidentPlaybook.js`), the advisor's disclaimer, and the Student Auditor commitments,
+consent text and review disclaimer (`auditorProgramme.js`).

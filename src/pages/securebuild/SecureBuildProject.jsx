@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Pencil, Trash2, Scale, ArrowRight, CreditCard, ClipboardCheck, Cpu, Bot } from 'lucide-react';
+import ReviewRequestPanel from '../../components/securebuild/ReviewRequestPanel';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
 import { useProject } from '../../components/securebuild/useSecureBuild';
@@ -115,6 +116,11 @@ export default function SecureBuildProject() {
       <Section title="Security Advisor" id="sb-advisor">
         <p className="text-sm text-coffee-700 mb-4">Ask a security question in plain words and get an answer from SecureBuild’s own guides, with the sections it used.</p>
         <Link to={`/securebuild/projects/${project.id}/advisor`} className="btn-primary text-sm"><Bot size={16} /> Ask the advisor <ArrowRight size={14} /></Link>
+      </Section>
+
+      <Section title="Student review" id="sb-student-review">
+        <p className="text-sm text-coffee-700 mb-4">Ask an approved Areté student auditor to read your results and answers and tell you what to fix first. They see only what you tick, never your product’s name or address, and never touch it.</p>
+        <ReviewRequestPanel project={project} />
       </Section>
 
       <Section title="Details" id="sb-details">

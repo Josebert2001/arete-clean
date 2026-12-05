@@ -16,6 +16,7 @@ const ROUTES = {
   report: () => import('../_securebuild/report.js'),
   badge: () => import('../_securebuild/badge.js'),
   advisor: () => import('../_securebuild/advisor.js'),
+  reviews: () => import('../_securebuild/reviews.js'),
 };
 
 // A scan can take ~30 s (each check is capped well below this).

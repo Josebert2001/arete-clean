@@ -64,6 +64,9 @@ export default function SecureBuildLanding({ startHref = SECUREBUILD_SIGN_IN }) 
           <AlertTriangle size={16} className="text-rust shrink-0 mt-0.5" aria-hidden="true" />
           <span>Already hacked, or leaked a key? <a href="/securebuild/incident" className="underline underline-offset-2 font-medium text-ink">Open the incident playbook</a> — no sign-in needed.</span>
         </p>
+        <p className="text-sm text-coffee-700 mt-2">
+          Studying security on Areté? <a href="/securebuild/auditors" className="underline underline-offset-2 font-medium text-ink">Become a SecureBuild student auditor</a>.
+        </p>
       </section>
 
       <section aria-labelledby="sb-facts" className="pb-12 sm:pb-16">

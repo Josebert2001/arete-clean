@@ -7,6 +7,7 @@ import { PROFILE_QUESTIONS } from '../../data/securebuild/profileQuestions';
 import { findingInfo } from '../../data/securebuild/findings';
 import { answerCounts, profileExportCsv } from '../../data/securebuild/csvExport';
 import { SbLoading, SbPage } from '../../components/securebuild/SbUi';
+import AuditorAdminPanel from '../../components/securebuild/AuditorAdminPanel';
 
 const missingFn = (e) => ['PGRST202', '42883', 'PGRST205', '42P01'].includes(e?.code);
 const num = (v, digits = 0) => (Number.isFinite(Number(v)) && v !== null ? Number(v).toFixed(digits) : '—');
@@ -122,6 +123,7 @@ export default function SecureBuildAdmin() {
         <Bars id="sb-admin-findings" title="Most common findings" items={topFindings} total={0} />
       </div>
       <p className="text-xs text-coffee-600 mt-6">The export is pseudonymous: a record number and the five answers, never a name, email or user id. Average improvement compares each project’s first and latest finished scan, for projects with two or more.</p>
+      <AuditorAdminPanel />
     </div>
   );
 }

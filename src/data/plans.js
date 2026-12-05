@@ -26,6 +26,19 @@ export const PREMIUM_PASS = Object.freeze({
   durationDays: 180,
 });
 
+// SecureBuild Student Auditor review: a builder pays Areté, Areté pays the
+// student auditor by bank transfer (recorded on /securebuild/admin).
+// priceKobo: null means NOT FOR SALE YET — requests are free pilot reviews and
+// no checkout can start. Setting a number here (in kobo, e.g. 1000000 for
+// ₦10,000) switches checkout on, once billing itself is on. The price is an
+// owner decision; it was deliberately left unset.
+export const SECUREBUILD_REVIEW = Object.freeze({
+  id: 'sb_review',
+  name: 'SecureBuild student review',
+  priceKobo: null,
+  currency: 'NGN',
+});
+
 // Free-tier allowance per 24 hours. A feature missing from this map is not
 // metered. Premium has higher fair-use caps on server-metered features; the
 // short per-10-minute limits in each endpoint still apply to everyone.

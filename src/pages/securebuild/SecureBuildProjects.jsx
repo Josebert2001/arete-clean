@@ -74,6 +74,8 @@ export default function SecureBuildProjects() {
 
       <p className="text-xs text-coffee-600 mt-8">
         <Link to="/securebuild/start" className="underline underline-offset-2">Update your builder profile</Link>
+        {' · '}
+        <Link to="/securebuild/auditors" className="underline underline-offset-2">Areté students: become a student auditor</Link>
       </p>
     </SbPage>
   );

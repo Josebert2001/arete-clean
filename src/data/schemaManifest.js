@@ -459,6 +459,19 @@ export const SCHEMA_MANIFEST = [
       { kind: 'constraint', table: 'public.sb_checklist_answers', name: 'sb_checklist_answers_checklist_allowed' },
     ],
   },
+  {
+    file: '20261208000000_securebuild_auditors.sql', risk: 'feature',
+    what: 'SecureBuild Phase 3: the Student Auditor programme — applications, review requests, the shared material an auditor may read, and manual payouts',
+    missing: 'Builders cannot request a student review and students cannot apply to review; both pages say the programme is not set up yet.',
+    checks: [
+      { kind: 'relation', name: 'public.sb_auditors' },
+      { kind: 'relation', name: 'public.sb_review_requests' },
+      { kind: 'relation', name: 'public.sb_review_requests_one_live' },
+      { kind: 'policy', table: 'public.sb_review_requests', name: 'sb_review_requests_owner' },
+      { kind: 'function', name: 'sb_review_material' },
+      { kind: 'function', name: 'sb_admin_record_payout' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */
