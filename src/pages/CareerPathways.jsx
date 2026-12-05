@@ -5,9 +5,9 @@ import { useLearningSources } from '../components/useLearningSources';
 import { PATHWAYS, allSteps, pathwayProgress } from '../data/careerPathways';
 import { usePageTitle } from '../utils/usePageTitle';
 
-/** `/pathways` — the three career pathways. */
+/** `/pathways` — every career pathway. */
 export default function CareerPathways() {
-  usePageTitle('Career pathways: SOC, ethical hacking, GRC');
+  usePageTitle('Career pathways in cybersecurity');
   const { user } = useAuth();
   const { sources } = useLearningSources();
 
@@ -19,7 +19,7 @@ export default function CareerPathways() {
         </p>
         <h1 className="display-heading text-4xl text-ink sm:text-5xl">From first command to first job application.</h1>
         <p className="mt-4 text-lg text-coffee-700">
-          Each pathway is a route through Areté’s security rooms and Linux labs, ending in portfolio
+          Each pathway is a route through Areté’s security rooms, Linux labs and code modules, ending in portfolio
           projects you can show an employer. Pick the work that interests you; you can follow more
           than one, and progress you make counts on every pathway that uses it.
         </p>
@@ -35,13 +35,14 @@ export default function CareerPathways() {
           const labs = allSteps(pathway).filter((s) => s.kind === 'lab').length;
           const rooms = allSteps(pathway).filter((s) => s.kind === 'room').length;
           const projects = allSteps(pathway).filter((s) => s.kind === 'project').length;
+          const modules = allSteps(pathway).filter((s) => s.kind === 'module').length;
           return (
             <li key={pathway.id}>
               <Link to={`/pathways/${pathway.id}`} className="flex h-full flex-col rounded-2xl border border-coffee-200 bg-cream p-6 hover:border-ember">
                 <p className="font-mono text-xs uppercase tracking-widest text-coffee-500">{pathway.subtitle}</p>
                 <h2 className="mt-2 font-display text-2xl font-bold text-ink">{pathway.title}</h2>
                 <p className="mt-3 flex-1 text-sm text-coffee-700">{pathway.summary}</p>
-                <p className="mt-4 font-mono text-xs text-coffee-600">{rooms} rooms · {labs} labs · {projects} projects</p>
+                <p className="mt-4 font-mono text-xs text-coffee-600">{rooms} rooms · {labs} labs{modules ? ` · ${modules} code modules` : ''} · {projects} projects</p>
                 {user && p.done > 0 && (
                   <div className="mt-3">
                     <div className="h-1.5 overflow-hidden rounded-full bg-coffee-100" aria-hidden="true">

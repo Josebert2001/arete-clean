@@ -126,6 +126,14 @@ describe('career discovery experience', () => {
     expect(screen.getByRole('link', { name: /See the SOC analyst pathway/ })).toHaveAttribute('href', '/pathways/soc');
     expect(screen.getByRole('link', { name: /See the Ethical hacker pathway/ })).toHaveAttribute('href', '/pathways/ethical-hacking');
     expect(screen.getByRole('link', { name: /See the GRC analyst pathway/ })).toHaveAttribute('href', '/pathways/grc');
+    expect(screen.getByRole('link', { name: /See the Application security pathway/ })).toHaveAttribute('href', '/pathways/appsec');
+    // A planned specialisation that now has a pathway says so and links it; one without stays planned.
+    const forensics = screen.getByRole('heading', { name: 'Digital forensics', exact: true }).closest('article');
+    expect(forensics).toHaveTextContent('Pathway available');
+    expect(forensics.querySelector('a')).toHaveAttribute('href', '/pathways/forensics');
+    const purple = screen.getByRole('heading', { name: 'Purple team', exact: true }).closest('article');
+    expect(purple).toHaveTextContent('Planned specialization');
+    expect(purple.querySelector('a')).toBeNull();
   });
   it.each(['__proto__', 'constructor', 'purple'])(
     'does not open an unavailable or inherited starter: %s',

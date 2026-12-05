@@ -1,7 +1,9 @@
-// Career pathways: SOC analyst, ethical hacker, GRC analyst.
+// Career pathways: SOC analyst, ethical hacker, GRC analyst, application
+// security, digital forensics, identity and access.
 //
 // A pathway is an ordered route through things Areté already has (Security
-// rooms, Linux labs, the career starter worksheets) ending in portfolio
+// rooms, Linux labs, coding-track modules, the career starter worksheets)
+// ending in portfolio
 // projects an employer can read. It is built from static data and the learner's
 // existing progress, so it works without the career API, which is switched off
 // in production (CAREER_PLACEMENT_ENABLED).
@@ -13,10 +15,16 @@
 // Where a step's status comes from:
 //   room     — `security-progress-v1` completedModules (the room's own record)
 //   lab      — `linux-labs-v1` completedModules (the lab id, once every task is done)
+//   module   — the coding track's own record (trackMeta[step.track].storageKey),
+//              so finishing Python Functions on /tracks counts here too
 //   practice, read, project — ticked by the learner, stored in
 //              `career-pathways-v1` as `${pathwayId}#${stepId}` (timestamped,
 //              so an untick wins across devices)
 // Step ids are stored: add new ones, never rename.
+//
+// A pathway is only added where Areté has the content to back it: the planned
+// specialisations in careers.js without one (cloud, threat intelligence,
+// purple team, architecture) have no rooms or labs to route through yet.
 //
 // Nothing here may promise a job, a salary or a qualification. Certifications
 // are named as things employers commonly list, with a pointer to the provider.
@@ -318,6 +326,292 @@ export const PATHWAYS = [
       { name: 'ISACA CISA', note: 'The common audit qualification; it requires work experience.' },
     ],
   },
+  {
+    id: 'appsec',
+    title: 'Application security',
+    subtitle: 'Build software that holds up',
+    careerPath: 'appsec',
+    summary:
+      'Application security (AppSec) people help developers ship software that resists attack. They review code and designs, find weaknesses such as injection and broken access control, and help write and verify the fix. Most start as developers who care about security, so this pathway starts with code.',
+    dayToDay: [
+      'Review code changes for injection, access-control and secret-handling mistakes',
+      'Explain a finding to a developer, with a fix they can apply',
+      'Write tests that prove a fix works and keeps working',
+      'Help teams pick safe defaults: parameterised queries, output encoding, hashed passwords',
+    ],
+    entryRoles: ['Junior developer with security duties', 'Application security intern', 'Security-minded QA or test engineer', 'Bug bounty hunter, on programmes that invite testing'],
+    stages: [
+      {
+        id: 'code',
+        title: 'Write code first',
+        goal: 'You can only review code you can read, so write some.',
+        steps: [
+          { kind: 'module', track: 'python', id: 'py-functions' },
+          { kind: 'module', track: 'python', id: 'py-strings' },
+          { kind: 'module', track: 'python', id: 'py-exceptions' },
+          { kind: 'module', track: 'python', id: 'py-file-handling' },
+        ],
+      },
+      {
+        id: 'web',
+        title: 'How web applications break',
+        goal: 'See each common weakness from the attacker’s side before you fix it.',
+        steps: [
+          { kind: 'room', id: 'sec-http-headers' },
+          { kind: 'room', id: 'sec-encoding' },
+          { kind: 'room', id: 'sec-web-sqli' },
+          { kind: 'room', id: 'sec-web-xss' },
+          { kind: 'room', id: 'sec-access-control' },
+          { kind: 'lab', id: 'lx-web-logs' },
+        ],
+      },
+      {
+        id: 'fix',
+        title: 'Fix it in code',
+        goal: 'Turn each weakness into a change a developer can merge, and a test that keeps it fixed.',
+        steps: [
+          { kind: 'module', track: 'java', id: 'jdbc' },
+          { kind: 'room', id: 'sec-hashing' },
+          { kind: 'room', id: 'sec-password-storage' },
+          { kind: 'practice', id: 'starter-appsec', path: 'appsec', title: 'Starter worksheet: design an authorization regression check' },
+          {
+            kind: 'read',
+            id: 'owasp-top-ten',
+            title: 'Know the OWASP Top 10',
+            text: 'The OWASP Top 10 is the list application security teams use as a shared vocabulary. Broken access control, injection and cryptographic failures are all on it, and you have now met each of them in a room. Read the current list on owasp.org and, for each item, note one room or module here that touches it, or that none does yet.',
+          },
+        ],
+      },
+      {
+        id: 'portfolio',
+        title: 'Show your work',
+        goal: 'AppSec is hired on code and clear explanations.',
+        steps: [
+          {
+            kind: 'project',
+            id: 'appsec-sqli-fix',
+            title: 'Before and after: fixing SQL injection',
+            brief: 'Write a small program in Python or Java that builds a query by joining strings, show why it is injectable, then fix it with a parameterised query. Run it only against a database on your own machine.',
+            include: [
+              'The vulnerable code and the input that breaks it',
+              'The fixed code, and why the input no longer works',
+              'A test that fails on the original and passes on the fix',
+              'One paragraph a developer could follow without you',
+            ],
+          },
+          {
+            kind: 'project',
+            id: 'appsec-authz-tests',
+            title: 'Authorization test plan',
+            brief: 'Turn the starter worksheet into the tests a team would run on every change.',
+            include: ['Every role and object pair you would check', 'The expected response for each, and why', 'How the tests run automatically'],
+          },
+          {
+            kind: 'project',
+            id: 'appsec-code-review',
+            title: 'A security review of your own code',
+            brief: 'Pick a program you wrote for a course or a track module and review it the way an AppSec engineer would.',
+            include: ['Where untrusted input enters, and where it ends up', 'Each issue with the line, the risk and a fix', 'What you checked and found fine'],
+          },
+        ],
+      },
+    ],
+    certifications: [
+      { name: 'CompTIA Security+', note: 'A broad base that many employers ask for first.' },
+      { name: 'PortSwigger Burp Suite Certified Practitioner', note: 'A practical web security exam; PortSwigger’s free Web Security Academy prepares for it.' },
+      { name: 'ISC2 CSSLP', note: 'Secure software development; it requires several years of work experience.' },
+    ],
+  },
+  {
+    id: 'forensics',
+    title: 'Digital forensics analyst',
+    subtitle: 'Preserve and interpret evidence',
+    careerPath: 'forensics',
+    summary:
+      'Forensic analysts work out what happened on a system after the fact, in a way that holds up when someone challenges it: in an investigation, a disciplinary hearing or a court. The craft is as much about preserving evidence and stating what is uncertain as about finding things.',
+    dayToDay: [
+      'Preserve evidence before examining it, and record every step',
+      'Rebuild a timeline from logs, file times and other artefacts',
+      'Separate what the evidence proves from what it only suggests',
+      'Write reports a non-specialist, or a lawyer, can follow',
+    ],
+    entryRoles: ['Digital forensics trainee or intern', 'Junior incident response analyst', 'SOC analyst moving into investigations', 'eDiscovery or litigation support assistant'],
+    stages: [
+      {
+        id: 'foundations',
+        title: 'Evidence first',
+        goal: 'Learn to prove that nobody, including you, changed the evidence.',
+        steps: [
+          {
+            kind: 'read',
+            id: 'chain-of-custody',
+            title: 'Chain of custody',
+            text: 'Evidence is only useful if you can show nobody changed it. Investigators work on a copy, hash both the original and the copy, and keep a chain-of-custody record: who held the evidence, when, and what they did with it. In Nigeria, section 84 of the Evidence Act 2011 sets the conditions for computer-generated evidence to be admitted in court. As you do each lab here, note what you would have had to record.',
+          },
+          { kind: 'room', id: 'sec-intro' },
+          { kind: 'room', id: 'sec-encoding' },
+          { kind: 'room', id: 'sec-hashing' },
+          { kind: 'room', id: 'sec-linux-cli' },
+          { kind: 'lab', id: 'lx-first-steps' },
+        ],
+      },
+      {
+        id: 'artefacts',
+        title: 'Read the artefacts',
+        goal: 'Get a clear account of events out of logs and network captures.',
+        steps: [
+          { kind: 'room', id: 'sec-forensics' },
+          { kind: 'room', id: 'sec-log-analysis' },
+          { kind: 'room', id: 'sec-packet-reading' },
+          { kind: 'lab', id: 'lx-ssh-bruteforce' },
+          { kind: 'lab', id: 'lx-web-logs' },
+        ],
+      },
+      {
+        id: 'investigate',
+        title: 'Investigate a live system',
+        goal: 'Collect what you need before you change anything.',
+        steps: [
+          { kind: 'room', id: 'sec-incident-response' },
+          { kind: 'lab', id: 'lx-suspicious-process' },
+          { kind: 'lab', id: 'lx-integrity' },
+          { kind: 'practice', id: 'starter-blue', path: 'blue', title: 'Starter worksheet: investigate a suspicious account' },
+        ],
+      },
+      {
+        id: 'portfolio',
+        title: 'Show your work',
+        goal: 'A forensic finding is only as good as the report behind it.',
+        steps: [
+          {
+            kind: 'project',
+            id: 'df-integrity-report',
+            title: 'Investigation report: the tampered healthcheck',
+            from: 'lx-integrity',
+            brief: 'Report the integrity lab as you would to the server’s owner.',
+            include: [
+              'How you established that the baseline could be trusted',
+              'Each changed or added file, with its hash and what it does',
+              'A timeline from file times and logs, and how far you trust each time',
+              'What you would collect next on a real system',
+            ],
+          },
+          {
+            kind: 'project',
+            id: 'df-evidence-log',
+            title: 'Evidence log: the app03 miner',
+            from: 'lx-suspicious-process',
+            brief: 'Write the chain-of-custody record and evidence log you should have kept during the lab.',
+            include: ['Each item collected, with the time, its hash and who handled it', 'The order you collected things in, and why', 'What your own actions changed on the system'],
+          },
+          {
+            kind: 'project',
+            id: 'df-web-timeline',
+            title: 'Timeline: one address in the web log',
+            from: 'lx-web-logs',
+            brief: 'Rebuild everything the scanning address did, in order, with the evidence for each line.',
+            include: ['Every request from the address, in UTC', 'What each request tried to do, and whether it worked', 'What the log cannot tell you'],
+          },
+        ],
+      },
+    ],
+    certifications: [
+      { name: 'ISC2 Certified in Cybersecurity (CC)', note: 'Entry level, no experience required.' },
+      { name: 'CompTIA CySA+', note: 'Analyst-focused, including incident response.' },
+      { name: 'GIAC GCFE (Forensic Examiner)', note: 'A respected forensics exam, usually taken with work experience or employer funding.' },
+    ],
+  },
+  {
+    id: 'identity',
+    title: 'Identity and access analyst',
+    subtitle: 'Accounts, permissions and sign-in',
+    careerPath: 'identity',
+    summary:
+      'Many breaches involve an account: a stolen password, a leaver who was never removed, a service with more rights than it needs. Identity and access management (IAM) teams run accounts from joiner to leaver, review who can do what, and make sign-in harder to abuse.',
+    dayToDay: [
+      'Create, change and remove accounts as people join, move and leave',
+      'Run access reviews and chase removals until they are done',
+      'Find accounts with more privilege than the job needs',
+      'Roll out and support stronger sign-in, such as multi-factor authentication',
+    ],
+    entryRoles: ['Junior IAM analyst', 'Identity administrator or service desk with access duties', 'IT support technician', 'GRC or audit intern working on access controls'],
+    stages: [
+      {
+        id: 'accounts',
+        title: 'Accounts and permissions',
+        goal: 'Read who an account is and what it may touch.',
+        steps: [
+          { kind: 'room', id: 'sec-intro' },
+          { kind: 'room', id: 'sec-linux-cli' },
+          { kind: 'lab', id: 'lx-first-steps' },
+          { kind: 'lab', id: 'lx-permissions' },
+        ],
+      },
+      {
+        id: 'authentication',
+        title: 'Passwords and sign-in',
+        goal: 'Know how sign-in fails, and what makes it stronger.',
+        steps: [
+          { kind: 'room', id: 'sec-passwords' },
+          { kind: 'room', id: 'sec-hashing' },
+          { kind: 'room', id: 'sec-password-storage' },
+          { kind: 'room', id: 'sec-phishing' },
+          {
+            kind: 'read',
+            id: 'mfa',
+            title: 'Not all second factors are equal',
+            text: 'Passwords fail in predictable ways: reuse, phishing and guessing. Multi-factor authentication adds a second factor, but factors differ. A code sent by SMS can be intercepted, or the number taken over with a SIM swap. An authenticator app is stronger. A passkey or hardware security key resists phishing, because it will only sign in to the real site. Find out which factors your own email and bank offer, and which you use.',
+          },
+        ],
+      },
+      {
+        id: 'privilege',
+        title: 'Least privilege',
+        goal: 'Find access nobody needs, and remove it without breaking the work.',
+        steps: [
+          { kind: 'room', id: 'sec-access-control' },
+          { kind: 'lab', id: 'lx-access-review' },
+          { kind: 'lab', id: 'lx-privesc-sudo' },
+          { kind: 'practice', id: 'starter-grc', path: 'grc', title: 'Starter worksheet: assess an access-review evidence gap' },
+        ],
+      },
+      {
+        id: 'portfolio',
+        title: 'Show your work',
+        goal: 'Show you can design access, not only audit it.',
+        steps: [
+          {
+            kind: 'project',
+            id: 'iam-joiner-leaver',
+            title: 'A joiner, mover and leaver procedure',
+            brief: 'Write the procedure a small organisation should follow when someone joins, changes role or leaves.',
+            include: ['Who requests, who approves and who carries out each change', 'What is removed on the last day, and how you check it was', 'How often access is reviewed, and by whom'],
+          },
+          {
+            kind: 'project',
+            id: 'iam-least-privilege',
+            title: 'Least-privilege map: fin01',
+            from: 'lx-access-review',
+            brief: 'Turn what you found in the access review into the access each role should have.',
+            include: ['Each role and the groups it needs, with a reason', 'Each account that has more than its role needs', 'The order you would remove access in, and who must agree'],
+          },
+          {
+            kind: 'project',
+            id: 'iam-sudo-review',
+            title: 'Privilege review: the dev03 sudo rule',
+            from: 'lx-privesc-sudo',
+            brief: 'Explain to dev03’s administrator why the rule was dangerous and what to replace it with.',
+            include: ['The rule, and exactly how it could be abused', 'A replacement that still lets the team do its job', 'How you would find similar rules on other servers'],
+          },
+        ],
+      },
+    ],
+    certifications: [
+      { name: 'ISC2 Certified in Cybersecurity (CC)', note: 'Entry level, no experience required.' },
+      { name: 'Microsoft SC-900', note: 'Security, compliance and identity fundamentals; a short entry exam.' },
+      { name: 'Microsoft SC-300', note: 'Identity administration on Microsoft Entra ID; vendor-specific.' },
+    ],
+  },
 ];
 
 export const getPathway = (id) => PATHWAYS.find((p) => p.id === id) || null;
@@ -327,12 +621,14 @@ export const pathwayStepKey = (pathway, step) => `${pathway.id}#${step.id}`;
 export const allSteps = (pathway) => pathway.stages.flatMap((stage) => stage.steps.map((step) => ({ ...step, stage: stage.id })));
 
 /**
- * sources: { rooms: Set, labs: Set, ticks: Set } — completed room ids, finished
- * lab ids and ticked `${pathwayId}#${stepId}` keys.
+ * sources: { rooms: Set, labs: Set, ticks: Set, modules?: { [track]: Set } } —
+ * completed room ids, finished lab ids, ticked `${pathwayId}#${stepId}` keys
+ * and each coding track's completed module ids.
  */
 export function stepDone(pathway, step, sources) {
   if (step.kind === 'room') return sources.rooms.has(step.id);
   if (step.kind === 'lab') return sources.labs.has(step.id);
+  if (step.kind === 'module') return Boolean(sources.modules?.[step.track]?.has(step.id));
   return sources.ticks.has(pathwayStepKey(pathway, step));
 }
 

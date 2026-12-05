@@ -159,7 +159,7 @@ export const LINUX_LABS = [
     scenario: 'You have just been given an account on a training server, lab01. A colleague left you a note in your home directory. Everything in this lab is about getting comfortable at the prompt.',
     difficulty: 1,
     minutes: 15,
-    pathways: ['soc', 'ethical-hacking', 'grc'],
+    pathways: ['soc', 'ethical-hacking', 'grc', 'forensics', 'identity'],
     skills: ['Navigating the filesystem', 'Hidden files', 'Redirecting output'],
     machine: () => ({
       hostname: 'lab01',
@@ -193,7 +193,7 @@ export const LINUX_LABS = [
     scenario: 'You look after a small application in /opt/app on app02. A reviewer says some of its files are far too open. Tighten them, and check the machine for programs that always run with root\'s power.',
     difficulty: 2,
     minutes: 20,
-    pathways: ['soc', 'ethical-hacking', 'grc'],
+    pathways: ['soc', 'ethical-hacking', 'grc', 'identity'],
     skills: ['Reading ls -l', 'chmod', 'Finding SUID programs'],
     machine: () => ({
       hostname: 'app02',
@@ -222,7 +222,7 @@ export const LINUX_LABS = [
     scenario: 'The monitoring team flagged a burst of failed SSH logins on web01 overnight. You are the analyst on shift. Your account is in the adm group, so you can read the logs in /var/log. Work out what happened.',
     difficulty: 2,
     minutes: 30,
-    pathways: ['soc'],
+    pathways: ['soc', 'forensics'],
     skills: ['Log analysis with grep and awk', 'Separating attempts from compromise', 'Spotting persistence'],
     machine: () => ({
       hostname: 'web01',
@@ -251,7 +251,7 @@ export const LINUX_LABS = [
     scenario: 'A developer on shop01 asks whether anything odd hit the site this morning. The nginx access log is in /var/log/nginx/access.log. In each line the client IP is field 1, the path is field 7 and the status code is field 9.',
     difficulty: 3,
     minutes: 30,
-    pathways: ['soc', 'ethical-hacking'],
+    pathways: ['soc', 'ethical-hacking', 'appsec', 'forensics'],
     skills: ['Combined log format', 'Filtering with awk conditions', 'Recognising scanning and injection'],
     machine: () => ({
       hostname: 'shop01',
@@ -274,7 +274,7 @@ export const LINUX_LABS = [
     scenario: 'app03 has been at 100% CPU since last night. You are the incident responder and you have sudo. Work out what is running, why it keeps coming back, and stop it without destroying the evidence.',
     difficulty: 3,
     minutes: 30,
-    pathways: ['soc'],
+    pathways: ['soc', 'forensics'],
     skills: ['ps and process triage', 'Finding persistence in cron', 'Hashing evidence before containment'],
     machine: () => ({
       hostname: 'app03',
@@ -320,7 +320,7 @@ export const LINUX_LABS = [
     scenario: 'Policy says access to fin01 is reviewed every quarter. You are the auditor, with a read-only account: you collect evidence and report findings, you do not change anything. HR\'s list of leavers is in your home directory.',
     difficulty: 2,
     minutes: 25,
-    pathways: ['grc'],
+    pathways: ['grc', 'identity'],
     skills: ['Reading /etc/passwd and /etc/group', 'Joining evidence from two sources', 'Saving audit evidence'],
     machine: () => ({
       hostname: 'fin01',
@@ -356,7 +356,7 @@ export const LINUX_LABS = [
     scenario: 'The security policy for app01 sets five rules for SSH. They are in ~/policy.txt. Check /etc/ssh/sshd_config against them. You cannot change the live file, so you will write a proposed fix in your home directory for the system owner to apply.',
     difficulty: 2,
     minutes: 25,
-    pathways: ['grc', 'soc'],
+    pathways: ['grc'],
     skills: ['Ignoring comments', 'Control testing', 'Proposing a remediation with sed'],
     machine: () => ({
       hostname: 'app01',
@@ -401,7 +401,7 @@ export const LINUX_LABS = [
     scenario: 'dev03\'s owner has hired you to test whether a low-privilege developer account can become root. Your written scope is in ~/scope.txt. Read it first: being able to reach something is never permission to test it.',
     difficulty: 3,
     minutes: 30,
-    pathways: ['ethical-hacking'],
+    pathways: ['ethical-hacking', 'identity'],
     skills: ['Working inside a written scope', 'sudo -l enumeration', 'Wildcard abuse in sudoers', 'Credential discovery'],
     machine: () => ({
       hostname: 'dev03',
@@ -435,7 +435,7 @@ export const LINUX_LABS = [
     scenario: 'build02 keeps a list of SHA-256 hashes for the admin scripts in /usr/local/bin, taken when they were last approved. It is at /opt/baseline/sha256sums.txt. An alert says something changed. Find out what.',
     difficulty: 2,
     minutes: 20,
-    pathways: ['soc', 'grc'],
+    pathways: ['soc', 'grc', 'forensics'],
     skills: ['File integrity monitoring', 'sha256sum -c', 'Finding files that are not in a baseline'],
     machine: () => ({
       hostname: 'build02',

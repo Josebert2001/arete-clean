@@ -45,8 +45,8 @@ export default function CareerExplorer({ signedIn = false }) {
           Discover → practise → reflect → decide your next step
         </h2>
         <p className="text-cream/80 leading-relaxed max-w-3xl">
-          Three career pathways take you through security rooms and hands-on Linux labs in your
-          browser to portfolio projects you can show employers. Practitioner reviews and employer
+          Career pathways take you through security rooms, hands-on Linux labs in your browser
+          and code modules to portfolio projects you can show employers. Practitioner reviews and employer
           referrals are still in development. The quiz offers guidance, not a qualification or a
           promise of employment.
         </p>
@@ -112,16 +112,27 @@ export default function CareerExplorer({ signedIn = false }) {
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-12">
         {careerPaths
           .filter((path) => !ENTRY_PATHS.includes(path.id))
-          .map((path) => (
-            <article key={path.id} className="border border-coffee-200 rounded-xl p-5">
-              <p className="text-xs font-mono uppercase text-coffee-500 mb-2">
-                Planned specialization
-              </p>
-              <h3 className="font-display text-xl text-ink mb-2">{path.name}</h3>
-              <p className="text-sm text-coffee-700 mb-3">{path.description}</p>
-              <p className="text-xs text-coffee-600">Preparation: {path.preparation}</p>
-            </article>
-          ))}
+          .map((path) => {
+            const pathway = PATHWAYS.find((p) => p.careerPath === path.id);
+            return (
+              <article key={path.id} className="border border-coffee-200 rounded-xl p-5 flex flex-col">
+                <p className={`text-xs font-mono uppercase mb-2 ${pathway ? 'text-rust' : 'text-coffee-500'}`}>
+                  {pathway ? 'Pathway available' : 'Planned specialization'}
+                </p>
+                <h3 className="font-display text-xl text-ink mb-2">{path.name}</h3>
+                <p className="text-sm text-coffee-700 mb-3">{path.description}</p>
+                <p className="text-xs text-coffee-600">Preparation: {path.preparation}</p>
+                {pathway && (
+                  <a
+                    href={`/pathways/${pathway.id}`}
+                    className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-ink underline underline-offset-4"
+                  >
+                    See the {pathway.title} pathway <ArrowRight size={14} />
+                  </a>
+                )}
+              </article>
+            );
+          })}
       </div>
       <section className="border-t border-coffee-200 pt-8 grid md:grid-cols-2 gap-8">
         <div>

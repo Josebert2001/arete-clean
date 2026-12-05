@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Briefcase, CheckCircle2, Circle, ClipboardList, FileText, Flag, Terminal } from 'lucide-react';
+import { ArrowLeft, BookOpen, Briefcase, CheckCircle2, Circle, ClipboardList, Code2, FileText, Flag, Terminal } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLearningSources } from '../components/useLearningSources';
 import { CERT_DISCLAIMER, getPathway, pathwayProgress, pathwayStepKey, stepDone } from '../data/careerPathways';
@@ -12,6 +12,7 @@ const ROOMS = Object.fromEntries(trackMeta.security.moduleIndex.map((m) => [m.id
 const KIND = {
   room: { icon: Flag, label: 'Security room' },
   lab: { icon: Terminal, label: 'Linux lab' },
+  module: { icon: Code2, label: 'Code module' },
   practice: { icon: ClipboardList, label: 'Worksheet' },
   read: { icon: BookOpen, label: 'Read' },
   project: { icon: FileText, label: 'Portfolio project' },
@@ -25,6 +26,11 @@ function stepInfo(step) {
   if (step.kind === 'lab') {
     const lab = getLab(step.id);
     return { title: lab?.title ?? step.id, href: `/labs/${step.id}`, meta: lab ? `${lab.minutes} min · ${lab.tasks.length} tasks` : '' };
+  }
+  if (step.kind === 'module') {
+    const track = trackMeta[step.track];
+    const mod = track?.moduleIndex.find((m) => m.id === step.id);
+    return { title: mod?.title ?? step.id, href: track ? track.detailPath(step.id) : null, meta: mod ? `${track.label} · Module ${mod.number} · ${mod.hours} h` : '' };
   }
   if (step.kind === 'practice') return { title: step.title, href: `/career/practice/${step.path}`, meta: 'Introductory, self-assessed' };
   return { title: step.title, href: null, meta: '' };
@@ -106,7 +112,7 @@ export default function CareerPathway() {
                 const info = stepInfo(step);
                 const done = user && stepDone(pathway, step, sources);
                 const Icon = KIND[step.kind].icon;
-                const tickable = !['room', 'lab'].includes(step.kind);
+                const tickable = !['room', 'lab', 'module'].includes(step.kind);
                 return (
                   <li key={step.id} id={`step-${step.id}`} className={`rounded-xl border px-4 py-3 ${done ? 'border-moss/40 bg-moss/5' : 'border-coffee-200 bg-cream'}`}>
                     <div className="flex items-start gap-3">

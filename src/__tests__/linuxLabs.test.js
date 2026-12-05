@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LINUX_LABS, answerMatches, buildLabWriteup, labTaskId } from '../data/linuxLabs';
 import { createMachine, runLine } from '../utils/linuxShell';
+import { PATHWAYS } from '../data/careerPathways';
 
 // Real tools exit non-zero for ordinary reasons (find and grep on unreadable
 // directories, sha256sum -c on a mismatch), so a solution is only broken when
@@ -24,7 +25,7 @@ describe('linux labs data', () => {
   it('gives every task exactly one way to be checked, a hint and a solution', () => {
     for (const lab of LINUX_LABS) {
       expect(lab.pathways.length, lab.id).toBeGreaterThan(0);
-      for (const pathway of lab.pathways) expect(['soc', 'ethical-hacking', 'grc']).toContain(pathway);
+      for (const pathway of lab.pathways) expect(PATHWAYS.map((p) => p.id)).toContain(pathway);
       for (const task of lab.tasks) {
         const where = `${lab.id}#${task.id}`;
         expect(Boolean(task.check) !== (task.answer !== undefined), `${where}: answer XOR check`).toBe(true);

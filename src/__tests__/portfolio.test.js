@@ -79,7 +79,7 @@ describe('achievementsFrom', () => {
     const a = achievementsFrom({ rooms: new Set(['sec-intro', 'not-a-room']), labs: new Set(['lx-first-steps', 'lx-first-steps#home']), ticks: new Set() });
     expect(a.rooms).toEqual(['sec-intro']);
     expect(a.labs).toEqual(['lx-first-steps']);
-    expect(a.pathways.map((p) => p.id)).toEqual(['soc', 'ethical-hacking', 'grc']);
+    expect(a.pathways.map((p) => p.id)).toEqual(['soc', 'ethical-hacking', 'grc', 'forensics', 'identity']);
     expect(a.pathways[0]).toMatchObject({ done: 2 });
   });
 });
