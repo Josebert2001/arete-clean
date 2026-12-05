@@ -55,8 +55,13 @@ export async function fetchPublicPortfolio(handle) {
   return { status: 'ready', handle: row.handle, updatedAt: row.updated_at, content: sanitizePortfolio(row.content) };
 }
 
-/** For the data export on /profile: null when the table is not there yet. */
+/**
+ * For the data export on /profile: null when the table is not there yet (or
+ * the learner has no row). Any other failure throws, like loadCareer() does,
+ * so an export never looks complete while silently missing the portfolio.
+ */
 export async function loadPortfolioForExport(userId) {
   const result = await loadOwnPortfolio(userId);
+  if (result.status === 'error') throw new Error('Could not load your portfolio. Please try the export again.');
   return result.status === 'ready' ? result.row : null;
 }

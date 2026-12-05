@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, Pencil, Plus, Printer, Trash2, Globe, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +19,13 @@ function readDraft(userId) {
   } catch {
     // Blocked storage or a corrupt draft: start from the saved copy instead.
     return null;
+  }
+}
+function clearDraft(userId) {
+  try {
+    localStorage.removeItem(draftKey(userId));
+  } catch (err) {
+    console.warn('Portfolio draft could not be cleared from this device:', err);
   }
 }
 
@@ -46,6 +53,12 @@ function PortfolioEditor({ userId, defaultName }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
   const [dirty, setDirty] = useState(false);
+  // Counts edits, so an async result (the first load, a save) can tell whether
+  // the learner changed anything while it was in flight and must not be
+  // overwritten. A draft on this device is unsaved work from an earlier visit.
+  const edits = useRef(0);
+  const [hadDraft] = useState(() => readDraft(userId) !== null);
+  const markEdited = () => { edits.current += 1; setDirty(true); };
   usePrintSheet(preview);
 
   useEffect(() => {
@@ -54,14 +67,21 @@ function PortfolioEditor({ userId, defaultName }) {
       if (cancelled) return;
       setLoad(result);
       if (result.status === 'ready' && result.row) {
-        setDoc(result.row.content);
-        setHandle(result.row.handle);
         setPublished(result.row.published);
         setHidden(result.row.hidden);
+        if (edits.current === 0 && !hadDraft) {
+          setDoc(result.row.content);
+          setHandle(result.row.handle);
+        } else {
+          // Keep what is on screen: edits made while loading, or a draft this
+          // device still holds. Saving sends it; nothing is replaced silently.
+          setDirty(true);
+          setMessage({ kind: 'info', text: 'This shows changes kept on this device that are not saved to your account yet. Save to update your portfolio.' });
+        }
       }
     });
     return () => { cancelled = true; };
-  }, [userId]);
+  }, [userId, hadDraft]);
 
   // Every edit is kept on this device at once, so nothing typed is lost to a
   // closed tab or a failed save.
@@ -77,7 +97,7 @@ function PortfolioEditor({ userId, defaultName }) {
   const achievements = useMemo(() => achievementsFrom(sources), [sources]);
   const live = useMemo(() => sanitizePortfolio({ ...doc, achievements }), [doc, achievements]);
 
-  const update = (patch) => { setDoc((d) => ({ ...d, ...patch })); setDirty(true); setMessage(null); };
+  const update = (patch) => { setDoc((d) => ({ ...d, ...patch })); markEdited(); setMessage(null); };
   const updateProject = (i, patch) => update({ projects: doc.projects.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   const updateLink = (i, patch) => update({ links: doc.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
 
@@ -110,6 +130,7 @@ function PortfolioEditor({ userId, defaultName }) {
     }
     setSaving(true);
     setMessage(null);
+    const editsAtSubmit = edits.current;
     const content = sanitizePortfolio({ ...doc, achievements });
     const result = validHandle(handle)
       ? await saveOwnPortfolio(userId, { handle, published: nextPublished, content })
@@ -118,9 +139,15 @@ function PortfolioEditor({ userId, defaultName }) {
     if (result.status === 'saved') {
       setPublished(result.row.published);
       setHidden(result.row.hidden);
-      setDoc(content);
-      setDirty(false);
-      setMessage({ kind: 'ok', text: result.row.published ? 'Saved and published.' : 'Saved to your account.' });
+      if (edits.current === editsAtSubmit) {
+        setDoc(content);
+        setDirty(false);
+        clearDraft(userId);
+        setMessage({ kind: 'ok', text: result.row.published ? 'Saved and published.' : 'Saved to your account.' });
+      } else {
+        // Typed while the save was in flight: keep those edits (and the draft).
+        setMessage({ kind: 'info', text: 'Saved, but you made more changes while it was saving. Save again to keep them.' });
+      }
     } else if (result.status === 'unavailable') {
       setMessage({ kind: 'info', text: 'Saved on this device. Sharing a public link isn’t switched on yet; you can still print the portfolio or save it as a PDF.' });
     } else if (result.status === 'needs_handle') {
@@ -297,7 +324,7 @@ function PortfolioEditor({ userId, defaultName }) {
                     autoCapitalize="off"
                     spellCheck={false}
                     aria-describedby="pf-handle-help"
-                    onChange={(e) => { setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')); setDirty(true); }}
+                    onChange={(e) => { setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')); markEdited(); }}
                   />
                 </div>
                 <p id="pf-handle-help" className="mt-1 text-xs text-coffee-600">3 to 32 lowercase letters, numbers or hyphens. Anyone with the link can see a published page; it is kept out of search engines.</p>
