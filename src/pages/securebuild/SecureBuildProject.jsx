@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Pencil, Trash2, Scale, ArrowRight } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
 import { useProject } from '../../components/securebuild/useSecureBuild';
@@ -73,6 +73,11 @@ export default function SecureBuildProject() {
 
       <Section title="Results" id="sb-results">
         <ScanResults scans={scans} selectedId={selectedScan} onSelect={setSelectedScan} />
+      </Section>
+
+      <Section title="Data protection (NDPA 2023)" id="sb-ndpa">
+        <p className="text-sm text-coffee-700 mb-4">A plain-English checklist for the Nigeria Data Protection Act 2023, with a readiness score and templates for a privacy policy, consent wording and breach notices. Guidance, not legal advice.</p>
+        <Link to={`/securebuild/projects/${project.id}/ndpa`} className="btn-primary text-sm"><Scale size={16} /> Open the checklist <ArrowRight size={14} /></Link>
       </Section>
 
       <Section title="Details" id="sb-details">

@@ -44,6 +44,7 @@ const SecureBuild = lazy(() => import('./pages/securebuild/SecureBuild'));
 const SecureBuildStart = lazy(() => import('./pages/securebuild/SecureBuildStart'));
 const SecureBuildProjects = lazy(() => import('./pages/securebuild/SecureBuildProjects'));
 const SecureBuildProject = lazy(() => import('./pages/securebuild/SecureBuildProject'));
+const SecureBuildNdpa = lazy(() => import('./pages/securebuild/SecureBuildNdpa'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const Terms = lazy(() => import('./pages/Terms'));
 const CheckIn = lazy(() => import('./pages/CheckIn'));
@@ -287,6 +288,7 @@ export default function App() {
             <Route path="/securebuild/start" element={<RequireAuth><SecureBuildStart /></RequireAuth>} />
             <Route path="/securebuild/projects" element={<RequireAuth><SecureBuildProjects /></RequireAuth>} />
             <Route path="/securebuild/projects/:id" element={<RequireAuth><SecureBuildProject /></RequireAuth>} />
+            <Route path="/securebuild/projects/:id/ndpa" element={<RequireAuth><SecureBuildNdpa /></RequireAuth>} />
             <Route path="/career-quiz" element={<RequireAuth><CareerQuiz /></RequireAuth>} />
             <Route path="/career" element={<RequireAuth><CareerDashboard /></RequireAuth>} />
             <Route path="/career/practice/:path" element={<CareerPractice />} />

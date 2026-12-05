@@ -3,7 +3,7 @@
 // produces a result (verification, scans, reports, badges) goes through
 // /api/securebuild/*, because only the server may write those.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, authHeaders } from '../../lib/supabase';
 import { fetchJsonWithFallback } from '../../utils/apiClient';
 import { useAuth } from '../../context/AuthContext';
@@ -161,4 +161,63 @@ export function useProject(projectId) {
   }, [projectId]);
 
   return { ...state, reload: load, update, remove };
+}
+
+// NDPA checklist answers: { [item_key]: { answer, note } }. Each change is
+// one upsert on the builder's own row, so two tabs cannot clobber each other's
+// other answers.
+export function useNdpaResponses(projectId) {
+  const [state, setState] = useState({ status: 'loading', responses: {} });
+  // Mirrors state.responses so a failed save can put back exactly what was there.
+  const current = useRef({});
+
+  const load = useCallback(async () => {
+    if (!supabase) { setState({ status: 'error', responses: {} }); return; }
+    const { data, error } = await supabase
+      .from('sb_ndpa_responses')
+      .select('item_key, answer, note, updated_at')
+      .eq('project_id', projectId);
+    if (error) {
+      console.error('SecureBuild NDPA load failed:', error.message);
+      setState({ status: statusFor(error), responses: {} });
+      return;
+    }
+    const responses = {};
+    for (const row of data ?? []) responses[row.item_key] = { answer: row.answer, note: row.note ?? '' };
+    current.current = responses;
+    setState({ status: 'ready', responses });
+  }, [projectId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => { if (!cancelled) await load(); })();
+    return () => { cancelled = true; };
+  }, [load]);
+
+  const put = (responses) => {
+    current.current = responses;
+    setState((s) => ({ ...s, responses }));
+  };
+
+  const save = useCallback(async (itemKey, answer, note) => {
+    const cleanNote = String(note ?? '').trim().slice(0, 1000);
+    const before = current.current;
+    put({ ...before, [itemKey]: { answer, note: cleanNote } });
+    const { error } = await supabase.from('sb_ndpa_responses').upsert({
+      project_id: projectId,
+      item_key: itemKey,
+      answer,
+      note: cleanNote || null,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      const restored = { ...current.current };
+      if (before[itemKey]) restored[itemKey] = before[itemKey]; else delete restored[itemKey];
+      put(restored);
+      return error.message || 'Could not save that answer.';
+    }
+    return '';
+  }, [projectId]);
+
+  return { ...state, save, reload: load };
 }
