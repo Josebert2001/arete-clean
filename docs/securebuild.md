@@ -103,7 +103,11 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     Students apply at `/securebuild/auditors`: at least 12 of the 18 Security rooms solved
     (counted from their `security-progress-v1` row, which is self-reported) plus an
     admin's approval on `/securebuild/admin`, and five commitments ticked. Up to 2 reviews at
-    a time; a claim lapses back to the queue after 7 days. Everything an auditor does is a
+    a time; a claim lapses back to the queue after 7 days. **An admin reads each auditor's
+    first 2 reviews before the builder sees them** (migration `20261209000000`): they are
+    held in columns the builder cannot read, and the admin publishes them or sends them back
+    with a note, which reopens the claim for 7 days with the draft prefilled. From the third
+    review on, submissions reach the builder at once. Everything an auditor does is a
     `SECURITY DEFINER` function in `20261208000000` (`sb_claim_review`, `sb_review_material`,
     `sb_submit_review`, …) — they have no read access to any builder table.
 
@@ -182,7 +186,8 @@ line, type and a masked preview.
    the scan's IoT findings still work. Then apply `20261208000000_securebuild_auditors.sql`
    (Phase 3: `sb_auditors`, `sb_review_requests` and the auditor/admin functions). Until it
    is, the Student review section and `/securebuild/auditors` say the programme is not set
-   up.
+   up. Then apply `20261209000000_securebuild_review_check.sql` (an admin checks each new
+   auditor's first two reviews). Until it is, reviews go straight to the builder.
 2. Optional: run `supabase/tests/securebuild_rls.sql` in the SQL editor. It creates two
    throwaway users inside a transaction, asserts user A cannot read or change user B's rows
    (including payment/audit answers and wizard progress) or forge verification, scans or

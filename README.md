@@ -58,7 +58,8 @@ students who have solved 12 of the 18 Security rooms and been approved by an adm
 what a builder chose to share — scan findings and checklist answers, never the product's
 name, address or code — and write a plain-English second opinion. Reviews are a free pilot
 until a price is set in `src/data/plans.js`; then builders pay through Paystack and Areté
-pays the auditor by transfer. Full guide: [docs/securebuild.md](docs/securebuild.md).
+pays the auditor by transfer. An admin reads each auditor's first two reviews before the
+builder sees them. Full guide: [docs/securebuild.md](docs/securebuild.md).
 
 ```mermaid
 flowchart LR
@@ -87,7 +88,9 @@ flowchart LR
 Apply `supabase/migrations/20261205000000_securebuild.sql` and then
 `20261206000000_securebuild_audit.sql` (payment and audit answers, wizard progress) and
 `20261207000000_securebuild_iot.sql` (IoT answers) and
-`20261208000000_securebuild_auditors.sql` (student reviews) before deploying, and set
+`20261208000000_securebuild_auditors.sql` (student reviews) and
+`20261209000000_securebuild_review_check.sql` (admin check of each auditor's first two
+reviews) before deploying, and set
 `SUPABASE_SERVICE_ROLE_KEY` (the scanner, verification and reports write with it).
 
 ### Cybersecurity career discovery

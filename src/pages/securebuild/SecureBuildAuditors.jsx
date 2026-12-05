@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { UserCheck, ShieldCheck } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import {
-  AUDITOR_MIN_ROOMS, AUDITOR_COMMITMENTS, CLAIM_DAYS, MAX_LIVE_CLAIMS, MOTIVATION_MIN, MOTIVATION_MAX,
+  AUDITOR_MIN_ROOMS, AUDITOR_COMMITMENTS, CLAIM_DAYS, MAX_LIVE_CLAIMS, MOTIVATION_MIN, MOTIVATION_MAX, HELD_FIRST_REVIEWS,
 } from '../../data/securebuild/auditorProgramme';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
 import { formatNaira } from '../../data/plans';
@@ -79,6 +79,7 @@ export default function SecureBuildAuditors() {
       <ul className="text-sm text-coffee-700 list-disc pl-5 space-y-1 mb-6">
         <li>To apply: solve at least {AUDITOR_MIN_ROOMS} of the 18 <Link to="/tracks/security" className="underline underline-offset-2">Security rooms</Link>; an admin then reviews your application.</li>
         <li>Up to {MAX_LIVE_CLAIMS} reviews at a time, each due within {CLAIM_DAYS} days of picking it up.</li>
+        <li>An admin reads your first {HELD_FIRST_REVIEWS} reviews before the builder sees them, and may send one back with a note.</li>
         <li>Paid reviews are paid to you by bank transfer from Areté after you submit; free pilot reviews count towards your record.</li>
       </ul>
 
@@ -107,8 +108,13 @@ export default function SecureBuildAuditors() {
                     <span className="text-coffee-800">
                       {label(PROJECT_TYPES, m.project_type)} · {label(PROJECT_CATEGORIES, m.project_category)}
                       <span className="block text-xs text-coffee-600">
-                        {m.status === 'submitted' ? `Submitted ${day(m.submitted_at)}${m.paid_out_at ? ` · paid ${formatNaira(m.payout_kobo)}` : ''}` : m.live ? `Picked up ${day(m.claimed_at)}` : 'Lapsed — it went back to the queue'}
+                        {m.status === 'submitted' ? `Sent to the builder ${day(m.submitted_at)}${m.paid_out_at ? ` · paid ${formatNaira(m.payout_kobo)}` : ''}`
+                          : m.status === 'held' ? `Submitted ${day(m.submitted_at)} · an admin is reading it before the builder does`
+                            : m.live ? `${m.admin_note ? 'Sent back' : 'Picked up'} ${day(m.claimed_at)}` : 'Lapsed — it went back to the queue'}
                       </span>
+                      {m.status === 'claimed' && m.live && m.admin_note && (
+                        <span className="block text-xs text-rust mt-1 whitespace-pre-line break-words">Admin’s note: {m.admin_note}</span>
+                      )}
                     </span>
                     {m.status === 'claimed' && m.live && <Link to={`/securebuild/auditors/reviews/${m.id}`} className="btn-primary text-sm">Open</Link>}
                   </li>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { STATUS_LABEL } from '../../data/securebuild/auditorProgramme';
+import { STATUS_LABEL, RETURN_NOTE_MIN, RETURN_NOTE_MAX } from '../../data/securebuild/auditorProgramme';
 import { formatNaira } from '../../data/plans';
 import { sbRpc } from './useAuditorProgramme';
 import { INPUT_CLASS } from './SbUi';
@@ -29,6 +29,22 @@ function Payout({ review, onDone }) {
       </div>
       <button type="button" className="btn-ghost text-sm" onClick={save}>Record payout</button>
       {error && <p className="w-full text-xs text-rust" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+// A held review (an auditor's first two): publish it, or send it back with a note.
+function HeldReview({ review, onAct }) {
+  const [note, setNote] = useState('');
+  const id = `sb-return-${review.id}`;
+  return (
+    <div className="mt-2 bg-cream border border-coffee-200 rounded-xl p-3">
+      <p className="text-xs text-coffee-700 mb-2">This auditor is new: the builder sees nothing until you publish it.</p>
+      <button type="button" className="btn-primary text-xs" onClick={() => onAct('sb_admin_publish_review', { p_request: review.id })}>Publish to the builder</button>
+      <label htmlFor={id} className="block text-xs text-coffee-600 mt-3">Or tell the auditor what to change</label>
+      <textarea id={id} rows={2} maxLength={RETURN_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} className={`${INPUT_CLASS} py-2 text-xs`} />
+      <button type="button" className="btn-ghost text-xs mt-2" disabled={note.trim().length < RETURN_NOTE_MIN}
+        onClick={() => onAct('sb_admin_return_review', { p_request: review.id, p_note: note })}>Send back to the auditor</button>
     </div>
   );
 }
@@ -85,7 +101,10 @@ export default function AuditorAdminPanel() {
             )}
           </div>
           <div className="bg-paper border border-coffee-200 rounded-2xl p-5">
-            <h3 className="font-display text-lg font-bold text-ink mb-3">Review requests ({state.reviews.length})</h3>
+            <h3 className="font-display text-lg font-bold text-ink mb-1">Review requests ({state.reviews.length})</h3>
+            {state.reviews.some((r) => r.status === 'held') && (
+              <p className="text-sm text-ember mb-3" role="status">{state.reviews.filter((r) => r.status === 'held').length} waiting for your check</p>
+            )}
             {state.reviews.length === 0 ? <p className="text-sm text-coffee-600">No requests yet.</p> : (
               <ul className="space-y-3">
                 {state.reviews.map((r) => (
@@ -104,9 +123,10 @@ export default function AuditorAdminPanel() {
                     )}
                     {r.paid_out_at && <p className="text-xs text-moss mt-1">Paid out {formatNaira(r.payout_kobo)} on {day(r.paid_out_at)}{r.payout_note ? ` · ${r.payout_note}` : ''}</p>}
                     <div className="flex flex-wrap gap-2 mt-2">
-                      {r.status === 'claimed' && <button type="button" className="btn-ghost text-xs" onClick={() => act('sb_admin_release_review', { p_request: r.id })}>Release to the queue</button>}
-                      {['awaiting_payment', 'open', 'claimed'].includes(r.status) && <button type="button" className="btn-ghost text-xs text-rust" onClick={() => act('sb_admin_cancel_review', { p_request: r.id })}>Cancel{r.paid_at ? ' (refund by hand)' : ''}</button>}
+                      {['claimed', 'held'].includes(r.status) && <button type="button" className="btn-ghost text-xs" onClick={() => act('sb_admin_release_review', { p_request: r.id })}>Release to the queue</button>}
+                      {['awaiting_payment', 'open', 'claimed', 'held'].includes(r.status) && <button type="button" className="btn-ghost text-xs text-rust" onClick={() => act('sb_admin_cancel_review', { p_request: r.id })}>Cancel{r.paid_at ? ' (refund by hand)' : ''}</button>}
                     </div>
+                    {r.status === 'held' && <HeldReview review={r} onAct={act} />}
                     {r.status === 'submitted' && !r.paid_out_at && <Payout review={r} onDone={load} />}
                   </li>
                 ))}

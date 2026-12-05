@@ -4,8 +4,8 @@
 // What an auditor may do is deliberately narrow: read what the builder shared
 // inside SecureBuild and write an opinion. Never visit, scan, test or sign in
 // to the builder's product (Cybercrimes Act 2015, as amended). The numbers
-// here must match migration 20261208000000 (securebuildAuditors.test.jsx
-// reads the SQL to check).
+// here must match migrations 20261208000000 and 20261209000000
+// (securebuildAuditors.test.jsx reads the SQL to check).
 
 import { SECUREBUILD_REVIEW } from '../plans.js';
 import { findingInfo } from './findings.js';
@@ -23,6 +23,10 @@ export const BODY_MIN = 200;
 export const BODY_MAX = 8000;
 export const MOTIVATION_MIN = 20;
 export const MOTIVATION_MAX = 1000;
+// An auditor's first reviews wait for an admin before the builder sees them.
+export const HELD_FIRST_REVIEWS = 2;
+export const RETURN_NOTE_MIN = 10;
+export const RETURN_NOTE_MAX = 600;
 
 // Every one must be ticked to apply (sb_apply_auditor takes p_agreed).
 export const AUDITOR_COMMITMENTS = [
@@ -65,6 +69,7 @@ export const STATUS_LABEL = {
   awaiting_payment: 'Waiting for payment',
   open: 'Waiting for a student auditor',
   claimed: 'A student auditor is reviewing it',
+  held: 'Review written — an Areté admin is checking it before you see it',
   submitted: 'Review ready',
   cancelled: 'Cancelled',
 };

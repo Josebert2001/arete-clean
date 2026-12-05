@@ -64,6 +64,7 @@ const {
   AUDITOR_MIN_ROOMS, CLAIM_DAYS, MAX_LIVE_CLAIMS, SUMMARY_MIN, SUMMARY_MAX, BODY_MIN, BODY_MAX, MOTIVATION_MIN, MOTIVATION_MAX,
   AUDITOR_COMMITMENTS, SHARE_OPTIONS, NEVER_SHARED, REVIEW_DISCLAIMER, REVIEW_TEMPLATE,
   reviewPrice, cleanShares, sharesSomething, materialSections, auditorError,
+  HELD_FIRST_REVIEWS, RETURN_NOTE_MIN, RETURN_NOTE_MAX, STATUS_LABEL,
 } = programme;
 const { PAYMENT_ITEMS } = await import('../data/securebuild/paymentChecks.js');
 const { NDPA_ITEMS } = await import('../data/securebuild/ndpaChecklist.js');
@@ -75,8 +76,10 @@ const { default: webhook } = await import('../../api/paystack-webhook.js');
 const { default: ReviewRequestPanel } = await import('../components/securebuild/ReviewRequestPanel.jsx');
 const { default: SecureBuildAuditors } = await import('../pages/securebuild/SecureBuildAuditors.jsx');
 const { default: SecureBuildReviewWorkspace } = await import('../pages/securebuild/SecureBuildReviewWorkspace.jsx');
+const { default: AuditorAdminPanel } = await import('../components/securebuild/AuditorAdminPanel.jsx');
 
 const SQL = readFileSync(resolve(__dirname, '../../supabase/migrations/20261208000000_securebuild_auditors.sql'), 'utf8');
+const SQL_CHECK = readFileSync(resolve(__dirname, '../../supabase/migrations/20261209000000_securebuild_review_check.sql'), 'utf8');
 const SECRET = 'sk_test_secret';
 
 // Chainable supabase-js stand-in: every filter returns the builder; awaiting
@@ -509,5 +512,87 @@ describe('SecureBuildReviewWorkspace', () => {
     mocks.sbRpc.mockResolvedValue({ data: null, error: 'Unknown review.' });
     renderWorkspace();
     expect(await screen.findByRole('alert')).toHaveTextContent('not yours, or your claim has lapsed');
+  });
+});
+
+// ── An admin checks each new auditor's first reviews (20261209000000) ────────
+describe('first reviews are checked by an admin', () => {
+  const fn = (name) => {
+    const start = SQL_CHECK.indexOf(`FUNCTION ${name}(`);
+    return SQL_CHECK.slice(start, SQL_CHECK.indexOf('$$;', start));
+  };
+
+  it('holds an auditor\'s first reviews where the builder cannot read them', () => {
+    expect(fn('sb_submit_review')).toContain(`v_published < ${HELD_FIRST_REVIEWS}`);
+    expect(fn('sb_submit_review')).toMatch(/SET status = 'held'[^;]*held_summary = btrim\(p_summary\), held_body = btrim\(p_body\)/);
+    expect(fn('sb_admin_return_review')).toContain(`BETWEEN ${RETURN_NOTE_MIN} AND ${RETURN_NOTE_MAX}`);
+    // The builder's grant names its columns; the held text is not among them.
+    const grant = SQL.slice(SQL.indexOf('GRANT SELECT (id, project_id'), SQL.indexOf('ON sb_review_requests TO authenticated'));
+    expect(grant).not.toMatch(/held_|admin_note/);
+    expect(SQL_CHECK).not.toMatch(/GRANT SELECT[^;]*ON sb_review_requests/);
+    expect(SQL_CHECK).toMatch(/one_live_or_held[\s\S]*'claimed', 'held'\)/);
+  });
+
+  it('never hands one auditor\'s draft to another', () => {
+    for (const name of ['sb_claim_review', 'sb_release_review', 'sb_admin_release_review', 'sb_admin_cancel_review', 'sb_admin_set_auditor']) {
+      expect(fn(name)).toContain('held_summary = NULL, held_body = NULL, admin_note = NULL');
+    }
+    expect(fn('sb_review_material')).toContain('r.auditor_id IS DISTINCT FROM auth.uid()');
+    expect(fn('sb_admin_return_review')).toContain("a.status = 'approved'");
+  });
+
+  it('tells the builder a review is being checked, with nothing to cancel', () => {
+    mocks.requests = { status: 'ready', reload: vi.fn(), requests: [{ id: REQUEST, status: 'held', paid_at: null, share_scan: true }] };
+    render(<MemoryRouter><ReviewRequestPanel project={{ id: PROJECT }} /></MemoryRouter>);
+    expect(screen.getByText(STATUS_LABEL.held)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel the request' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ask for/ })).toBeNull();
+  });
+
+  it('shows the auditor a held review and an admin\'s note', () => {
+    mocks.home = {
+      status: 'ready', auditor: { status: 'approved' }, reload: vi.fn(), open: [],
+      mine: [
+        { id: 'a', status: 'held', live: false, project_type: 'api', project_category: 'health', submitted_at: '2026-12-02T00:00:00Z' },
+        { id: REQUEST, status: 'claimed', live: true, project_type: 'web_app', project_category: 'fintech', claimed_at: '2026-12-03T00:00:00Z', admin_note: 'Say which finding to fix first.' },
+      ],
+    };
+    render(<MemoryRouter><SecureBuildAuditors /></MemoryRouter>);
+    expect(screen.getByText(new RegExp(`An admin reads your first ${HELD_FIRST_REVIEWS} reviews`))).toBeInTheDocument();
+    expect(screen.getByText(/an admin is reading it before the builder does/)).toBeInTheDocument();
+    expect(screen.getByText('Admin’s note: Say which finding to fix first.')).toBeInTheDocument();
+  });
+
+  it('reopens a sent-back review with the draft and the note', async () => {
+    const draft = { summary: 'My first summary, good enough?', body: 'y'.repeat(BODY_MIN), admin_note: 'Say which finding to fix first.' };
+    mocks.sbRpc.mockResolvedValue({ data: { project: { type: 'web_app', category: 'fintech' }, draft }, error: '' });
+    render(
+      <MemoryRouter initialEntries={[`/securebuild/auditors/reviews/${REQUEST}`]}>
+        <Routes><Route path="/securebuild/auditors/reviews/:id" element={<SecureBuildReviewWorkspace />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('An admin sent this review back')).toBeInTheDocument();
+    expect(screen.getByText(draft.admin_note)).toBeInTheDocument();
+    expect(screen.getByLabelText(/how is it doing/)).toHaveValue(draft.summary);
+    expect(screen.getByLabelText(/The review/)).toHaveValue(draft.body);
+  });
+
+  it('lets an admin publish a held review or send it back with a note', async () => {
+    const reviews = [{ id: REQUEST, status: 'held', project_name: 'KoboPay', owner_email: 'b@example.com', auditor_email: 'a@example.com',
+      review_summary: 'Held summary text here.', review_body: 'Held body.', created_at: '2026-12-01T00:00:00Z' }];
+    mocks.sbRpc.mockImplementation(async (name) => {
+      if (name === 'sb_admin_auditors') return { data: [], error: '' };
+      if (name === 'sb_admin_reviews') return { data: reviews, error: '' };
+      return { data: 'ok', error: '' };
+    });
+    render(<AuditorAdminPanel />);
+    expect(await screen.findByText('1 waiting for your check')).toBeInTheDocument();
+    const back = screen.getByRole('button', { name: 'Send back to the auditor' });
+    expect(back).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/tell the auditor what to change/i), { target: { value: 'Say which finding to fix first.' } });
+    fireEvent.click(back);
+    await waitFor(() => expect(mocks.sbRpc).toHaveBeenCalledWith('sb_admin_return_review', { p_request: REQUEST, p_note: 'Say which finding to fix first.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish to the builder' }));
+    await waitFor(() => expect(mocks.sbRpc).toHaveBeenCalledWith('sb_admin_publish_review', { p_request: REQUEST }));
   });
 });

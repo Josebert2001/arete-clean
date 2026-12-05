@@ -158,8 +158,26 @@ export function ndpaProgress(answers) {
   return { answered, total: NDPA_ITEMS.length };
 }
 
-/** The gaps, most important first: items not answered Yes, by weight. */
+// Among items of equal weight, the ones a breach turns into a legal problem
+// fastest: knowing why you hold the data, protecting it, and being able to
+// report within 72 hours.
+const FIRST_AMONG_EQUALS = ['breach-plan', 'security', 'lawful-basis'];
+// A known gap ("No") before a doubt ("Not sure") before a question not yet answered.
+const ANSWER_ORDER = { no: 0, not_sure: 1 };
+
+/**
+ * The gaps, most important first: items not answered Yes, by weight, then
+ * by how certain the gap is, then breach readiness before the rest.
+ */
 export function ndpaGaps(answers) {
   const a = answers && typeof answers === 'object' ? answers : {};
-  return NDPA_ITEMS.filter((i) => a[i.key] !== 'yes').sort((x, y) => y.weight - x.weight);
+  const rank = (i) => {
+    const p = FIRST_AMONG_EQUALS.indexOf(i.key);
+    return p === -1 ? FIRST_AMONG_EQUALS.length : p;
+  };
+  return NDPA_ITEMS.filter((i) => a[i.key] !== 'yes').sort((x, y) => (
+    y.weight - x.weight
+    || (ANSWER_ORDER[a[x.key]] ?? 2) - (ANSWER_ORDER[a[y.key]] ?? 2)
+    || rank(x) - rank(y)
+  ));
 }

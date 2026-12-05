@@ -27,7 +27,12 @@ export default function SecureBuildReviewWorkspace() {
     (async () => {
       const r = await sbRpc('sb_review_material', { p_request: id });
       if (cancelled) return;
-      setState(r.error ? { status: 'error', material: null, error: r.error } : { status: 'ready', material: r.data, error: '' });
+      if (r.error) { setState({ status: 'error', material: null, error: r.error }); return; }
+      // Sent back by an admin: pick up the draft where it was left.
+      const draft = r.data?.draft;
+      if (typeof draft?.summary === 'string') setSummary(draft.summary);
+      if (typeof draft?.body === 'string') setBody(draft.body);
+      setState({ status: 'ready', material: r.data, error: '' });
     })();
     return () => { cancelled = true; };
   }, [id]);
@@ -59,6 +64,13 @@ export default function SecureBuildReviewWorkspace() {
       <p className="text-xs font-mono uppercase tracking-widest text-rust mb-2">Student review</p>
       <h1 className="display-heading text-3xl text-ink mb-2">{label(PROJECT_TYPES, material.project?.type)} · {label(PROJECT_CATEGORIES, material.project?.category)}</h1>
       <p className="text-sm text-coffee-700 mb-5">Everything the builder chose to share is below. Review it from here only — never visit, scan, test or sign in to their product, even if you work out what it is.</p>
+      {material.draft?.admin_note && (
+        <div className="bg-cream border border-rust/40 rounded-xl p-4 mb-5" role="note">
+          <p className="text-sm font-medium text-ink">An admin sent this review back</p>
+          <p className="text-sm text-coffee-800 mt-1 whitespace-pre-line break-words">{material.draft.admin_note}</p>
+          <p className="text-xs text-coffee-600 mt-2">Your draft is in the form below. Change it and submit again.</p>
+        </div>
+      )}
 
       {sections.length === 0 && <p className="text-sm text-coffee-600 mb-5">The builder shared parts they have not filled in yet. Say so in your review.</p>}
       {sections.map((s) => (

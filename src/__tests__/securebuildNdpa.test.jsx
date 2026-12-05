@@ -92,6 +92,12 @@ describe('ndpaLevel, ndpaProgress, ndpaGaps', () => {
     for (let i = 1; i < gaps.length; i++) expect(gaps[i - 1].weight).toBeGreaterThanOrEqual(gaps[i].weight);
     expect(ndpaGaps(allYes)).toEqual([]);
   });
+
+  it('starts with breach readiness, and puts a known gap before a doubt or a blank', () => {
+    expect(ndpaGaps({}).slice(0, 3).map((g) => g.key)).toEqual(['breach-plan', 'security', 'lawful-basis']);
+    expect(ndpaGaps({ 'privacy-policy': 'no', 'security': 'not_sure' }).slice(0, 3).map((g) => g.key))
+      .toEqual(['privacy-policy', 'security', 'breach-plan']);
+  });
 });
 
 describe('NDPA templates', () => {

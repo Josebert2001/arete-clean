@@ -472,6 +472,19 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'sb_admin_record_payout' },
     ],
   },
+  {
+    file: '20261209000000_securebuild_review_check.sql', risk: 'feature',
+    what: 'SecureBuild: an admin reads each new student auditor\'s first two reviews before the builder sees them, and can publish them or send them back with a note',
+    missing: 'Reviews go straight to the builder with no admin check, and the admin panel\'s Publish and Send back buttons fail.',
+    checks: [
+      { kind: 'column', table: 'public.sb_review_requests', column: 'held_body' },
+      { kind: 'relation', name: 'public.sb_review_requests_one_live_or_held' },
+      { kind: 'column', table: 'public.sb_review_requests', column: 'admin_note' },
+      { kind: 'function', name: 'sb_admin_publish_review' },
+      { kind: 'function', name: 'sb_admin_return_review' },
+      { kind: 'source', name: 'sb_submit_review', snippet: 'v_published < 2' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

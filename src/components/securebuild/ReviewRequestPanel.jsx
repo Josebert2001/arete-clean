@@ -8,7 +8,7 @@ import { formatNaira } from '../../data/plans';
 import { callSecureBuild } from './useSecureBuild';
 import { useReviewRequests, sbRpc } from './useAuditorProgramme';
 
-const LIVE = ['awaiting_payment', 'open', 'claimed'];
+const LIVE = ['awaiting_payment', 'open', 'claimed', 'held'];
 
 function RequestForm({ projectId, onDone }) {
   const [shares, setShares] = useState(() => Object.fromEntries(SHARE_OPTIONS.map((o) => [o.key, true])));
