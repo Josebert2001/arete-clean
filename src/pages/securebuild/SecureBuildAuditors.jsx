@@ -4,6 +4,7 @@ import { UserCheck, ShieldCheck } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import {
   AUDITOR_MIN_ROOMS, AUDITOR_COMMITMENTS, CLAIM_DAYS, MAX_LIVE_CLAIMS, MOTIVATION_MIN, MOTIVATION_MAX, HELD_FIRST_REVIEWS,
+  reviewPrice, auditorPayoutKobo, auditorSharePercent,
 } from '../../data/securebuild/auditorProgramme';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
 import { formatNaira } from '../../data/plans';
@@ -52,6 +53,15 @@ function ApplyForm({ onDone }) {
   );
 }
 
+// What an auditor earns, read from plans.js so the page cannot promise a number
+// the admin panel does not prefill.
+function payLine() {
+  const price = reviewPrice();
+  const owed = auditorPayoutKobo(price.priceKobo);
+  if (price.free || !owed) return 'Reviews are unpaid while the programme is in its pilot; each one counts towards your record.';
+  return `For each paid review, Areté pays you ${formatNaira(owed)} — ${auditorSharePercent()}% of the ${formatNaira(price.priceKobo)} the builder pays — by bank transfer once the builder has your review. An admin asks for your bank details by email. Reviewing does not make you an Areté employee.`;
+}
+
 // /securebuild/auditors — the Student Auditor programme, for students.
 export default function SecureBuildAuditors() {
   const home = useAuditorHome();
@@ -80,7 +90,7 @@ export default function SecureBuildAuditors() {
         <li>To apply: solve at least {AUDITOR_MIN_ROOMS} of the 18 <Link to="/tracks/security" className="underline underline-offset-2">Security rooms</Link>; an admin then reviews your application.</li>
         <li>Up to {MAX_LIVE_CLAIMS} reviews at a time, each due within {CLAIM_DAYS} days of picking it up.</li>
         <li>An admin reads your first {HELD_FIRST_REVIEWS} reviews before the builder sees them, and may send one back with a note.</li>
-        <li>Paid reviews are paid to you by bank transfer from Areté after you submit; free pilot reviews count towards your record.</li>
+        <li>{payLine()}</li>
       </ul>
 
       {home.status === 'not_set_up' && <p className="text-coffee-700" role="status">The programme is not set up on this server yet.</p>}

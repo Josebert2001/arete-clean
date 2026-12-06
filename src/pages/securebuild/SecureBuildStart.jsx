@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { PROFILE_QUESTIONS, CONCERN_OTHER_MAX, validateProfile } from '../../data/securebuild/profileQuestions';
@@ -69,7 +69,9 @@ function ProfileQuestions({ initial, onSave, submitLabel }) {
         {saving ? 'Saving…' : submitLabel} <ArrowRight size={16} />
       </button>
       <p className="text-xs text-coffee-600">
-        Your answers help us see which builders need what. They are counted without your name or email.
+        Your answers tailor SecureBuild and help us see what Nigerian builders need. For research they are exported under a random
+        record number, without your name, email or account, and may be published as anonymous totals.
+        See the <Link to="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
       </p>
     </form>
   );

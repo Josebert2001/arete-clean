@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../data/plans.js', async (orig) => {
   const real = await orig();
-  return { ...real, SECUREBUILD_REVIEW: { id: 'sb_review', name: 'test', get priceKobo() { return mocks.price; }, currency: 'NGN' } };
+  return { ...real, SECUREBUILD_REVIEW: { id: 'sb_review', name: 'test', get priceKobo() { return mocks.price; }, auditorShare: 0.6, currency: 'NGN' } };
 });
 vi.mock('../../api/_lib/serviceRole.js', () => ({
   serviceRoleConfigured: () => Boolean(mocks.svc),
@@ -64,7 +64,7 @@ const {
   AUDITOR_MIN_ROOMS, CLAIM_DAYS, MAX_LIVE_CLAIMS, SUMMARY_MIN, SUMMARY_MAX, BODY_MIN, BODY_MAX, MOTIVATION_MIN, MOTIVATION_MAX,
   AUDITOR_COMMITMENTS, SHARE_OPTIONS, NEVER_SHARED, REVIEW_DISCLAIMER, REVIEW_TEMPLATE,
   reviewPrice, cleanShares, sharesSomething, materialSections, auditorError,
-  HELD_FIRST_REVIEWS, RETURN_NOTE_MIN, RETURN_NOTE_MAX, STATUS_LABEL,
+  HELD_FIRST_REVIEWS, RETURN_NOTE_MIN, RETURN_NOTE_MAX, STATUS_LABEL, auditorPayoutKobo, auditorSharePercent,
 } = programme;
 const { PAYMENT_ITEMS } = await import('../data/securebuild/paymentChecks.js');
 const { NDPA_ITEMS } = await import('../data/securebuild/ndpaChecklist.js');
@@ -173,6 +173,15 @@ describe('programme rules', () => {
     expect(reviewPrice().free).toBe(true);
     mocks.price = 500000;
     expect(reviewPrice()).toEqual({ priceKobo: 500000, currency: 'NGN', free: false });
+  });
+
+  it('owes the auditor their share of what the builder actually paid, rounded to the naira', () => {
+    expect(auditorPayoutKobo(700000)).toBe(420000);
+    expect(auditorPayoutKobo(500050)).toBe(300000);
+    expect(auditorPayoutKobo(null)).toBeNull();
+    expect(auditorPayoutKobo(0)).toBeNull();
+    expect(auditorPayoutKobo(1.5)).toBeNull();
+    expect(auditorSharePercent()).toBe(60);
   });
 
   it('accepts only real share flags, and only literal true', () => {
@@ -627,6 +636,19 @@ describe('first reviews are checked by an admin', () => {
     expect(screen.getByText(draft.admin_note)).toBeInTheDocument();
     expect(screen.getByLabelText(/how is it doing/)).toHaveValue(draft.summary);
     expect(screen.getByLabelText(/The review/)).toHaveValue(draft.body);
+  });
+
+  it('prefills the payout with the auditor\'s share of what the builder paid', async () => {
+    const reviews = [{ id: REQUEST, status: 'submitted', project_name: 'KoboPay', owner_email: 'b@example.com', auditor_email: 'a@example.com',
+      amount_kobo: 700000, paid_at: '2026-12-01T00:00:00Z', review_summary: 'Summary.', review_body: 'Body.', created_at: '2026-12-01T00:00:00Z' }];
+    mocks.sbRpc.mockImplementation(async (name) => {
+      if (name === 'sb_admin_auditors') return { data: [], error: '' };
+      if (name === 'sb_admin_reviews') return { data: reviews, error: '' };
+      return { data: 'ok', error: '' };
+    });
+    render(<AuditorAdminPanel />);
+    expect(await screen.findByLabelText('Paid to auditor (₦)')).toHaveValue('4200');
+    expect(screen.getByText(/Owed: ₦4,200 \(60% of the ₦7,000 the builder paid\)/)).toBeInTheDocument();
   });
 
   it('lets an admin publish a held review or send it back with a note', async () => {

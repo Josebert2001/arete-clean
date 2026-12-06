@@ -7,7 +7,11 @@
 // here must match migrations 20261208000000 and 20261209000000
 // (securebuildAuditors.test.jsx reads the SQL to check).
 
-import { SECUREBUILD_REVIEW } from '../plans.js';
+// The price, refund, timing and pay rules live in reviewTerms.js, a leaf the
+// Terms of Service imports without pulling these catalogues into its chunk.
+export {
+  CLAIM_DAYS, HELD_FIRST_REVIEWS, REVIEW_DISCLAIMER, REVIEW_REFUND, reviewPrice, auditorPayoutKobo, auditorSharePercent,
+} from './reviewTerms.js';
 import { findingInfo } from './findings.js';
 import { PAYMENT_ITEMS } from './paymentChecks.js';
 import { IOT_ITEMS } from './iotChecks.js';
@@ -15,7 +19,6 @@ import { WIZARD_ITEMS, THREAT_QUESTIONS } from './auditWizard.js';
 import { NDPA_ITEMS } from './ndpaChecklist.js';
 
 export const AUDITOR_MIN_ROOMS = 12;
-export const CLAIM_DAYS = 7;
 export const MAX_LIVE_CLAIMS = 2;
 export const SUMMARY_MIN = 20;
 export const SUMMARY_MAX = 600;
@@ -23,13 +26,12 @@ export const BODY_MIN = 200;
 export const BODY_MAX = 8000;
 export const MOTIVATION_MIN = 20;
 export const MOTIVATION_MAX = 1000;
-// An auditor's first reviews wait for an admin before the builder sees them.
-export const HELD_FIRST_REVIEWS = 2;
 export const RETURN_NOTE_MIN = 10;
 export const RETURN_NOTE_MAX = 600;
 
 // Every one must be ticked to apply (sb_apply_auditor takes p_agreed).
 export const AUDITOR_COMMITMENTS = [
+  'I am 18 or older.',
   'I will review only what the builder shared inside SecureBuild.',
   'I will never visit, scan, test, sign in to or try to access the builder’s product or systems, even if I work out what it is.',
   'I will keep everything I read confidential, and will not copy, screenshot or share it.',
@@ -45,8 +47,6 @@ export const SHARE_OPTIONS = [
 ];
 
 export const NEVER_SHARED = 'Never shared: your project’s name, website address, repository, uploaded code, your notes, and who you are.';
-
-export const REVIEW_DISCLAIMER = 'A student review is one supervised learner’s opinion of the material you chose to share. It is not a penetration test, an audit opinion, a certification or a guarantee of security, and the reviewer has not looked at your live product.';
 
 export const REVIEW_TEMPLATE = `What looks good
 -
@@ -73,12 +73,6 @@ export const STATUS_LABEL = {
   submitted: 'Review ready',
   cancelled: 'Cancelled',
 };
-
-/** Free while no price is set; otherwise the amount and currency. */
-export function reviewPrice() {
-  const { priceKobo, currency } = SECUREBUILD_REVIEW;
-  return Number.isInteger(priceKobo) && priceKobo > 0 ? { priceKobo, currency, free: false } : { priceKobo: null, currency, free: true };
-}
 
 export function cleanShares(input) {
   const out = {};

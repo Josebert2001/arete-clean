@@ -64,7 +64,7 @@ export function privacyPolicy(input, today = new Date()) {
     `We keep your data ${clean(v.retention, PRIVACY_DEFAULTS.retention)}.`,
     '',
     `7. How we protect it`,
-    `We use encryption in transit, restricted access, and regular security checks. No system is perfectly secure; if a breach affects you, we will tell you and the Nigeria Data Protection Commission as the law requires.`,
+    `[Describe only what you actually do — for example: we use encryption in transit, restrict staff access, and run regular security checks.] No system is perfectly secure; if a breach affects you, we will tell you and the Nigeria Data Protection Commission as the law requires.`,
     '',
     `8. Your rights`,
     `You can ask us for a copy of your data, to correct it, to delete it, to restrict or object to how we use it, to receive it in a portable format, and to withdraw consent at any time. Email ${email}; we will reply within 30 days.`,

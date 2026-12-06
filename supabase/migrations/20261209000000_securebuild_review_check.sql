@@ -18,12 +18,21 @@
 --  revoke, cancel) clears the draft and the note, so one auditor's words never
 --  reach another.
 --
+--  Also lets the security log record review requests (sb_audit_events).
+--
 --  Apply after 20261208000000_securebuild_auditors.sql. Safe to re-run.
 -- ============================================================================
 
 ALTER TABLE sb_review_requests DROP CONSTRAINT IF EXISTS sb_review_requests_status_check;
 ALTER TABLE sb_review_requests ADD CONSTRAINT sb_review_requests_status_check
   CHECK (status IN ('awaiting_payment', 'open', 'claimed', 'held', 'submitted', 'cancelled'));
+
+-- The security log's action list (20261205000000) predates review requests,
+-- so api/_securebuild/reviews.js's 'review_request' entry was refused and only
+-- a console line said so. Widen the list; the old values stay valid.
+ALTER TABLE sb_audit_events DROP CONSTRAINT IF EXISTS sb_audit_events_action_check;
+ALTER TABLE sb_audit_events ADD CONSTRAINT sb_audit_events_action_check
+  CHECK (action IN ('verify', 'scan', 'report', 'badge', 'upload_deleted', 'denied', 'review_request'));
 
 ALTER TABLE sb_review_requests ADD COLUMN IF NOT EXISTS held_summary TEXT
   CHECK (held_summary IS NULL OR char_length(held_summary) <= 600);

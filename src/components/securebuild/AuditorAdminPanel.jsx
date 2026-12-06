@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { STATUS_LABEL, RETURN_NOTE_MIN, RETURN_NOTE_MAX } from '../../data/securebuild/auditorProgramme';
+import { STATUS_LABEL, RETURN_NOTE_MIN, RETURN_NOTE_MAX, auditorPayoutKobo, auditorSharePercent } from '../../data/securebuild/auditorProgramme';
 import { formatNaira } from '../../data/plans';
 import { sbRpc } from './useAuditorProgramme';
 import { INPUT_CLASS } from './SbUi';
@@ -7,7 +7,9 @@ import { INPUT_CLASS } from './SbUi';
 const day = (d) => (d ? new Date(d).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 function Payout({ review, onDone }) {
-  const [naira, setNaira] = useState('');
+  // Prefilled with the agreed share of what the builder actually paid.
+  const owed = review.paid_at ? auditorPayoutKobo(review.amount_kobo) : null;
+  const [naira, setNaira] = useState(owed ? String(owed / 100) : '');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const save = async () => {
@@ -28,6 +30,7 @@ function Payout({ review, onDone }) {
         <input id={`${id}-note`} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className={`${INPUT_CLASS} py-2`} />
       </div>
       <button type="button" className="btn-ghost text-sm" onClick={save}>Record payout</button>
+      {owed && <p className="w-full text-xs text-coffee-600">Owed: {formatNaira(owed)} ({auditorSharePercent()}% of the {formatNaira(review.amount_kobo)} the builder paid).</p>}
       {error && <p className="w-full text-xs text-rust" role="alert">{error}</p>}
     </div>
   );

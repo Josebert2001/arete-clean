@@ -56,10 +56,14 @@ and nothing stored. It uses the existing AI keys; with none set it lists the mat
 sections. Finally, a **Student Auditor programme** (`/securebuild/auditors`): Areté
 students who have solved 12 of the 18 Security rooms and been approved by an admin review
 what a builder chose to share — scan findings and checklist answers, never the product's
-name, address or code — and write a plain-English second opinion. Reviews are a free pilot
-until a price is set in `src/data/plans.js`; then builders pay through Paystack and Areté
-pays the auditor by transfer. An admin reads each auditor's first two reviews before the
-builder sees them. Full guide: [docs/securebuild.md](docs/securebuild.md).
+name, address or code — and write a plain-English second opinion. A review costs
+**₦7,000**, paid through Paystack (needs `PAYSTACK_SECRET_KEY`; with billing off, requests
+are refused rather than given away), and Areté pays the auditor **60% (₦4,200)** by
+transfer — both set in `src/data/plans.js`. The refund policy, price and pay are stated in
+the Terms of Service from `src/data/securebuild/reviewTerms.js`. An admin reads each
+auditor's first two reviews before the builder sees them. Full guide:
+[docs/securebuild.md](docs/securebuild.md); legal review and open questions for a lawyer:
+[docs/securebuild-legal-review.md](docs/securebuild-legal-review.md).
 
 ```mermaid
 flowchart LR

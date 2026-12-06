@@ -28,14 +28,17 @@ export const PREMIUM_PASS = Object.freeze({
 
 // SecureBuild Student Auditor review: a builder pays Areté, Areté pays the
 // student auditor by bank transfer (recorded on /securebuild/admin).
-// priceKobo: null means NOT FOR SALE YET — requests are free pilot reviews and
-// no checkout can start. Setting a number here (in kobo, e.g. 1000000 for
-// ₦10,000) switches checkout on, once billing itself is on. The price is an
-// owner decision; it was deliberately left unset.
+// priceKobo: null would mean NOT FOR SALE — requests become free pilot reviews
+// and no checkout can start. Checkout also needs billing itself to be on
+// (PAYSTACK_SECRET_KEY + service-role key); with a price set and billing off, a
+// request is refused with 503 rather than given away.
+// auditorShare is the part of what the builder paid that goes to the auditor.
+// Owner decision of 6 December 2026: ₦7,000 a review, 60% (₦4,200) to the auditor.
 export const SECUREBUILD_REVIEW = Object.freeze({
   id: 'sb_review',
   name: 'SecureBuild student review',
-  priceKobo: null,
+  priceKobo: 700000,
+  auditorShare: 0.6,
   currency: 'NGN',
 });
 

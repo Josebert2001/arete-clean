@@ -106,7 +106,7 @@ export const NDPA_ITEMS = [
     key: 'children', weight: 1, ref: 'NDPA 2023, s.31',
     title: 'Children\'s data needs a parent or guardian\'s consent',
     question: 'If children (under 18) may use your product, do you get a parent\'s or guardian\'s consent and check age appropriately? (Answer Yes if your product is not for children.)',
-    explain: 'The NDPA treats anyone under 18 as a child. Processing a child\'s data generally needs the consent of a parent or guardian, with reasonable steps to verify age.',
+    explain: 'Section 31 says that where you rely on consent and the person is a child, you need the consent of a parent or legal guardian, and appropriate ways to verify age. Treat anyone under 18 as a child: 18 is the age in Nigeria\'s Child Rights Act 2003, and older guidance that used 13 is not a safe basis without a lawyer\'s advice.',
     example: 'An edtech app for secondary schools collects a parent\'s consent before creating a student account.',
   },
   {

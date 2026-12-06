@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { UserCheck } from 'lucide-react';
 import {
   SHARE_OPTIONS, NEVER_SHARED, REVIEW_DISCLAIMER, STATUS_LABEL, reviewPrice, sharesSomething, CLAIM_DAYS,
 } from '../../data/securebuild/auditorProgramme';
 import { formatNaira } from '../../data/plans';
+import { REFUND_UNDELIVERED_DAYS } from '../../data/securebuild/reviewTerms';
 import { callSecureBuild } from './useSecureBuild';
 import { useReviewRequests, sbRpc } from './useAuditorProgramme';
 
@@ -54,6 +55,12 @@ function RequestForm({ projectId, onDone }) {
       <p className="text-sm text-coffee-700 mb-3">
         {price.free ? 'Free while the programme is in its pilot.' : `${formatNaira(price.priceKobo)}, paid once through Paystack.`}
       </p>
+      {!price.free && (
+        <p className="text-xs text-coffee-600 mb-3">
+          Full refund if you ask us to cancel before a reviewer picks it up, or if no review reaches you within {REFUND_UNDELIVERED_DAYS} days.
+          See <Link to="/terms" className="underline underline-offset-2">section 9 of the Terms</Link> for the full refund policy.
+        </p>
+      )}
       <button type="submit" className="btn-primary text-sm" disabled={busy || !consent || !sharesSomething(shares)}>
         <UserCheck size={16} aria-hidden="true" /> {busy ? 'Sending…' : price.free ? 'Ask for a student review' : 'Continue to payment'}
       </button>
@@ -113,6 +120,12 @@ export default function ReviewRequestPanel({ project }) {
             Shared: {SHARE_OPTIONS.filter((o) => live[o.key]).map((o) => o.label.replace(/^My /, '')).join('; ')}.
             {live.status === 'claimed' && ` Reviews are due within ${CLAIM_DAYS} days of being picked up.`}
           </p>
+          {live.status === 'open' && live.paid_at && (
+            <p className="text-xs text-coffee-600 mt-1">
+              Changed your mind? Until a reviewer picks it up you can have it cancelled and refunded in full — email us with your payment
+              reference (contact details are at the end of the <Link to="/terms" className="underline underline-offset-2">Terms</Link>).
+            </p>
+          )}
           <div className="flex flex-wrap gap-3 mt-3">
             {live.status === 'awaiting_payment' && (
               <button type="button" className="btn-primary text-sm" onClick={() => act(async () => {

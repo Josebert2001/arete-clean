@@ -9,12 +9,19 @@ let list;
 let remove;
 let sbList;
 let sbRemove;
+let rpList;
+let rpRemove;
+const OWNER = '22222222-2222-4222-8222-222222222222';
+const PROJECT = '33333333-3333-4333-8333-333333333333';
 function response() {
   return { code: null, body: null, setHeader() { return this; }, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; }, end() { return this; } };
 }
+// The cron allows 3 runs an hour per address; give each call its own.
+let callCount = 0;
 async function call(auth = 'Bearer secret') {
   const res = response();
-  await handler({ method: 'GET', headers: { authorization: auth, 'x-real-ip': '192.0.2.210' } }, res);
+  callCount += 1;
+  await handler({ method: 'GET', headers: { authorization: auth, 'x-real-ip': `192.0.2.${100 + callCount}` } }, res);
   return res;
 }
 beforeEach(() => {
@@ -35,9 +42,27 @@ beforeEach(() => {
       { id: 's2', name: '2-b.json', created_at: new Date().toISOString() },
     ], error: null });
   sbRemove = vi.fn(async () => ({ error: null }));
+  rpList = vi.fn(async (folder) => {
+    if (folder === '') return { data: [{ name: OWNER, id: null }], error: null };
+    if (folder === OWNER) return { data: [{ name: PROJECT, id: null }], error: null };
+    return { data: [
+      { id: 'r1', name: 'audit-1.pdf', created_at: '2020-01-01T00:00:00Z' },
+      { id: 'r2', name: 'ndpa-2.pdf', created_at: '2020-01-01T00:00:00Z' },
+      { id: 'r3', name: 'audit-3.pdf', created_at: new Date().toISOString() },
+    ], error: null };
+  });
+  rpRemove = vi.fn(async () => ({ error: null }));
+  const buckets = {
+    'securebuild-uploads': { list: sbList, remove: sbRemove },
+    'securebuild-reports': { list: rpList, remove: rpRemove },
+  };
+  const rows = {
+    course_materials: [{ file_path: 'cyb-224/kept.pdf' }],
+    sb_reports: [{ storage_path: `${OWNER}/${PROJECT}/ndpa-2.pdf` }],
+  };
   mocks.client.mockReturnValue({
-    storage: { from: (bucket) => (bucket === 'securebuild-uploads' ? { list: sbList, remove: sbRemove } : { list, remove }) },
-    from: () => ({ select: () => ({ in: async () => ({ data: [{ file_path: 'cyb-224/kept.pdf' }], error: null }) }) }),
+    storage: { from: (bucket) => buckets[bucket] ?? { list, remove } },
+    from: (table) => ({ select: () => ({ in: async () => ({ data: rows[table], error: null }) }) }),
   });
 });
 afterEach(() => {
@@ -57,7 +82,7 @@ describe('material orphan sweep', () => {
   it('removes only old unregistered objects', async () => {
     const res = await call();
     expect(res.code).toBe(200);
-    expect(res.body).toEqual({ scanned: 3, removed: 1, securebuildRemoved: 1 });
+    expect(res.body).toEqual({ scanned: 3, removed: 1, securebuildRemoved: 1, securebuildReportsRemoved: 1 });
     expect(remove).toHaveBeenCalledWith(['cyb-224/orphan.pdf']);
   });
   it('removes SecureBuild uploads left over an hour, and only those', async () => {
@@ -69,5 +94,16 @@ describe('material orphan sweep', () => {
     const res = await call();
     expect(res.code).toBe(200);
     expect(res.body).toMatchObject({ removed: 1, securebuildRemoved: 0 });
+  });
+  it('removes a SecureBuild report whose row is gone (deleted project or account), and keeps the rest', async () => {
+    await call();
+    expect(rpRemove).toHaveBeenCalledTimes(1);
+    expect(rpRemove).toHaveBeenCalledWith([`${OWNER}/${PROJECT}/audit-1.pdf`]);
+  });
+  it('still answers when the reports bucket is missing', async () => {
+    rpList.mockResolvedValue({ data: null, error: { message: 'Bucket not found' } });
+    const res = await call();
+    expect(res.code).toBe(200);
+    expect(res.body).toMatchObject({ removed: 1, securebuildReportsRemoved: 0 });
   });
 });

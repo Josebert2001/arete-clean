@@ -112,9 +112,16 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     `SECURITY DEFINER` function in `20261208000000` (`sb_claim_review`, `sb_review_material`,
     `sb_submit_review`, …) — they have no read access to any builder table.
 
-    **Money:** while `SECUREBUILD_REVIEW.priceKobo` in `src/data/plans.js` is `null` (as
-    shipped), a request is a free pilot review and goes straight to the queue. Once a price
-    is set *and* billing is on (`PAYSTACK_SECRET_KEY` + service-role key), the request waits
+    **Money:** a review costs ₦7,000 and the auditor is owed 60% of what the builder paid
+    (₦4,200) — `SECUREBUILD_REVIEW.priceKobo` / `auditorShare` in `src/data/plans.js`, owner
+    decision of 6 December 2026. Setting `priceKobo` back to `null` makes requests free pilot
+    reviews again. With a price set but billing off, a request is refused (503 `not_configured`)
+    rather than given away. The admin panel prefills each payout with the owed share
+    (`auditorPayoutKobo()` in `reviewTerms.js`). The refund policy builders see — full refund
+    before pickup, or if nothing is delivered in 21 days; rewrite or refund within 14 days for
+    a review that is not as described — is `REVIEW_REFUND` in the same file, and the Terms
+    of Service render it from there. See [securebuild-legal-review.md](securebuild-legal-review.md).
+    With billing on (`PAYSTACK_SECRET_KEY` + service-role key), the request waits
     for payment through the same Paystack account as Premium (reference `sbrev_…`, settled
     only after Paystack's verify API confirms the amount, by the browser return trip or the
     webhook). A builder who opens a second checkout is still credited for the first if they
@@ -149,6 +156,11 @@ line, type and a masked preview.
   loopback, link-local, CGNAT, multicast, documentation and IPv6 transition ranges; the
   connection is pinned to the checked address (no DNS rebinding); redirects are followed by
   hand, re-validated each hop and must stay on the verified site; byte and time caps.
+- **Reports follow their project.** PDF reports live in the private `securebuild-reports`
+  bucket at `<uid>/<projectId>/…`. Their `sb_reports` row goes when the project or the
+  account is deleted, and the daily cron (`sweepSecureBuildReports` in
+  `api/cron/sweep-materials.js`) removes any report older than an hour that has no row — so
+  a deleted project's reports are gone within a day.
 - **Certificates are always validated**, including in the TLS check: a certificate Node
   rejects (expired, self-signed, wrong name…) is reported by its error code, never by
   switching validation off. So the ownership file cannot be forged in transit; a site with
