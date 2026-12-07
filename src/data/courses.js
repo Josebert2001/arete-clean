@@ -1640,6 +1640,22 @@ export const courses = [
       'Risk registers are a practical exam task — practise building one for a sample organisation',
       'BCP and DR are distinct: BCP keeps the business running, DR recovers IT systems — know the difference',
     ],
+    // Converted from the department's NIST SP 800-30 (2002) lecture notes —
+    // see src/data/lectureNotes/cyb313.js for provenance. The notes teach
+    // risk assessment, mitigation and evaluation only, so every mapping is
+    // partial; Africa's exposure (5), information leakage and business
+    // continuity (8), ISO 27000/PDCA (9) and forensics/legal drivers (10)
+    // are not covered yet.
+    notesKey: 'cyb313',
+    noteCoverage: {
+      1: { partial: [1, 2] },          // risk, assets, security goals
+      2: { partial: [1, 2, 7] },       // processes, SDLC, roles, challenges
+      3: { partial: [3, 6, 7] },       // assessment steps 1–6
+      4: { partial: [3, 7] },          // risk determination, report, register
+      5: { partial: [3, 4] },          // mitigation options, controls, residual risk
+      6: { partial: [4, 7] },          // evaluation, continuous cycle
+      7: { partial: [3, 7] },          // case study and practical exercise
+    },
   },
   {
     code: 'UUY-CYB 314',
