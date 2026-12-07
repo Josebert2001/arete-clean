@@ -1675,6 +1675,14 @@ export const courses = [
       'Link RBAC and MAC back to UUY-CYB 122 and UUY-CYB 221, where these controls are applied practically',
       'Memorise which model addresses which property (confidentiality, integrity, or conflict of interest) — a common exam table',
     ],
+    // Transcribed from class notes — see src/data/lectureNotes/uuyCyb314.js
+    // for provenance. Both notes reach only the Brewer-Nash half of outline
+    // item 3; Clark-Wilson is not covered yet.
+    notesKey: 'uuyCyb314',
+    noteCoverage: {
+      1: { partial: [3] },             // class notes
+      2: { partial: [3] },             // added explanations
+    },
   },
   {
     code: 'UUY-CYB 315',
