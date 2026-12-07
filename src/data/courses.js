@@ -1,6 +1,8 @@
 import { gst121Quiz } from './lectureNotes/gst121Quiz.js';
 import { cyb213Quiz } from './lectureNotes/cyb213Quiz.js';
 import { cyb211Quiz } from './lectureNotes/cyb211Quiz.js';
+import { cyb313Quiz } from './lectureNotes/cyb313Quiz.js';
+import { uuyCyb314Quiz } from './lectureNotes/uuyCyb314Quiz.js';
 import { sen211Quiz } from './lectureNotes/sen211Quiz.js';
 import { cos121Quiz } from './lectureNotes/cos121Quiz.js';
 import { cyb224Quiz } from './lectureNotes/cyb224Quiz.js';
@@ -1647,6 +1649,7 @@ export const courses = [
     // continuity (8), ISO 27000/PDCA (9) and forensics/legal drivers (10)
     // are not covered yet.
     notesKey: 'cyb313',
+    quiz: cyb313Quiz,
     noteCoverage: {
       1: { partial: [1, 2] },          // risk, assets, security goals
       2: { partial: [1, 2, 7] },       // processes, SDLC, roles, challenges
@@ -1695,6 +1698,7 @@ export const courses = [
     // for provenance. Both notes reach only the Brewer-Nash half of outline
     // item 3; Clark-Wilson is not covered yet.
     notesKey: 'uuyCyb314',
+    quiz: uuyCyb314Quiz,
     noteCoverage: {
       1: { partial: [3] },             // class notes
       2: { partial: [3] },             // added explanations

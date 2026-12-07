@@ -65,6 +65,7 @@ const LENGTH_BALANCED_BANKS = new Set([
   'UUY-CYB 222',
   'UUY-CYB 121', 'UUY-CYB 123', 'UUY-CYB 221',
   'ENT 221', 'CYB 224', 'CYB 222',
+  'CYB 313', 'UUY-CYB 314',
 ]);
 
 // Chance is 1/options. 0.40 leaves real headroom above the 0.25 four-option
