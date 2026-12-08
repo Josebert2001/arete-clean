@@ -26,6 +26,7 @@ import {
 } from '../utils/summarizeTopic';
 import { useAutoMarkRead } from './useReadingProgress';
 import { readLastTopic, rememberLastTopic } from '../utils/lastTopic';
+import { splitHeadingNumber } from '../utils/noteText';
 import ListenToTopic from './ListenToTopic';
 
 function DefinitionBox({ text }) {
@@ -244,25 +245,29 @@ function Figure({ src, alt, caption, width, height, maxWidth }) {
   );
 }
 
+// An aside Areté added to the lecturer's notes. A slim rule and a small label
+// rather than a filled box: drawn as a big tinted card (CYB 312 has 142 of
+// them), the additions looked more important than the lecture text they
+// explain, and a student could not tell at a glance which was which.
 function NoteBox({ text, items }) {
   return (
-    <div className="bg-moss/10 border border-moss/25 rounded-xl p-4 mb-5">
-      <div className="flex items-center gap-2 mb-2">
-        <Lightbulb size={14} className="text-moss shrink-0" />
-        <span className="text-xs font-mono font-bold text-moss uppercase tracking-wider">Added for clarity</span>
+    <aside className="border-l-2 border-moss/50 pl-4 py-0.5 mb-5">
+      <div className="flex items-center gap-1.5 mb-1">
+        <Lightbulb size={12} className="text-moss shrink-0" aria-hidden="true" />
+        <span className="text-xs font-mono font-medium text-moss">Added for clarity</span>
       </div>
-      {text && <p className="text-reading text-coffee-700"><MathText text={text} /></p>}
+      {text && <p className="text-reading-sm text-coffee-700"><MathText text={text} /></p>}
       {items && (
-        <ul className={`space-y-2 ${text ? 'mt-2' : ''}`}>
+        <ul className={`space-y-1.5 ${text ? 'mt-2' : ''}`}>
           {items.map((item, i) => (
-            <li key={i} className="flex gap-2.5 text-reading text-coffee-700">
-              <span className="w-1.5 h-1.5 rounded-full bg-moss shrink-0 mt-3" />
+            <li key={i} className="flex gap-2.5 text-reading-sm text-coffee-700">
+              <span className="w-1.5 h-1.5 rounded-full bg-moss shrink-0 mt-2.5" />
               <span><MathText text={item} /></span>
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </aside>
   );
 }
 
@@ -353,12 +358,20 @@ function ReadAlongStrip({ caption }) {
   );
 }
 
-function Section({ section, speaking = false, simplifyReady, explainReady, explanations, simplifyText, bundledSimplified, plainEnglishMode, context, collapsible = false, isOpen = true, onToggle, anchorId }) {
+// Heading size by numbering depth (0 = unnumbered, treated as a main heading).
+// "1.5" stays the size every heading used to be; "1.5.1" and deeper step down,
+// so the hierarchy the workbook wrote is visible at a glance.
+const HEADING_SIZE = ['text-xl', 'text-xl', 'text-xl', 'text-lg', 'text-base'];
+
+function Section({ section, speaking = false, simplifyReady, explainReady, explanations, simplifyText, bundledSimplified, plainEnglishMode, context, anchorId }) {
   const [simplify, setSimplify] = useState({ status: 'idle', text: '', error: '' });
   const [showOriginal, setShowOriginal] = useState(false);
   const abortRef = useRef(null);
   useEffect(() => () => abortRef.current?.abort(), []);
-  const open = !collapsible || isOpen;
+  // Sections no longer fold: every one is open, and the Contents list is how a
+  // student moves around a long topic.
+  const open = true;
+  const heading = splitHeadingNumber(section.heading);
 
   const plain = simplifyText ?? '';
   const canSimplify = simplifyReady && Boolean(section.heading) && canSimplifyGroup(plain);
@@ -423,44 +436,35 @@ function Section({ section, speaking = false, simplifyReady, explainReady, expla
       {section.heading && (
         <h4
           id={anchorId}
-          className={`font-display font-bold text-ink text-xl flex items-center gap-2 scroll-mt-24 ${open ? 'mb-3' : 'mb-0'}`}
+          className={`font-display font-bold text-ink flex items-baseline gap-2 scroll-mt-24 mb-3 ${HEADING_SIZE[Math.min(heading.depth, 4)]}`}
         >
-          {collapsible ? (
-            <button
-              type="button"
-              onClick={onToggle}
-              aria-expanded={isOpen}
-              className="flex flex-1 items-center gap-2 py-1 text-left transition-colors hover:text-coffee-600"
-            >
-              <ChevronDown
-                size={15}
-                className={`text-coffee-400 shrink-0 transition-transform duration-200 ${isOpen ? '' : '-rotate-90'}`}
-              />
-              <span className="flex-1"><MathText text={section.heading} /></span>
-              {section.date && (
-                <span className="text-xs font-mono font-normal text-coffee-500">— {section.date}</span>
-              )}
-            </button>
-          ) : (
-            <>
-              <MathText text={section.heading} />
-              {section.date && (
-                <span className="text-xs font-mono font-normal text-coffee-500 ml-1">— {section.date}</span>
-              )}
-            </>
-          )}
+          <span className="flex-1">
+            {heading.number && (
+              <span className="font-mono font-medium text-coffee-500 text-[0.75em] mr-2">{heading.number}</span>
+            )}
+            <MathText text={heading.title} />
+            {section.date && (
+              <span className="text-xs font-mono font-normal text-coffee-500 ml-1">— {section.date}</span>
+            )}
+          </span>
+          {/* Icon-only until used: with every section open, a labelled pill on
+              each heading put dozens of identical buttons down a long topic. */}
           {canSimplify && open && !showBundled && (
             <button
               type="button"
               onClick={onSimplify}
               disabled={simplify.status === 'loading'}
-              className="ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border border-coffee-200 bg-paper px-2.5 py-1 text-xs font-mono font-medium text-coffee-600 transition-colors hover:border-coffee-400 hover:text-ink disabled:opacity-60"
+              aria-label={simplify.status === 'idle' ? 'Simplify this section' : undefined}
+              title="Explain this section in plain English"
+              className={`ml-auto shrink-0 self-center inline-flex items-center gap-1.5 rounded-full text-xs font-mono font-medium text-coffee-500 transition-colors hover:text-ink disabled:opacity-60 ${
+                simplify.status === 'idle' ? 'p-1.5' : 'border border-coffee-200 bg-paper px-2.5 py-1'
+              }`}
             >
-              <Sparkles size={11} className={simplify.status === 'loading' ? 'animate-pulse text-ember-500' : 'text-ember-500'} />
+              <Sparkles size={13} aria-hidden="true" className={simplify.status === 'loading' ? 'animate-pulse text-ember-500' : 'text-ember-500'} />
               {simplify.status === 'loading' ? 'Simplifying…'
                 : simplify.status === 'done' ? 'Hide'
                 : simplify.status === 'error' ? 'Retry'
-                : 'Simplify'}
+                : null}
             </button>
           )}
         </h4>
@@ -798,62 +802,36 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
   const [plainEnglish, setPlainEnglish] = useState(false);
 
   const firstGroupIdx = items.findIndex((it) => it.head);
-  // Every sub-section starts open. Folded by default, a long topic (INS 224's
-  // first has forty) was a column of headings to tap one by one before any
-  // text appeared. The list of sections is still there, behind "Contents".
-  const [openSections, setOpenSections] = useState(() => new Set(headedIndices));
+  // Sub-sections do not fold. Folded, a long topic (INS 224's first has
+  // forty-five) was a column of headings to tap one by one before any text
+  // appeared. Moving around it is what "Contents" is for.
   const [contentsOpen, setContentsOpen] = useState(false);
-  const allSectionsOpen = headedIndices.every((ii) => openSections.has(ii));
 
-  const togglePlainEnglish = () => {
-    setPlainEnglish((prev) => {
-      const next = !prev;
-      // Turning it on also opens every sub-section — the whole point is reading
-      // straight through without un-collapsing anything first. Turning it off
-      // leaves sections as they are; collapsing them back would be surprising.
-      if (next) setOpenSections(new Set(headedIndices));
-      return next;
-    });
-  };
+  // What Contents lists: the main sections only, when there are enough of them
+  // to be a useful map. Listing "1.5.1.1 Hardware" beside "1.5 Information
+  // Systems" made the list as long and as flat as the topic itself.
+  const contentsEntries = useMemo(() => {
+    const all = items
+      .map((it, ii) => (it.head ? { ii, ...splitHeadingNumber(it.head.heading) } : null))
+      .filter(Boolean);
+    const main = all.filter((e) => e.depth <= 2);
+    return main.length >= 3 ? main : all;
+  }, [items]);
+
+  const togglePlainEnglish = () => setPlainEnglish((prev) => !prev);
 
   const sectionContext = { ...context, topicTitle: topic.title };
 
-  const toggleSection = (ii) =>
-    setOpenSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(ii)) next.delete(ii);
-      else next.add(ii);
-      return next;
-    });
-
   // Told by ListenToTopic which outline item the voice has reached, and whether
   // the student wants the page to follow it.
-  //
-  // Opening the group here rather than in an effect on `speakingIdx`: the voice
-  // reads straight through a topic including the groups the student has
-  // collapsed — and only one is open by default — so without this the highlight
-  // spends most of a listen inside a closed panel, which is the same as not
-  // having it. Opening is deliberately one-way; nothing re-collapses behind the
-  // voice, so a student who opened something to read along keeps it open.
   const onSpeakingOutlineIndex = (idx, opts) => {
     setFollowing(opts?.follow !== false);
     setSpeakingIdx(idx);
-    if (idx === null) return;
-    setFollowArmed(true);
-    setOpenSections((prev) => {
-      if (prev.has(idx)) return prev;
-      const next = new Set(prev);
-      next.add(idx);
-      return next;
-    });
+    if (idx !== null) setFollowArmed(true);
   };
-
-  const toggleAllSections = () =>
-    setOpenSections(allSectionsOpen ? new Set() : new Set(headedIndices));
 
   const jumpToSection = (ii) => {
     setContentsOpen(false);
-    setOpenSections((prev) => new Set(prev).add(ii));
     document.getElementById(`${panelId}-sec-${ii}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -960,7 +938,7 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
 
               {headedIndices.length >= 4 && (
                 <nav aria-label={`Sections in ${topic.title}`} className="mb-5">
-                  <div className="flex items-center justify-between gap-3">
+                  <div>
                     <button
                       type="button"
                       onClick={() => setContentsOpen((o) => !o)}
@@ -968,36 +946,24 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
                       className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-coffee-700 hover:text-ink transition-colors"
                     >
                       <List size={12} aria-hidden="true" />
-                      Contents · {headedIndices.length} sections
+                      Contents · {contentsEntries.length} sections
                       <ChevronDown size={12} aria-hidden="true" className={`transition-transform ${contentsOpen ? 'rotate-180' : ''}`} />
                     </button>
-                    {contentsOpen && (
-                      <button
-                        type="button"
-                        onClick={toggleAllSections}
-                        className="text-xs font-mono font-medium text-coffee-600 hover:text-ink transition-colors"
-                      >
-                        {allSectionsOpen ? 'Collapse all sections' : 'Expand all sections'}
-                      </button>
-                    )}
                   </div>
                   {contentsOpen && (
                   <ol className="mt-2 rounded-xl border border-coffee-100 bg-coffee-50/60 p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
-                    {rest.map((it, i) => {
-                      if (!it.head) return null;
-                      const ii = firstGroupIdx + i;
-                      return (
-                        <li key={ii}>
-                          <button
-                            type="button"
-                            onClick={() => jumpToSection(ii)}
-                            className="py-0.5 text-left text-sm leading-snug text-coffee-600 hover:text-ink transition-colors"
-                          >
-                            <MathText text={it.head.heading} />
-                          </button>
-                        </li>
-                      );
-                    })}
+                    {contentsEntries.map(({ ii, number, title, depth }) => (
+                      <li key={ii} className={depth >= 3 ? 'pl-4' : ''}>
+                        <button
+                          type="button"
+                          onClick={() => jumpToSection(ii)}
+                          className="py-1 text-left text-sm leading-snug text-coffee-700 hover:text-ink transition-colors"
+                        >
+                          {number && <span className="font-mono text-xs text-coffee-500 mr-1.5">{number}</span>}
+                          <MathText text={title} />
+                        </button>
+                      </li>
+                    ))}
                   </ol>
                   )}
                 </nav>
@@ -1013,14 +979,9 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
                     </Fragment>
                   );
                 }
-                const openG = openSections.has(ii);
                 return (
                   <Fragment key={ii}>
-                    {/* Opening is one-way (see onSpeakingOutlineIndex), but a
-                        student can still collapse a group the voice is reading
-                        back down by hand — the strip would then be quoting
-                        tail text that is no longer on screen. */}
-                    {openG && readAlongFor(ii)}
+                    {readAlongFor(ii)}
                     <div>
                       <Section
                         section={it.head}
@@ -1031,12 +992,9 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
                         bundledSimplified={simplifiedForGroup.get(it.head)}
                         plainEnglishMode={plainEnglish}
                         context={sectionContext}
-                        collapsible
-                        isOpen={openG}
-                        onToggle={() => toggleSection(ii)}
                         anchorId={`${panelId}-sec-${ii}`}
                       />
-                      {openG && it.tail.map((s, si) => (
+                      {it.tail.map((s, si) => (
                         <Section key={si} section={s} speaking={Boolean(speakingSections?.has(s))} simplifyReady={simplifyReady} explainReady={explainReady} explanations={explanations} context={sectionContext} />
                       ))}
                     </div>

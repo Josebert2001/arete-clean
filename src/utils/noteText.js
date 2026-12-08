@@ -117,6 +117,25 @@ export function buildOutline(sections) {
   return items;
 }
 
+// How deep a heading sits in its notes' own numbering: "1.5" is 2, "1.5.1.1" is
+// 4, and an unnumbered heading is 0. Transcribed workbooks number down to five
+// levels (INS 224), and with every level drawn at the same size "1.5" and
+// "1.5.1.1" looked like siblings. The page sizes headings by this, and the
+// Contents list keeps to the shallow ones. Splits the number off as well, so
+// it can be shown quieter than the words.
+//
+// A number counts only when it is dotted ("1.5", "1.5.1") or a short one
+// followed by a full stop ("2. Feasibility"), so "3 Vs of big data" and
+// "2020 census" are read as words, not as section numbers.
+const HEADING_NUMBER = /^(?:(\d{1,2}(?:\.\d{1,3})+)\.?|(\d{1,2})\.)\s+(?=\S)/;
+
+export function splitHeadingNumber(heading) {
+  const m = typeof heading === 'string' ? heading.match(HEADING_NUMBER) : null;
+  if (!m) return { number: null, title: heading ?? '', depth: 0 };
+  const number = m[1] ?? m[2];
+  return { number, title: heading.slice(m[0].length), depth: number.split('.').length };
+}
+
 // One heading plus everything under it, as buildOutline groups them.
 export function groupToPlainText(head, tail) {
   return sectionsToPlainText([head, ...(tail ?? [])]);

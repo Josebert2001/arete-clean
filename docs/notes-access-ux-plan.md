@@ -273,5 +273,26 @@ Changed on the existing screens; no new pages. Measured again on the same phone 
   **"Outline only"**, and "Read notes →" instead of "View resources".
 - **Dashboard:** "Your courses" sits straight under "Continue", above the coding tracks.
 
+## 7. Second pass: how the notes themselves are arranged
+
+What made a topic hard to follow, found by reading the note files rather than the screens:
+
+- **Five levels of numbering drawn at one size.** INS 224 Topic 1 has headings from "1.1" to
+  "1.5.1.2", all 20 px, so a sub-point looked like a new chapter. Headings are now sized by
+  their depth (8 at 20 px, 29 at 18 px, 8 at 16 px), the number shown small and muted, and the
+  Contents list carries only the main sections.
+- **Every section was its own fold** with "Collapse/Expand all". Removed: a topic reads top to
+  bottom like a page.
+- **441 "Added for clarity" boxes** with a heavy border competed with the lecturer's own text.
+  Now a thin side rule with a small label.
+- **Raw backticks** (`` `int` ``) printed literally in prose. They render as code now.
+- **"note 12" vs "Topic 12"**: CYB 224's text pointed to "Note N" while every label says
+  "Topic N". The 11 references now say "Topic N".
+- On course pages the floating help button no longer covers the text on phones, and the
+  tagline under the logo is hidden on the smallest screens.
+
+Open question for the owner: CYB 224's reading order (`cyb224Map.js`) puts Topic 26 after
+Topic 3. That is deliberate, but students reading "Topic 1, 2, 3, 26, 4…" can find it confusing.
+
 Still to do from the plan: "Practise this topic", search inside a course's notes, the honest
 empty state for courses without notes, and lighter pages (Phase 4).

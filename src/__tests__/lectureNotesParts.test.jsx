@@ -197,19 +197,46 @@ describe('sections inside a long topic', () => {
     sections: ['One', 'Two', 'Three', 'Four', 'Five'].map((h) => ({ type: 'text', heading: h, text: `Body of ${h}.` })),
   }];
 
-  it('shows every section open, with the section list folded behind Contents', () => {
+  it('shows every section, with no fold arrows, and the section list behind Contents', () => {
     render(<NotesHost map={null} topics={longTopic} />);
     ['One', 'Two', 'Three', 'Four', 'Five'].forEach((h) => {
       expect(screen.getByText(`Body of ${h}.`)).toBeInTheDocument();
+      // A plain heading, not a toggle.
+      expect(screen.queryByRole('button', { name: h })).not.toBeInTheDocument();
     });
     const contents = screen.getByRole('button', { name: /Contents · 5 sections/ });
     expect(contents).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('navigation', { name: /Sections in/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Collapse all sections' })).not.toBeInTheDocument();
 
     fireEvent.click(contents);
     expect(contents).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Collapse all sections' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: /Sections in/ });
+    expect(within(nav).getAllByRole('listitem')).toHaveLength(5);
+  });
+
+  const numbered = [{
+    number: '1',
+    title: 'Systems',
+    sections: [
+      '1.1 Understanding Systems', '1.1.1 Why it matters', '1.2 Systems Defined',
+      '1.2.1 What a system is', '1.2.1.1 Inputs', '1.3 Types of Systems',
+    ].map((h) => ({ type: 'text', heading: h, text: `Body of ${h}.` })),
+  }];
+
+  it('lists only the main sections in Contents when the notes are numbered deeply', () => {
+    render(<NotesHost map={null} topics={numbered} />);
+    fireEvent.click(screen.getByRole('button', { name: /Contents · 3 sections/ }));
+    const nav = screen.getByRole('navigation', { name: /Sections in/ });
+    expect(within(nav).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1.1Understanding Systems', '1.2Systems Defined', '1.3Types of Systems',
+    ]);
+  });
+
+  it('draws deeper headings smaller, so 1.2 and 1.2.1.1 no longer look like siblings', () => {
+    render(<NotesHost map={null} topics={numbered} />);
+    const h = (text) => screen.getByText(text).closest('h4');
+    expect(h('Systems Defined')).toHaveClass('text-xl');
+    expect(h('What a system is')).toHaveClass('text-lg');
+    expect(h('Inputs')).toHaveClass('text-base');
   });
 });
 
