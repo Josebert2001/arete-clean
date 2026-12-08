@@ -1,270 +1,252 @@
-# Getting students to their notes: UX research and plan
+# Making the lecture notes easy to find and easy to use
 
 **Date:** 8 December 2026 · **Status:** proposal, nothing built yet
-**Problem reported:** students say they cannot get into the site or reach the lecture notes.
+**Problem reported:** students find the lecture notes hard to get to, and hard to use once they
+are there. (Sign-in has been ruled out as the cause and is not covered here.)
 
 ## How this was researched
 
-- Read the sign-in, profile, Course Hub, course page and dashboard code (`SignIn.jsx`,
-  `AuthContext.jsx`, `lib/supabase.js`, `Courses.jsx`, `CourseDetail.jsx`, `StudentDashboard.jsx`).
-- Ran the site locally twice: once as a signed-out visitor, once with the sign-in gate off to see
-  the signed-in pages. Walked both on a phone-sized screen (Pixel 5, 393×727) with Playwright.
-- Built the production bundle and loaded pages over a throttled 3G connection
-  (750 kbps, 100 ms latency, service worker off) to measure what a student downloads.
-- Checked Supabase's current documentation on its built-in email service and on PKCE magic links.
+- Read the code for the Course Hub, course page, notes and dashboard (`Courses.jsx`,
+  `CourseDetail.jsx`, `LectureNotes.jsx`, `StudentDashboard.jsx`, `CourseQuiz.jsx`).
+- Ran the site locally with the sign-in gate switched off, so the pages were the ones a signed-in
+  student sees. Walked it with Playwright on a phone screen (Pixel 5, 393×727) and measured
+  positions, widths and tap counts.
+- Timed real tasks: reach a course, come back to a topic, go from one topic to the next, practise.
+- Loaded the production build over a throttled 3G connection (750 kbps, 100 ms latency) to see
+  what a student downloads.
 
-What was **not** possible from here: the live site (blocked by this environment's network), the
-Supabase dashboard, real sign-in emails, and real students. Section 5 lists what to check by hand.
+Courses examined most closely: CYB 224 (26 topics, grouped into parts), INS 224 (27 long
+topics) and COS 221 (12 topics with code). It was not possible to watch real students; the last
+section says how to.
 
 ---
 
-## 1. What is going wrong, most serious first
+## 1. Getting to the notes
 
-### A. Sign-in emails probably never reach most students *(check first)*
+### 1.1 The course list is 2+ screens down the page
 
-`AuthContext.jsx` says the project uses Supabase's built-in email sender ("free tier + default
-email provider"). Supabase now delivers built-in auth emails **only to members of the project's
-own team**, and caps them at about **2 emails per hour** for the whole project. It is meant for
-testing, not for a class.
+On a phone, the Course Hub shows a heading, a paragraph and four statistics ("4 years covered ·
+57 total courses · 126 total units · 2 with a coding track") first. **The first course card is
+1,655 px down, about 2.3 screens.** The search box is below the fold too. A student sees all of
+this on every visit.
 
-If no custom SMTP sender is set up, every student who chooses "Send sign-in link" waits for an
-email that never comes. Only Google sign-in works for them. That alone would explain
-"I can't get in".
+### 1.2 Four taps before you are on a course
 
-### B. When the email does arrive, the link fails easily and says nothing
+Dashboard → Courses → 200 Level → Second Semester → CYB 224. On a phone, the dashboard puts the
+four coding tracks **above** "Your courses", so for a student who came for notes, the way in is
+at the bottom of the page.
 
-- Sign-in uses PKCE. The link only works **in the same browser that asked for it**. A student who
-  asks on a laptop and opens the email on their phone fails. So does one who taps the link inside
-  the Gmail app, which opens its own browser. The page does warn "Open it on this device", but in
-  small grey text.
-- Email security scanners can open the link first and use it up.
-- **Verified:** opening `/signin?error=access_denied&error_code=otp_expired…`, which is where a
-  failed link lands, shows the normal sign-in form with **no error message**. The student cannot
-  tell whether the link expired, was already used, or was opened in the wrong browser.
-- The send-error text says "Could not send the **code**", but there is no code. It is a link.
+### 1.3 Nothing says which courses have notes
 
-### C. Most courses have no notes, and the site doesn't say so
-
-| Catalogue | Courses | With lecture notes | 100L | 200L | 300L | 400L |
+| Catalogue | Courses | With notes | 100L | 200L | 300L | 400L |
 |---|---|---|---|---|---|---|
 | Cybersecurity | 57 | 21 | 7/16 | 11/14 | 3/13 | **0/14** |
 | Data Science | 55 | 8 | 4/15 | 4/15 | 0/11 | **0/14** |
 
-A course card with notes looks the same as one without: both say "Study resources · N topics",
-and the N is the number of **outline** topics, not notes. When a student opens a course with no
-notes (for example GST 111), they see the outline and nothing else, with no message. To them,
-that looks exactly like "I can't access the notes".
+Every card says "Study resources · N topics", whether or not it has notes, and N is the number
+of **outline** topics. CYB 224's card says "8 topics", though it has 26 note topics. When a
+student opens a course without notes (for example GST 111), they get the outline and nothing
+else, with no explanation. To them that looks exactly like "I can't access the notes".
 
-### D. On a phone, the notes take too long to find
+### 1.4 A course page takes 11 s on 3G, and half of it is not the notes
 
-From the dashboard to reading CYB 224 takes **4 taps** (Courses → 200 Level → Second Semester →
-CYB 224), and then another tap to open a topic.
-
-- The **Course Hub's course list starts 1,655 px down the page**, about 2.3 phone screens. The
-  first screen is a heading, a paragraph and four statistics ("4 years covered, 57 total
-  courses…"), which the student sees on every visit.
-- The search box is below the fold.
-- On a phone, the dashboard shows the **four coding tracks above "Your courses"**. For a student
-  who came for lecture notes, notes are the last thing on the page.
-- On a course page, the first topic starts about 1,050 px down, under the title, description and
-  tabs.
-
-### E. The pages are heavy for students on mobile data
-
-| Page (first visit, 3G) | Downloaded | Time until loaded |
-|---|---|---|
-| A course page (`/courses/cyb-224`) | **≈ 890 KB** | **≈ 11 s** |
-| Course Hub, one semester | ≈ 800 KB | ≈ 10 s |
-
-- **443 KB (gzipped) of that is every question bank in the catalogue**: 22 quiz and exam-prep
-  banks. `src/data/courses.js` imports all of them at the top of the file, so opening *any*
-  course, or even the course list, downloads all of them. The CYB 224 notes the student came for
-  are **46 KB**.
-- The service worker then downloads another **≈ 2.4 MB** in the background (129 files) on the
-  first visit. On a metered data plan, that comes out of the student's data.
-
-### F. Reading on a phone is harder than it needs to be
-
-- Lecture-note text is justified (`.text-reading` in `src/index.css`). On a phone-width column
-  this leaves large gaps between words, as in "From the class sessions, not the printed".
-- The notes sit inside three nested bordered boxes, which takes about 15% of the screen width
-  away from the text.
-
-### G. Not a cause: Premium
-
-Lecture notes are never metered (`plans.test.js` asserts this), and billing caps are off until
-Paystack is configured. Nothing in the paywall blocks notes.
+A course page downloads **≈ 890 KB (≈ 11 s on 3G)** on first visit. **443 KB of that is every
+quiz and exam-prep bank in the catalogue**: `src/data/courses.js` imports all 22 at the top of
+the file, so opening any course, or even the course list, downloads all of them. The CYB 224
+notes the student came for are **46 KB**. The offline cache then downloads another ≈ 2.4 MB in
+the background, from the student's data.
 
 ---
 
-## 2. Target experience
+## 2. Using the notes
 
-> **Open Areté → see my courses for this semester → tap one → I'm reading where I stopped.**
-> No more than 2 taps after sign-in, readable on a cheap Android phone on 3G, and sign-in works
-> on any device, in any browser, the first time.
+### 2.1 The text gets half the screen
+
+On CYB 224 the note text is **199 px wide on a 393 px screen**, because it sits inside four
+nested bordered boxes (page → Part → Topic → section). On INS 224 and COS 221 it is 259 px. The
+text is also justified (`.text-reading` in `src/index.css`), so on a column that narrow you get
+large gaps between words: *"From  the  class  sessions,  not  the  printed"*.
+
+### 2.2 Three layers of folding
+
+Notes fold at three levels: **Part → Topic → Section**.
+
+- **INS 224, Topic 1 alone has about 40 fold-up sub-sections** (1.1, 1.1.1, … 1.5.1.5), and
+  **125 buttons** on screen. The first paragraph starts **2,568 px down, about 3.5 screens**,
+  under a list of section links.
+- Topic 1 of INS 224 is a **41-minute read** ("Listen · 41 min"). That is a chapter, not a
+  topic, and nothing breaks it up for a student.
+
+### 2.3 Topics are not in lecture order, and the page never remembers where you were
+
+CYB 224's "reading map" groups topics into Parts A–F by theme: **Part A holds Topics 1, 2, 3
+and 26; Topic 12 is in Part E.** A student following the lecturer ("we're on Topic 12 this
+week") has to guess which part it is in.
+
+- **Measured:** coming back to Topic 12 takes **5 taps** (open Parts B, C, D, E, then the topic),
+  and you have to know it lives in Part E.
+- The page always reopens on Part A / Topic 1. It does not remember the open topic or the scroll
+  position (`openSet` and `openParts` start as `{0}` every time).
+
+### 2.4 Moving on is clumsy
+
+- **The end of a topic offers only "Mark as read".** There is no "Next topic →" and no
+  "Practise this topic".
+- Opening Topic 2 leaves Topic 1 open above it. The page grows from 5,120 px to 7,012 px, and a
+  student who scrolls up has to go back through all of Topic 1.
+
+### 2.5 Too many tools before the first sentence
+
+Before CYB 224's first line of content there is: a part header, the topic header, a "Same idea
+in Topic 26 / Topic 4 / Topic 4" box, a "Listen" button, an "Added for clarity" note, and then
+the section heading. Simplify, Key points and Explain buttons are spread through the topic as
+well. Each one is useful, but together they bury the text.
+
+### 2.6 No search inside the notes
+
+The Course Hub search covers course codes, titles and outline topics. There is no way to find
+"veracity" or "feasibility study" in the notes themselves.
+
+### 2.7 Practice is separate from reading
+
+Practice is a separate tab. For CYB 224 it offers **187 multiple-choice questions drawn at random
+from the whole course**. You can only narrow by chapter where a bank has been tagged with
+chapters, which most haven't. Yet every exam-prep question already records which topic it came
+from (`source: "Topic 14 · …"`). Nothing turns that into "Practise Topic 14".
 
 ---
 
-## 3. The plan
+## 3. Target experience
 
-Phases are in order of impact. Phase 0 is settings only, and could fix most of the complaints
-by itself.
+> **Open Areté → "Continue CYB 224 · Topic 12" → reading, full width, at the exact place I stopped.
+> At the end: "Practise Topic 12 (8 questions)" or "Next: Topic 13 →".**
+>
+> Two taps from opening the app to reading, comfortable on a cheap Android phone, and a page that
+> loads in a few seconds on 3G.
 
-### Phase 0 — Make sign-in email actually deliver (settings, no code) · ½ day
+---
 
-1. **Set up a custom SMTP sender** in Supabase (Authentication → Emails → SMTP settings).
-   Brevo's free plan (300 emails a day) or Resend's free plan are enough. Turn **link tracking
-   off** in that provider, because it rewrites and breaks the sign-in links.
-2. Raise the email rate limit (Authentication → Rate Limits) to suit a class, for example 100 an
-   hour.
-3. Check that the Redirect URLs allow-list includes `https://www.aretecyb.tech/signin` and the
-   `www`/non-`www` variants, and that the Google provider is enabled.
-4. Test it with three non-team addresses: Gmail, Yahoo, and a school address.
+## 4. The plan
 
-**Done when:** a student outside the team receives the email within a minute.
+### Phase 1 — A proper reader: one topic at a time · 4–5 days *(biggest win)*
 
-### Phase 1 — Sign-in that cannot fail silently · 2–3 days
+Add a reading view for one topic at a time at **`/courses/:slug/notes/:topic`**. The Learn tab
+becomes the list of topics that opens it.
 
-1. **Send a 6-digit code as well as the link.** Custom SMTP allows a custom email template. Put
-   `{{ .Token }}` in the Magic Link template, and add a "Enter the code from the email" box to
-   the "Check your email" screen that calls `supabase.auth.verifyOtp({ email, token, type:
-   'email' })`. A code works on any device and in any browser, and a scanner can't use it up.
-   Keep the link as the second option. *(AuthContext.jsx, SignIn.jsx)*
-2. **Show why a link failed.** Read `error`, `error_code` and `error_description` from the
-   query string and the URL hash on `/signin`, and watch for a failed code exchange. Show a plain
-   message — "That link has expired or was already used" or "Open the link in the same browser
-   you asked from" — next to a ready-filled "Send a new code" button.
-3. **Show a resend countdown.** Supabase refuses a second email to the same address within 60
-   seconds. Show "Resend in 0:45" instead of a resend that silently fails.
-4. **Detect in-app browsers.** Students open links shared on WhatsApp, Instagram or Facebook
-   inside those apps, and Google blocks sign-in inside embedded browsers. Detect them by user
-   agent and show "Open this page in Chrome/Safari" with a copy-link button above the Google
-   button.
-5. Fix the "Could not send the code" text, and make the "open it on this device" warning
-   readable (normal size, not grey).
-6. Add a "Still can't sign in?" line pointing to a contact (WhatsApp number, the academic aide,
-   or the help chip).
-7. **Tests:** `signIn.test.jsx` should cover the code-entry path, the expired-link message, and
-   the resend countdown, mocking `supabase.auth`.
+1. **Topic list in lecture order.**
+   - A plain numbered list, "Topic 1 … Topic 26", each with a ✓ when read and a reading time.
+   - Parts can stay as small headings or a "Group by theme" switch, but never folders, and the
+     numbering is never reordered.
+   - One tap opens a topic.
+2. **One topic per screen, full width.**
+   - No nested boxes: the text gets the full width of the phone, minus normal margins.
+   - Ragged right edge on phones; justify only from `md` up.
+   - Sections are **not** folded. Instead, a "Contents" button opens a sheet listing them, so
+     you can jump to a section without folding the rest away.
+3. **Previous / Next at the bottom** of every topic, plus a "Topic 12 of 26" strip at the top.
+   Reaching the end still marks the topic read (`useAutoMarkRead` stays).
+4. **Remembers where you were.**
+   - Save the last topic and scroll position per course, under its own progress key, the same
+     pattern as `course-reading-v1`.
+   - Opening the course shows **"Continue · Topic 12"** at the top of the topic list.
+5. **Split very long topics.** For topics longer than about 15 minutes (INS 224 Topic 1, 41
+   min), show their first-level sections (1.1, 1.2, …) as pages inside the topic, with the same
+   Next button. This is done when displaying, not by editing the note files.
+6. **One tidy tools row** under the topic title: **Listen · Key points · Contents · Aa** (text
+   size).
+   - Simplify stays on sections but as a small icon.
+   - "Same idea in" links and "Added for clarity" notes move below the first paragraph, or into
+     Contents.
+   - The first thing on screen after the title is the lecture text.
 
-### Phase 2 — Notes first, everywhere a student lands · 3–4 days
+*Files:* new `src/pages/NoteReader.jsx` (route in `App.jsx`). It reuses the section renderers
+already in `LectureNotes.jsx`, which should be moved into their own file so both can use them.
+`CourseDetail.jsx`'s Learn tab becomes the list. The stored topic keys (`hashPrompt(title)`) stay
+the same, so existing read marks are kept. *Tests:* lecture order; Next/Previous; resume; long
+topics split.
 
-1. **Dashboard (university students): "My courses this semester" goes at the top.**
-   - Show the student's level and semester's courses that have notes, each with a reading
-     progress bar, plus one **"Continue reading: CYB 224 · Topic 6"** button.
-     `course-reading-v1` already records what has been read.
-   - The four coding tracks move below this, or into Code Lab.
-   - On a phone, the courses card must come before the tracks. Today the right column stacks
-     last. *(StudentDashboard.jsx)*
+### Phase 2 — Getting to the notes in two taps · 2–3 days
+
+1. **Dashboard (university students): "Continue reading" goes first.**
+   - One big button at the top for the last topic read ("Continue CYB 224 · Topic 12"), then
+     "Your 200L courses this semester" with reading bars.
+   - On a phone, both come **before** the coding tracks. *(StudentDashboard.jsx)*
 2. **Course Hub: the list comes first.**
-   - For a signed-in student, collapse the header (heading, paragraph, statistics) into one line
-     on phones.
-   - Put the search box at the top.
-   - Open straight onto the profile's level and remembered semester, with no picker screens.
-     The level already does this; the semester picker should only appear the first time.
-   - The course list should start within the first screen. *(Courses.jsx)*
+   - For signed-in students on phones, cut the header to one line and drop the statistics.
+   - Search at the top.
+   - Open straight onto the student's level and semester; show the semester picker only the
+     first time. *(Courses.jsx)*
 3. **Show notes on the course cards.**
-   - A clear **"📖 Notes · 26 topics"** badge on courses with notes, and **"Outline only"** on
-     the rest. This replaces the outline-topic count, which reads as a notes count today.
-   - Sort courses with notes first.
-   - Add a **"Has notes"** filter chip. `noteTopicCount()` is already synchronous, so this costs
+   - A clear **"Notes · 26 topics"** badge on courses with notes, and **"Outline only"** on the
+     rest. This replaces the outline-topic count, which reads as a notes count.
+   - Courses with notes are sorted first.
+   - Add a **"Has notes"** filter chip. `noteTopicCount()` is already synchronous, so this needs
      no download.
-4. **Course page opens on the right topic.**
-   - On a course with notes, open the Learn tab with the **last unread topic expanded and
-     scrolled into view**, and show a "Resume Topic 6" button under the title.
-   - Shorten the header on phones: the description moves into About.
-   - Keep a small "Topics" jump menu reachable while scrolling. *(CourseDetail.jsx,
-     LectureNotes.jsx)*
-5. **Courses without notes say so honestly.**
-   - Show a short panel: "Lecture notes for GST 111 aren't on Areté yet."
-   - Then the useful next steps: read the outline; ask the AI tutor about any topic in it; class
-     notes appear here once your academic aide shares them; and a **"I need these notes"**
-     button.
-   - The button records demand, for example as a `user_progress` row like `course-reading-v1`,
-     so no migration is needed. It tells you which notes to transcribe next, the same idea as
-     `department_other`.
+4. **Courses without notes say so.**
+   - "Lecture notes for GST 111 aren't on Areté yet", followed by what you *can* do: read the
+     outline, ask the AI tutor about any outline topic, and see class notes here once your
+     academic aide shares them.
+   - An **"I need these notes"** button records demand (a `user_progress` row; no migration
+     needed), so you know which course to transcribe next.
 
-### Phase 3 — Lighter pages for mobile data · 2 days
+### Phase 3 — Using what you read · 2–3 days
+
+1. **"Practise this topic" at the end of each topic.**
+   - Exam-prep questions already carry `source: "Topic N · …"`; match on that, the way
+     `CodeWalkthrough.jsx` already does for practicals.
+   - For MCQ banks, add a `topic` number to each question where it can be worked out, and show
+     the button only when a topic has questions.
+   - Add a "By topic" filter on the Practice tab.
+2. **Search inside a course's notes.**
+   - A search box on the topic list that searches the course's own notes, in the browser. The
+     notes chunk is already loaded, so this needs no server or extra download.
+   - Results show the topic and section, and tapping one opens the reader at that section with
+     the word highlighted.
+3. **Text size** (A− / A+, saved on the device) in the tools row from Phase 1.
+
+### Phase 4 — Lighter pages for mobile data · 2 days
 
 1. **Load question banks only when Practice is opened.**
-   - Replace the 22 static imports at the top of `courses.js` (and `dataScienceCourses.js`)
-     with keys, the way notes already use `notesKey`: `quizKey` / `examPrepKey`, a lazy loader
-     registry, and a `BANK_COUNTS` map for the tab badges. `NOTE_TOPIC_COUNTS` is the existing
-     example, and `validate-modules.mjs` should check the counts don't drift.
-   - **Expected: the course page drops from ≈ 890 KB to ≈ 450 KB, about half.**
-   - The prerender script and `courseOfferings()` count the banks, so they must read the new
-     count map.
-2. **Shrink the first-visit precache.**
-   - Precache the app shell only, and cache note chunks when a course is opened
-     (`runtimeCaching`, stale-while-revalidate).
-   - Add a **"Save this course for offline"** button on the course page for students who want
-     it, so the 2.4 MB is downloaded only on request.
-3. Re-run the 3G measurement from this report and record the numbers here.
+   - Replace the 22 static imports in `courses.js` and `dataScienceCourses.js` with keys (`quizKey`
+     / `examPrepKey`), a lazy loader registry and a count map for the tab badges, the same way
+     notes already work (`notesKey`, `NOTE_TOPIC_COUNTS`). `validate-modules.mjs` should check
+     the counts.
+   - **Expected: a course page goes from ≈ 890 KB to ≈ 450 KB.**
+   - `courseOfferings()` and the prerender script must read the count map instead of the arrays.
+2. **Smaller first-visit download.**
+   - Precache only the app shell, and cache a course's notes when it is opened.
+   - Add a **"Save this course for offline"** button, so the 2.4 MB is downloaded only on
+     request.
+3. Re-run the 3G measurement and record the new numbers here.
 
-### Phase 4 — Comfortable reading on a phone · 1 day
+### Phase 5 — Check it worked
 
-1. Justify text only from `md` up; keep a ragged right edge on phones (`index.css`).
-2. Flatten the nested borders around notes on small screens, so the text gets the full width.
-3. Add a text size control (A− / A+) saved in localStorage, next to the existing Listen button.
+- **Before building:** a one-question WhatsApp poll — *"What makes the notes hard? (a) can't find
+  my course (b) my course has no notes (c) hard to find my topic (d) hard to read on my phone
+  (e) too slow to load"*. It tells you which phase to start with.
+- **After Phases 1–2:** give five students their own phones and three tasks:
+  1. "Open CYB 224 Topic 12."
+  2. "Find what veracity means."
+  3. "Practise the topic you just read."
 
-### Phase 5 — Should notes need an account at all? *(your decision)*
-
-Today a signed-out visitor sees only the outline, a glossary, and part of Topic 1. Sign-in is
-the step that fails most (A and B), and notes are never charged for anyway.
-
-| Option | What a visitor gets | Gain | Cost / risk |
-|---|---|---|---|
-| **Keep the gate** (today) | Topic 1 preview | No change | Every sign-in failure blocks the notes |
-| **Read without an account** *(recommended)* | All notes, read-only, in the app; progress, practice, tutor and uploads still need an account | Nobody is locked out of reading; signing up becomes about saving progress | Notes are transcribed from lecturers' workbooks. Making them public to anyone with the link needs the lecturers' OK. Keep the notes themselves out of the prerendered/indexed pages (`publicNotes.js` limits stay as they are) |
-| **First N topics free** | Topics 1–3 | A middle ground | More complicated, and still blocks the rest |
-
-Phases 0–2 fix access whichever option you pick.
-
-### Phase 6 — Check it worked · ongoing
-
-- **Before building:** ask the class WhatsApp groups one question — *"What stopped you? (a) never
-  got the email (b) the link didn't work (c) couldn't find my course (d) my course had no notes
-  (e) too slow"*. That tells you which of A–F matters most.
-- **After Phases 0–1:** compare the emails sent with the sign-ins completed in Supabase
-  (Authentication → Logs).
-- **After Phase 2:** watch five students on their own phones, from opening the site to
-  reading their notes. Goal: no help needed, under one minute.
-- Report sign-in failures (the error codes from Phase 1.2) to Sentry, which is already set up,
-  so a broken sign-in shows up in Sentry instead of reaching you only as complaints.
+  Goal: no help needed, each task under 30 seconds.
+- Re-run the Playwright measurements from this report. **Targets:**
+  - The course list starts on the first screen.
+  - Note text is at least 330 px wide on a 393 px phone.
+  - The first paragraph of any topic is on the first screen after opening it.
+  - At most 2 taps from the dashboard to the topic you were reading.
+  - A course page is under 500 KB.
 
 ---
 
-## 4. Suggested order and effort
+## 5. Order and effort
 
 | # | Work | Fixes | Effort |
 |---|---|---|---|
-| 0 | Custom SMTP + rate limits + redirect URLs | A | ½ day (settings) |
-| 1 | Code entry, error messages, resend timer, in-app browser tip | B | 2–3 days |
-| 2 | Dashboard → course list → resume topic; notes badges; honest empty state | C, D | 3–4 days |
-| 3 | Lazy question banks, lighter precache, offline button | E | 2 days |
-| 4 | Ragged-right text, flatter layout, text size | F | 1 day |
-| 5 | Notes without an account (if approved) | A–B fallback | 1–2 days |
+| 1 | One-topic reader: lecture order, full width, Next/Previous, resume, long topics split, tidy tools | 2.1–2.5 | 4–5 days |
+| 2 | "Continue reading" on the dashboard, list-first Course Hub, notes badges, honest empty state | 1.1–1.3 | 2–3 days |
+| 3 | Practise this topic, search in notes, text size | 2.6, 2.7 | 2–3 days |
+| 4 | Load question banks only when needed, smaller offline download | 1.4 | 2 days |
 
 Each phase is its own pull request with tests, following CLAUDE.md: no new dependencies, Tailwind
-palette only, and labelled inputs.
-
-## 5. Check by hand before starting
-
-1. Supabase → Authentication → Emails: is a **custom SMTP** sender configured? If not, Phase 0
-   is urgent.
-2. Supabase → Authentication → Logs: how many sign-in emails failed or were rate-limited in the
-   last week?
-3. Supabase → Authentication → URL Configuration: are the production `/signin` URLs on the
-   Redirect URLs list?
-4. Ask a few students which of the five problems in Phase 6 they hit.
-
-## Sources
-
-- Supabase, *Custom SMTP* — the built-in sender only delivers to team members:
-  https://supabase.com/docs/guides/auth/auth-smtp
-- Supabase, *Rate limits* (built-in email ≈ 2 per hour; 60 s between OTP requests):
-  https://supabase.com/docs/guides/auth/rate-limits
-- Supabase, *PKCE flow* — the code must be exchanged in the browser that started sign-in:
-  https://supabase.com/docs/guides/auth/sessions/pkce-flow
-- Supabase troubleshooting, PKCE magic-link errors and email scanners:
-  https://supabase.com/kb/troubleshooting/pkce-flow-errors-cannot-parse-response-or-zgotmplz-in-magic-link-emails
+palette only, labelled inputs, and existing reading progress kept.
