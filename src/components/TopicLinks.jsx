@@ -18,6 +18,11 @@ import { ArrowLeft, ArrowRight, Repeat2, AlertTriangle } from 'lucide-react';
 //
 // Renders nothing when a course declares no map, so every other course is
 // unaffected.
+//
+// The links fold behind one "Related topics" line. Open by default they were a
+// box of three or four sentence-long links sitting between the topic title and
+// its first line of text — on a phone, a screenful of navigation before any
+// reading. A warning stays visible: it is about this topic, not about others.
 
 const GROUPS = [
   { key: 'buildsOn', label: 'Read first', Icon: ArrowLeft },
@@ -34,10 +39,12 @@ export default function TopicLinks({ entry, part, onJumpTo }) {
 
   if (!groups.length && !entry.warning && !part) return null;
 
+  const linkCount = groups.reduce((n, g) => n + g.links.length, 0);
+
   return (
-    <div className="mb-5 rounded-xl border border-coffee-100 bg-coffee-50/60 p-4">
+    <div className="mb-5">
       {part && (
-        <div className="flex items-baseline gap-2 mb-3">
+        <div className="flex items-baseline gap-2 mb-2">
           <span className="text-xs font-mono font-bold text-coffee-500 uppercase tracking-widest shrink-0">
             Part {part.id}
           </span>
@@ -53,7 +60,12 @@ export default function TopicLinks({ entry, part, onJumpTo }) {
       )}
 
       {groups.length > 0 && (
-        <div className="space-y-2.5">
+        <details className="group/related">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-mono font-medium text-coffee-700 hover:text-ink transition-colors [&::-webkit-details-marker]:hidden">
+            <Repeat2 size={12} aria-hidden="true" />
+            Related topics · {linkCount}
+          </summary>
+        <div className="mt-2 space-y-2.5 rounded-xl border border-coffee-100 bg-coffee-50/60 p-4">
           {groups.map(({ key, label, Icon, links }) => (
             <div key={key} className="flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-3">
               <span className="flex items-center gap-1.5 text-xs font-mono text-coffee-500 uppercase tracking-wider shrink-0 sm:w-32">
@@ -82,6 +94,7 @@ export default function TopicLinks({ entry, part, onJumpTo }) {
             </div>
           ))}
         </div>
+        </details>
       )}
     </div>
   );

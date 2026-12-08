@@ -1,6 +1,6 @@
 # Making the lecture notes easy to find and easy to use
 
-**Date:** 8 December 2026 · **Status:** proposal, nothing built yet
+**Date:** 8 December 2026 · **Status:** first decluttering pass built (see §6); the rest is proposed
 **Problem reported:** students find the lecture notes hard to get to, and hard to use once they
 are there. (Sign-in has been ruled out as the cause and is not covered here.)
 
@@ -250,3 +250,28 @@ topics split.
 
 Each phase is its own pull request with tests, following CLAUDE.md: no new dependencies, Tailwind
 palette only, labelled inputs, and existing reading progress kept.
+
+## 6. Built so far: first decluttering pass
+
+Changed on the existing screens; no new pages. Measured again on the same phone screen:
+
+| | Before | After |
+|---|---|---|
+| Note text width (393 px phone) | 199–259 px | **299–333 px** |
+| First course card on the Course Hub | 1,655 px down | **on the first screen** (≈ 500 px) |
+| First paragraph of INS 224 Topic 1 | 2,568 px down | **879 px** |
+| Fold levels before reading | Part → Topic → Section | **Topic only** |
+| Back to the topic you were on | 5 taps, guess the part | **opens on it** |
+| End of a topic | "Mark as read" | **"Next: Topic N →"** + Mark as read |
+
+- **Notes:** one topic open at a time; reopens the last topic, else the first unread one; "Next"
+  button; parts are headings, not folds; sub-sections open, with the list behind "Contents";
+  related-topic links folded into one line; no outer card and no justified text on phones.
+- **Course page:** smaller header on phones; the uninformative "Study resources" label removed.
+- **Course Hub:** statistics and long intro removed; shorter search hint; type and semester
+  chips and the "33u" unit counts hidden on phones; each card says **"Notes · N topics"** or
+  **"Outline only"**, and "Read notes →" instead of "View resources".
+- **Dashboard:** "Your courses" sits straight under "Continue", above the coding tracks.
+
+Still to do from the plan: "Practise this topic", search inside a course's notes, the honest
+empty state for courses without notes, and lighter pages (Phase 4).

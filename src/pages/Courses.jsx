@@ -109,15 +109,18 @@ function CourseCard({ course }) {
           {course.code}
         </span>
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          {course.hasInteractiveModules ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-moss/15 text-moss rounded-full text-xs font-medium">
-              <Sparkles size={10} />
-              Interactive track
+          {/* What a student opens a course for, said on the card: whether there
+              are lecture notes to read. Every card used to say "Study
+              resources", so a course with 26 topics of notes looked the same as
+              one with only an outline. */}
+          {noteTotal > 0 ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-moss/15 text-moss rounded-full text-xs font-semibold">
+              <BookOpen size={10} aria-hidden="true" />
+              Notes · {noteTotal} {noteTotal === 1 ? 'topic' : 'topics'}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-coffee-100 text-coffee-600 rounded-full text-xs font-medium">
-              <BookOpen size={10} />
-              Study resources
+            <span className="inline-flex items-center px-2 py-0.5 bg-coffee-100 text-coffee-600 rounded-full text-xs font-medium">
+              Outline only
             </span>
           )}
           <span className="text-xs text-coffee-700 font-mono whitespace-nowrap">{course.units} units</span>
@@ -143,12 +146,14 @@ function CourseCard({ course }) {
         </div>
       )}
       <div className="flex items-center justify-between text-xs text-coffee-700 pt-1 border-t border-coffee-100">
-        <span className="flex items-center gap-1">
-          <BookOpen size={11} />
-          {course.topics.length} topics
-        </span>
+        {course.hasInteractiveModules ? (
+          <span className="inline-flex items-center gap-1 text-moss font-medium">
+            <Sparkles size={10} aria-hidden="true" />
+            Interactive track
+          </span>
+        ) : <span />}
         <span className="flex items-center gap-1 text-ink font-medium group-hover:gap-2 transition-all">
-          {course.hasInteractiveModules ? 'Open track' : 'View resources'} <ArrowRight size={12} />
+          {noteTotal > 0 ? 'Read notes' : 'Open course'} <ArrowRight size={12} />
         </span>
       </div>
     </Link>
@@ -466,9 +471,6 @@ export default function Courses() {
   const badgeLabel = user && department
     ? `${isFoundation ? 'Foundation Track' : department.degree || department.name} · University of Uyo`
     : 'University of Uyo';
-  const heroProgramme = user && department
-    ? (isFoundation ? (profile?.department_other?.trim() || 'your programme') : department.degree || department.name)
-    : 'University of Uyo students';
   // Read once for the whole page and handed to the cards through
   // ReadCountContext — see the note on that context above.
   const { progress: readingProgress } = useProgress(READING_STORAGE_KEY);
@@ -572,8 +574,6 @@ export default function Courses() {
   }, [activeLevel, activeSemester]);
 
   const totalCourses = courses.length;
-  const totalUnits = courses.reduce((s, c) => s + c.units, 0);
-  const interactiveCourses = courses.filter(c => c.hasInteractiveModules).length;
 
   const trimmedQuery = query.trim().toLowerCase();
   const hasSelection = isFoundation && selectedCourses?.length > 0;
@@ -649,53 +649,39 @@ export default function Courses() {
 
   return (
     <ReadCountContext.Provider value={readCountBySlug}>
-    <div className="max-w-6xl mx-auto px-6 py-16">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-16">
 
-      {/* Header */}
-      <div className="mb-14">
-        <div className="inline-flex items-center gap-2 px-3 py-1 bg-coffee-100 border border-coffee-200 rounded-full text-xs font-medium text-coffee-700 mb-5">
-          <GraduationCap size={12} />
-          <span>{badgeLabel} · 100L – 400L</span>
-        </div>
-        <h1 className="display-heading text-5xl sm:text-6xl text-ink mb-4 leading-tight">
+      {/* Header. One line of who-this-is-for and a title: the paragraph and
+          the four statistics that used to sit here pushed the first course card
+          more than two phone screens down, and a student sees this page every
+          time they come for their notes. */}
+      <div className="mb-6 sm:mb-10">
+        <p className="inline-flex items-center gap-2 text-xs font-medium text-coffee-700 mb-2">
+          <GraduationCap size={12} aria-hidden="true" />
+          {badgeLabel}
+        </p>
+        <h1 className="display-heading text-3xl sm:text-5xl text-ink leading-tight">
           Course Hub
         </h1>
-        <p className="text-lg text-coffee-700 max-w-2xl leading-relaxed">
-          Your complete academic companion for {heroProgramme}. Your courses across all four years — study resources, recommended textbooks, topic outlines, and interactive learning tracks for the programming courses.
-        </p>
-
-        <div className="flex flex-wrap gap-6 mt-8 text-sm">
-          {[
-            { label: 'Years Covered', value: 4 },
-            { label: 'Total Courses', value: totalCourses },
-            { label: 'Total Units', value: totalUnits },
-            { label: 'With a coding track', value: interactiveCourses },
-          ].map(stat => (
-            <div key={stat.label} className="flex flex-col">
-              <span className="font-display font-bold text-2xl text-ink">{stat.value}</span>
-              <span className="text-xs text-coffee-700 font-mono uppercase tracking-wider">{stat.label}</span>
-            </div>
-          ))}
-        </div>
       </div>
 
       {/* Foundation-mode students pick which shared courses match their own
           programme; CYB students never see this (department.status === 'full'). */}
       {isFoundation && catalogue && (
-        <div className="mb-14">
+        <div className="mb-8 sm:mb-14">
           <CoursePicker catalogue={catalogue} onSaved={(count) => setMineOnly(count > 0)} />
         </div>
       )}
 
       {/* Search & filters */}
-      <div className="mb-8 space-y-3">
+      <div className="mb-6 sm:mb-8 space-y-3">
         <div className="relative max-w-xl">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-coffee-500" aria-hidden="true" />
           <input
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search courses — code, title, or topic (e.g. COS 121, networks, calculus)"
+            placeholder="Search courses (e.g. COS 121, networks)"
             aria-label="Search courses"
             className="w-full pl-10 pr-10 py-2.5 bg-paper border border-coffee-200 rounded-xl text-sm text-ink placeholder:text-coffee-500 focus:outline-none focus:border-coffee-500 focus:ring-1 focus:ring-coffee-500 transition-colors"
           />
@@ -709,7 +695,11 @@ export default function Courses() {
             </button>
           )}
         </div>
+        {/* The type and semester chips are hidden on phones: the level tabs and
+            the semester picker below already narrow the list, and two more rows
+            of chips sat between the search box and the courses. */}
         <div className="flex flex-wrap items-center gap-2">
+          <span className="hidden sm:contents">
           {TYPE_FILTERS.map(f => (
             <button
               key={f.id}
@@ -733,6 +723,7 @@ export default function Courses() {
               {f.label}
             </button>
           ))}
+          </span>
           {hasSelection && (
             <button
               onClick={() => setMineOnly(m => !m)}
@@ -776,7 +767,7 @@ export default function Courses() {
               }`}
             >
               {meta.label}
-              <span className={`text-xs font-mono ${activeLevel === level ? 'text-cream/60' : 'text-coffee-500'}`}>
+              <span className={`hidden sm:inline text-xs font-mono ${activeLevel === level ? 'text-cream/60' : 'text-coffee-500'}`}>
                 {meta.totalUnits}u
               </span>
             </button>

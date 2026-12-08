@@ -261,7 +261,7 @@ export default function CourseDetail() {
   });
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-12">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
 
       <Breadcrumbs items={[
         { label: 'Home', to: '/' },
@@ -270,7 +270,7 @@ export default function CourseDetail() {
       ]} />
 
       {/* Hero */}
-      <div className="mb-12">
+      <div className="mb-8 sm:mb-12">
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <span className={`px-3 py-1.5 rounded-lg text-sm font-mono font-bold ${style.codeBg} ${style.codeText}`}>
             {course.code}
@@ -278,23 +278,20 @@ export default function CourseDetail() {
           <span className="text-xs font-mono text-coffee-700 px-2.5 py-1 bg-coffee-100 rounded-full">
             {course.level}L · Semester {course.semester} · {course.units} units
           </span>
-          {course.hasInteractiveModules ? (
+          {/* "Study resources" used to fill this slot on every other course —
+              a label that told the student nothing they could act on. */}
+          {course.hasInteractiveModules && (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 bg-moss/15 text-moss rounded-full">
               <Sparkles size={11} />
               Interactive track
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 bg-coffee-100 text-coffee-600 rounded-full">
-              <BookOpen size={11} />
-              Study resources
-            </span>
           )}
         </div>
 
-        <h1 className="display-heading text-4xl sm:text-5xl text-ink mb-4 leading-tight">
+        <h1 className="display-heading text-3xl sm:text-5xl text-ink mb-3 sm:mb-4 leading-tight">
           {course.title}
         </h1>
-        <p className="text-lg text-coffee-700 max-w-3xl leading-relaxed">{course.description}</p>
+        <p className="text-base sm:text-lg text-coffee-700 max-w-3xl leading-relaxed">{course.description}</p>
         {course.contentReview && <p className="mt-2 text-xs text-coffee-600">Maintained by {course.contentReview.owner} · last reviewed {course.contentReview.reviewed}</p>}
       </div>
 
@@ -380,8 +377,11 @@ export default function CourseDetail() {
       )}
 
       {/* Learn → All topics */}
+      {/* No card around the notes on a phone: each topic is already its own
+          card, and the outer one's border and padding took ~50px from a column
+          that is only ~360px wide to begin with. */}
       {activeGroup === 'learn' && !showWalkthrough && !(activeTab === 'walkthrough' && notesStatus === 'loading') && (
-        <div className="bg-paper border border-coffee-200 rounded-2xl p-6 sm:p-8 mb-8">
+        <div className="sm:bg-paper sm:border sm:border-coffee-200 sm:rounded-2xl sm:p-8 mb-8">
           {notesStatus === 'loading' && (
             <div role="status" className="space-y-3 animate-pulse">
               <span className="sr-only">Loading lecture notes…</span>

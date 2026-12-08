@@ -157,10 +157,16 @@ body {
  * `text-left`: utilities are emitted after this components layer, so they win.
  */
 @layer components {
-  .text-reading,
-  .text-reading-sm,
-  .prose-justify {
-    text-align: justify;
+  /* From 768px up only. On a phone column (~330px) justification stretches
+     the gaps between words until a line reads "the   class   sessions", which
+     is harder to read than a ragged edge — and phones are where most students
+     read the notes. */
+  @media (min-width: 768px) {
+    .text-reading,
+    .text-reading-sm,
+    .prose-justify {
+      text-align: justify;
+    }
   }
 
   /*

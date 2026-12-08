@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback, useId, Fragment } from 'react';
-import { BookOpen, Lightbulb, AlertTriangle, CheckCircle2, Circle, XCircle, ChevronDown, Layers, List, Sparkles, FileDown, ExternalLink, ListChecks } from 'lucide-react';
+import { BookOpen, Lightbulb, AlertTriangle, CheckCircle2, Circle, XCircle, ChevronDown, Layers, List, Sparkles, FileDown, ExternalLink, ListChecks, ArrowRight } from 'lucide-react';
 import MoscaCalculator from './MoscaCalculator';
 import CodeBlock from './CodeBlock';
 import ExplainCode from './ExplainCode';
@@ -25,11 +25,12 @@ import {
   requestSummary,
 } from '../utils/summarizeTopic';
 import { useAutoMarkRead } from './useReadingProgress';
+import { readLastTopic, rememberLastTopic } from '../utils/lastTopic';
 import ListenToTopic from './ListenToTopic';
 
 function DefinitionBox({ text }) {
   return (
-    <div className="bg-coffee-50 border-l-4 border-coffee-500 rounded-r-xl px-5 py-4 mb-5">
+    <div className="bg-coffee-50 border-l-4 border-coffee-500 rounded-r-xl px-4 sm:px-5 py-4 mb-5">
       <p className="text-reading text-ink"><MathText text={text} /></p>
     </div>
   );
@@ -631,7 +632,7 @@ const FOLLOW_PAUSE_MS = 8000;
 // have the page read its own scrolling as the student taking over.
 const SELF_SCROLL_MS = 1200;
 
-function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplifiedMap, explainReady, explanations, summarizeReady, context, tracksReading, isRead, onSetRead, mapEntry, mapPart, onJumpToTopic, headingLevel = 3 }) {
+function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplifiedMap, explainReady, explanations, summarizeReady, context, tracksReading, isRead, onSetRead, mapEntry, mapPart, onJumpToTopic, nextTopic = null, onNext, headingLevel = 3 }) {
   const panelId = `lecture-panel-${index}`;
   const buttonId = `lecture-header-${index}`;
   // Drops to h4 when the topics are nested inside a part section, so the
@@ -797,7 +798,11 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
   const [plainEnglish, setPlainEnglish] = useState(false);
 
   const firstGroupIdx = items.findIndex((it) => it.head);
-  const [openSections, setOpenSections] = useState(() => new Set(firstGroupIdx >= 0 ? [firstGroupIdx] : []));
+  // Every sub-section starts open. Folded by default, a long topic (INS 224's
+  // first has forty) was a column of headings to tap one by one before any
+  // text appeared. The list of sections is still there, behind "Contents".
+  const [openSections, setOpenSections] = useState(() => new Set(headedIndices));
+  const [contentsOpen, setContentsOpen] = useState(false);
   const allSectionsOpen = headedIndices.every((ii) => openSections.has(ii));
 
   const togglePlainEnglish = () => {
@@ -847,6 +852,7 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
     setOpenSections(allSectionsOpen ? new Set() : new Set(headedIndices));
 
   const jumpToSection = (ii) => {
+    setContentsOpen(false);
     setOpenSections((prev) => new Set(prev).add(ii));
     document.getElementById(`${panelId}-sec-${ii}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -873,7 +879,7 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
           aria-expanded={isOpen}
           aria-controls={panelId}
           onClick={onToggle}
-          className={`w-full flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-4 text-left transition-colors ${
+          className={`w-full flex items-center gap-3 sm:gap-4 px-3 sm:px-5 py-4 text-left scroll-mt-24 transition-colors ${
             isOpen ? 'bg-coffee-50' : 'hover:bg-coffee-50'
           }`}
         >
@@ -908,7 +914,7 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
           ref={panelRef}
           role="region"
           aria-labelledby={buttonId}
-          className="px-4 sm:px-5 pt-2 pb-5 border-t border-coffee-100"
+          className="px-3 sm:px-5 pt-2 pb-5 border-t border-coffee-100"
         >
           {topic.date && (
             <span className="sm:hidden text-xs font-mono text-coffee-500 mb-4 block">Lecture date: {topic.date}</span>
@@ -953,18 +959,30 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
               ))}
 
               {headedIndices.length >= 4 && (
-                <nav aria-label={`Sections in ${topic.title}`} className="mb-5 rounded-xl border border-coffee-100 bg-coffee-50/60 p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-mono font-bold text-coffee-500 uppercase tracking-widest">On this topic</span>
+                <nav aria-label={`Sections in ${topic.title}`} className="mb-5">
+                  <div className="flex items-center justify-between gap-3">
                     <button
                       type="button"
-                      onClick={toggleAllSections}
-                      className="text-xs font-mono font-medium text-coffee-600 hover:text-ink transition-colors"
+                      onClick={() => setContentsOpen((o) => !o)}
+                      aria-expanded={contentsOpen}
+                      className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-coffee-700 hover:text-ink transition-colors"
                     >
-                      {allSectionsOpen ? 'Collapse all sections' : 'Expand all sections'}
+                      <List size={12} aria-hidden="true" />
+                      Contents · {headedIndices.length} sections
+                      <ChevronDown size={12} aria-hidden="true" className={`transition-transform ${contentsOpen ? 'rotate-180' : ''}`} />
                     </button>
+                    {contentsOpen && (
+                      <button
+                        type="button"
+                        onClick={toggleAllSections}
+                        className="text-xs font-mono font-medium text-coffee-600 hover:text-ink transition-colors"
+                      >
+                        {allSectionsOpen ? 'Collapse all sections' : 'Expand all sections'}
+                      </button>
+                    )}
                   </div>
-                  <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                  {contentsOpen && (
+                  <ol className="mt-2 rounded-xl border border-coffee-100 bg-coffee-50/60 p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
                     {rest.map((it, i) => {
                       if (!it.head) return null;
                       const ii = firstGroupIdx + i;
@@ -981,6 +999,7 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
                       );
                     })}
                   </ol>
+                  )}
                 </nav>
               )}
 
@@ -1051,11 +1070,21 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
           )}
 
           {/* End of topic. The sentinel is what tells useAutoMarkRead the student
-              got to the bottom; the button is how they correct it either way. */}
-          {tracksReading && (
-            <>
-              <div ref={sentinelRef} aria-hidden="true" />
-              <div className="flex justify-end pt-4 mt-2 border-t border-coffee-100">
+              got to the bottom; the toggle is how they correct it either way;
+              "Next" is where most students go from here. */}
+          {tracksReading && <div ref={sentinelRef} aria-hidden="true" />}
+          {(tracksReading || nextTopic) && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-coffee-100">
+                {nextTopic ? (
+                  <button
+                    type="button"
+                    onClick={onNext}
+                    className="btn-primary text-sm inline-flex items-center gap-1.5"
+                  >
+                    Next: Topic {nextTopic.number} <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                ) : <span />}
+                {tracksReading && (
                 <button
                   type="button"
                   onClick={() => onSetRead(!isRead)}
@@ -1069,8 +1098,8 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
                   {isRead ? <CheckCircle2 size={12} /> : <Circle size={12} />}
                   {isRead ? 'Read — mark unread' : 'Mark as read'}
                 </button>
+                )}
               </div>
-            </>
           )}
         </div>
       )}
@@ -1090,89 +1119,38 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
  *   (if currently unused) mode, not a fallback — a caller that does not track
  *   reading gets no progress bar rather than a bar that silently does nothing.
  */
-// One part of a course's reading map: a named, collapsible group of topics.
-//
-// A course with twenty-odd topics rendered as one flat list is a wall — the
-// student has to read every title to find out what the course even contains,
-// and the length alone is discouraging. Six named parts, five of them closed,
-// is a page they can decide something from: "I am revising the machine
-// learning half" picks one box, not fourteen rows.
+// One part of a course's reading map: a heading over the topics it holds.
 //
 // The parts come from the course's own `noteMap`, so this is not a layout the
 // component invents — it is the reading order the map already declares, made
 // visible. Courses with no map keep the flat list.
-function PartSection({ part, isOpen, onToggle, readCount, tracksReading, children }) {
-  const uid = useId();
-  const buttonId = `part-header-${uid}`;
-  const panelId = `part-panel-${uid}`;
+//
+// A heading, not a fold. Parts used to collapse, which put a third layer of
+// folding (part → topic → section) between a student and the text, and meant
+// finding "Topic 12" started with guessing which closed part held it. With
+// only one topic open at a time the list is short titles anyway, so the parts
+// only need to say where one theme ends and the next begins.
+function PartSection({ part, readCount, tracksReading, children }) {
+  const headingId = `part-heading-${useId()}`;
   const total = part.indices.length;
   const allRead = tracksReading && readCount === total;
 
   return (
-    <section className="border border-coffee-200 rounded-2xl bg-paper overflow-hidden">
-      <h3 className="m-0">
-        <button
-          id={buttonId}
-          type="button"
-          aria-expanded={isOpen}
-          aria-controls={panelId}
-          onClick={onToggle}
-          className={`w-full px-4 sm:px-5 py-4 text-left transition-colors ${
-            isOpen ? 'bg-coffee-50' : 'hover:bg-coffee-50'
-          }`}
-        >
-          {/* Spans, not divs — this is all inside a <button>. */}
-          <span className="flex items-center gap-3 sm:gap-4">
-            {part.id && (
-              <span className="bg-ink text-cream font-mono text-xs font-bold px-2.5 py-1.5 rounded-lg shrink-0">
-                Part {part.id}
-              </span>
-            )}
-            <span className="display-heading text-lg sm:text-xl text-ink leading-snug flex-1">
-              {part.title}
-            </span>
-            <span className="hidden sm:block text-xs font-mono text-coffee-500 shrink-0">
-              {total} {total === 1 ? 'topic' : 'topics'}
-            </span>
-            <ChevronDown
-              size={18}
-              className={`text-coffee-400 shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
-            />
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId} className="m-0 mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        {part.id && (
+          <span className="text-xs font-mono font-bold text-coffee-600 uppercase tracking-widest shrink-0">
+            Part {part.id}
           </span>
-
-          {part.blurb && (
-            <span className="block text-sm text-coffee-600 leading-snug mt-2">{part.blurb}</span>
-          )}
-
-          {tracksReading && (
-            <span className="flex items-center gap-3 mt-3">
-              {/* aria-hidden: the count beside it already says this in words,
-                  and role="progressbar" is not valid inside a button. */}
-              <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-coffee-100">
-                <span
-                  className="block h-full rounded-full bg-moss transition-all duration-500"
-                  style={{ width: `${total ? (readCount / total) * 100 : 0}%` }}
-                />
-              </span>
-              <span className={`inline-flex items-center gap-1.5 text-xs font-mono shrink-0 ${allRead ? 'font-bold text-moss' : 'text-coffee-500'}`}>
-                {allRead && <CheckCircle2 size={12} />}
-                {allRead ? `All ${total} read` : `${readCount} of ${total} read`}
-              </span>
-            </span>
-          )}
-        </button>
+        )}
+        <span className="font-display font-bold text-lg text-ink leading-snug">{part.title}</span>
+        {tracksReading && (
+          <span className={`text-xs font-mono ${allRead ? 'font-bold text-moss' : 'text-coffee-500'}`}>
+            {allRead ? `· all ${total} read` : `· ${readCount} of ${total} read`}
+          </span>
+        )}
       </h3>
-
-      {isOpen && (
-        <div
-          id={panelId}
-          role="region"
-          aria-labelledby={buttonId}
-          className="border-t border-coffee-100 px-3 sm:px-4 pt-3 pb-4 space-y-3"
-        >
-          {children}
-        </div>
-      )}
+      <div className="space-y-3">{children}</div>
     </section>
   );
 }
@@ -1185,8 +1163,10 @@ export default function LectureNotes({ topics, context, reading, notesKey, map }
 }
 
 function LectureNotesInner({ topics, context, reading, notesKey, map }) {
-  // First topic open by default; rest collapsed.
-  const [openSet, setOpenSet] = useState(() => new Set([0]));
+  // One topic open at a time. Several open at once turned the page into one
+  // long scroll in which the student lost their place; with one open, the list
+  // of topics is always a short list of titles around the one being read.
+  const courseKey = notesKey || context?.courseCode || null;
   const simplifyStatus = useApiAvailability('/api/simplify');
   const explainStatus = useApiAvailability('/api/explainer');
   // Bundled walkthroughs for this course's listings, when they have been
@@ -1215,16 +1195,6 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
   // instead of inflating the bar past the number of topics on the page.
   const readCount = topics.filter((t) => isRead(t)).length;
   const allRead = readCount === topics.length;
-
-  const allOpen = openSet.size === topics.length;
-
-  const toggle = (i) =>
-    setOpenSet((prev) => {
-      const next = new Set(prev);
-      if (next.has(i)) next.delete(i);
-      else next.add(i);
-      return next;
-    });
 
   // The course re-grouped into the parts its map declares, as arrays of indices
   // into `topics` — indices, not copies, so every `openSet` entry, panel id and
@@ -1269,55 +1239,56 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
 
   const grouped = groups.length > 1 || Boolean(groups[0].id);
 
-  // First part open, the rest closed — the point of grouping is that the page
-  // does not open as every topic at once, but an all-closed page reads as
-  // broken rather than as tidy.
-  const [openParts, setOpenParts] = useState(() => new Set([0]));
+  // The order topics are shown in, parts flattened — what "Next topic" follows.
+  const order = useMemo(() => groups.flatMap((g) => g.indices), [groups]);
 
-  const togglePart = (gi) =>
-    setOpenParts((prev) => {
-      const next = new Set(prev);
-      if (next.has(gi)) next.delete(gi);
-      else next.add(gi);
-      return next;
-    });
+  // Which topic is open when the page loads: the one the student last opened
+  // in this course, else the first they have not read, else the first. Read
+  // once, at mount — the reading marks are already in localStorage by then.
+  const [openIndex, setOpenIndex] = useState(() => {
+    const last = readLastTopic(courseKey);
+    const lastIndex = last === null ? -1 : topics.findIndex((t) => String(t.number) === last);
+    if (lastIndex !== -1) return lastIndex;
+    const firstUnread = order.find((ti) => !reading?.isRead(topics[ti]));
+    return firstUnread ?? order[0] ?? 0;
+  });
 
-  const toggleAll = () => {
-    const opening = !allOpen;
-    setOpenSet(opening ? new Set(topics.map((_, i) => i)) : new Set());
-    // Expanding every topic inside a collapsed part would expand nothing the
-    // student can see, so the parts move with them.
-    setOpenParts(opening ? new Set(groups.map((_, gi) => gi)) : new Set());
+  // Scroll a topic's header to the top of the screen. Two frames, not zero:
+  // opening one topic closes another above it, which moves everything, so
+  // measuring before React has re-rendered lands where the header *used* to
+  // be. The first frame lets the re-render commit, the second lets layout
+  // settle. Instant rather than smooth for the same reason: a smooth scroll
+  // aimed at an offset measured a frame earlier gets overtaken by the reflow.
+  const scrollToTopic = (ti) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = document.getElementById(`lecture-header-${ti}`);
+      if (!el?.scrollIntoView) return; // jsdom, and any browser that lacks it
+      el.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }));
   };
 
-  // Following a link from one topic to another: open the target and scroll to
-  // it. Same idiom as jumpToSection above. A link to a note that is not on the
-  // page (a course whose map runs ahead of its transcription) is ignored rather
-  // than scrolling to nothing.
+  const openTopic = (ti) => {
+    setOpenIndex(ti);
+    rememberLastTopic(courseKey, topics[ti]?.number);
+    scrollToTopic(ti);
+  };
+
+  const toggle = (ti) => {
+    if (openIndex === ti) setOpenIndex(null);
+    else openTopic(ti);
+  };
+
+  // Following a link from one topic to another. A link to a note that is not
+  // on the page (a course whose map runs ahead of its transcription) is
+  // ignored rather than scrolling to nothing.
   const jumpToTopic = (noteNumber) => {
     const ti = topics.findIndex((t) => String(t.number) === String(noteNumber));
-    if (ti === -1) return;
-    setOpenSet((prev) => new Set(prev).add(ti));
-    // The target usually lives in a different part, and following a link into
-    // a collapsed one would scroll to a header that is not on the page.
-    const gi = groups.findIndex((g) => g.indices.includes(ti));
-    const partWasClosed = gi !== -1 && !openParts.has(gi);
-    if (gi !== -1) setOpenParts((prev) => new Set(prev).add(gi));
-    // Two frames, not zero: opening the target panel changes the height of
-    // everything below it, so measuring before React has re-rendered scrolls to
-    // where the header *used* to be and lands mid-topic. The first frame lets
-    // the re-render commit, the second lets layout settle after the expansion.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      document.getElementById(`lecture-header-${ti}`)?.scrollIntoView({
-        // Instant when a whole part had to be expanded on the way. That inserts
-        // a screenful of topics above the target, and a smooth scroll animating
-        // towards an offset measured a frame earlier gets overtaken by the
-        // reflow and stops short — observed landing on the link you clicked
-        // rather than on the topic you asked for. Nothing can overtake a jump.
-        behavior: partWasClosed ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }));
+    if (ti !== -1) openTopic(ti);
+  };
+
+  const nextAfter = (ti) => {
+    const pos = order.indexOf(ti);
+    return pos === -1 ? undefined : order[pos + 1];
   };
 
   // Note number -> the part it belongs to, so each topic can name its part
@@ -1336,8 +1307,10 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
         topic={topic}
         index={ti}
         headingLevel={headingLevel}
-        isOpen={openSet.has(ti)}
+        isOpen={openIndex === ti}
         onToggle={() => toggle(ti)}
+        nextTopic={nextAfter(ti) === undefined ? null : topics[nextAfter(ti)]}
+        onNext={() => { const n = nextAfter(ti); if (n !== undefined) openTopic(n); }}
         simplifyReady={simplifyStatus === 'ready'}
         simplifiedMap={simplifiedMap}
         explainReady={explainStatus === 'ready'}
@@ -1369,13 +1342,15 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
                 ? `All ${topics.length} ${topics.length === 1 ? 'topic' : 'topics'} read`
                 : `${readCount} of ${topics.length} ${topics.length === 1 ? 'topic' : 'topics'} read`}
           </span>
-          <button
-            type="button"
-            onClick={toggleAll}
-            className="text-xs font-mono font-medium text-coffee-600 hover:text-ink transition-colors shrink-0"
-          >
-            {allOpen ? 'Collapse all' : 'Expand all'}
-          </button>
+          {openIndex !== null && openIndex !== order[0] && (
+            <button
+              type="button"
+              onClick={() => scrollToTopic(openIndex)}
+              className="inline-flex items-center gap-1 text-xs font-mono font-medium text-coffee-700 hover:text-ink transition-colors shrink-0"
+            >
+              Continue: Topic {topics[openIndex]?.number} <ArrowRight size={12} aria-hidden="true" />
+            </button>
+          )}
         </div>
         {tracksReading && (
           <div
@@ -1395,13 +1370,11 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
       </div>
 
       {grouped ? (
-        <div className="space-y-4">
+        <div className="space-y-8">
           {groups.map((g, gi) => (
             <PartSection
               key={g.id ?? `unplaced-${gi}`}
               part={g}
-              isOpen={openParts.has(gi)}
-              onToggle={() => togglePart(gi)}
               readCount={g.indices.filter((ti) => isRead(topics[ti])).length}
               tracksReading={tracksReading}
             >
