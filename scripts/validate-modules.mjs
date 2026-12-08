@@ -12,16 +12,25 @@ import { buildMissionSteps, countableSteps } from '../src/utils/missionSteps.js'
 import { courses as cybersecurityCourses } from '../src/data/courses.js';
 import { courses as dataScienceCourses } from '../src/data/dataScienceCourses.js';
 import { noteLoaders, NOTE_TOPIC_COUNTS } from '../src/data/lectureNotes/index.js';
+import { attachBanks, bankLoaders, bankKeyOf, BANK_KINDS, BANK_COUNTS } from '../src/data/lectureNotes/banks.js';
+import { computeBankCounts } from './lib/bankCounts.mjs';
 import { readFile } from 'node:fs/promises';
 import { generateCatalogueSeed } from './gen-catalogue-seed.mjs';
 
 // Every department catalogue, so the course checks below cover all of them.
 // A new department must be added here too — otherwise its courses are silently
 // skipped by the prebuild validator (see CLAUDE.md → Adding a department).
-const catalogues = [
+//
+// The question banks are lazy chunks named by `quizKey` / `examPrepKey`
+// (lectureNotes/banks.js); they are loaded onto the courses here so the bank
+// checks below see real arrays. A key with no loader is reported further down.
+const rawCatalogues = [
   { department: 'cybersecurity', courses: cybersecurityCourses },
   { department: 'dataScience',   courses: dataScienceCourses },
 ];
+const catalogues = await Promise.all(rawCatalogues.map(async ({ department, courses }) => (
+  { department, courses: await attachBanks(courses) }
+)));
 
 const tracks = [
   { name: 'java',     modules },
@@ -407,6 +416,26 @@ for (const key of Object.keys(noteLoaders)) {
 for (const key of Object.keys(NOTE_TOPIC_COUNTS)) {
   check(key in noteLoaders,
         `lectureNotes/index.js: NOTE_TOPIC_COUNTS.${key} has no matching entry in noteLoaders`);
+}
+
+// ── Question-bank keys and counts ────────────────────────────────────────────
+// A course names its banks by key; a typo there would silently drop the bank
+// (Practice would vanish from the course). BANK_COUNTS is generated
+// (npm run gen:bank-counts) and read before any bank downloads — tab badges,
+// "Practise this topic", the public course pages — so it must match the banks.
+for (const { department, courses } of rawCatalogues) {
+  for (const c of courses) {
+    for (const kind of BANK_KINDS) {
+      const key = bankKeyOf(c, kind);
+      if (key) check(key in bankLoaders[kind],
+        `[${department}] course ${c.code ?? c.slug}: ${kind}Key '${key}' has no loader in lectureNotes/banks.js`);
+    }
+  }
+}
+{
+  const actual = await computeBankCounts(bankLoaders);
+  check(JSON.stringify(actual) === JSON.stringify(BANK_COUNTS),
+    'lectureNotes/bankCounts.js is out of date with the question banks — run `npm run gen:bank-counts`');
 }
 
 // Warnings never fail the build — they mark work that is known and outstanding,

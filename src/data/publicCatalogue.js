@@ -16,6 +16,7 @@
 
 import { departments, DEFAULT_DEPARTMENT, YEAR_LEVELS } from './departments';
 import { noteTopicCount } from './lectureNotes/index.js';
+import { quizCount, examPrepCount } from './lectureNotes/banks.js';
 import { trackMeta } from './trackMeta';
 import {
   SITE_URL,
@@ -93,8 +94,10 @@ export function courseOfferings(course) {
   const out = [];
   const topics = noteTopicCount(course);
   if (topics > 0) out.push(`${topics} lecture-note ${topics === 1 ? 'topic' : 'topics'}`);
-  if (course?.quiz?.length) out.push(`${course.quiz.length} practice questions`);
-  if (course?.examPrep?.length) out.push(`${course.examPrep.length} past-paper questions`);
+  const quiz = quizCount(course);
+  const written = examPrepCount(course);
+  if (quiz) out.push(`${quiz} practice questions`);
+  if (written) out.push(`${written} past-paper questions`);
   if (course?.textbooks?.length) out.push(`${course.textbooks.length} recommended textbooks`);
   return out;
 }

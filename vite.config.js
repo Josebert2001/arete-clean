@@ -2,6 +2,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// See manualChunks below.
+const REGISTRY_FILES = new Set(['index', 'banks', 'bankCounts', 'explained', 'simplified']);
+
 export default defineConfig({
   plugins: [
     react(),
@@ -24,24 +27,34 @@ export default defineConfig({
         // be precached, putting every note file back on every student's first
         // visit — the exact cost the split removed. The /assets rule below
         // still caches each one permanently the first time it is opened.
-        globIgnores: ['og-image.png', 'lecture-notes/**', 'install/**', 'assets/notes-*.js'],
+        //
+        // The same goes for the other data chunks, which the split made small
+        // enough to slip under the size cap below: both department catalogues
+        // (~110 kB each — a student only ever opens their own), the four track
+        // module files (~350 kB together), KaTeX (~250 kB, needed only by the
+        // maths notes) and the pre-generated code walkthroughs
+        // (`<key>.explained`, ~160 kB for one course). In December 2026 they
+        // were ~1 MB of the 2.1 MB precache. Each is cached by the /assets rule
+        // the first time a student opens something that needs it, and "Save
+        // this course for offline" fetches a whole course's set on request.
+        globIgnores: [
+          'og-image.png', 'lecture-notes/**', 'install/**',
+          'assets/notes-*.js',
+          'assets/courses-*.js', 'assets/dataScienceCourses-*.js',
+          'assets/modules-*.js', 'assets/pythonModules-*.js', 'assets/cModules-*.js', 'assets/securityModules-*.js',
+          'assets/katex-*.js',
+          'assets/*.explained-*.js',
+        ],
         /*
          * Precache the shell, not the syllabus. Every build artefact under this
-         * cap is precached — index.html, the CSS, the icons, the app chunk and
-         * all the small route chunks — which is everything needed to open the
-         * app offline. The heavy data chunks blow straight past it and are
-         * skipped: today that is the Cybersecurity catalogue (881 kB, all 57
-         * courses in one chunk) and the shared lecture-notes chunk (837 kB).
-         * That second one is named after whichever note file rolldown happens
-         * to pick — phy128 today, mth121 before it — so match it by size, not
-         * by name.
-         *
-         * Those are picked up instead by the same-origin /assets rule below, on
-         * the first visit that actually needs them — so a student pays for the
-         * catalogue they open, not for every department's. Deliberately a size
-         * cap rather than a list of filenames: a new department catalogue or
-         * lecture-note chunk lands on the right side of this automatically,
-         * where a name list would silently start precaching megabytes.
+         * cap and not named in globIgnores is precached — index.html, the CSS,
+         * the icons, the app chunk and the small route chunks — which is
+         * everything needed to open the app offline. The data chunks are kept
+         * out by name in globIgnores (once split, most of them fit under the
+         * cap); this cap is the backstop for a large chunk nobody listed, which
+         * the build then names in a warning. Those are picked up instead by the
+         * same-origin /assets rule below, on the first visit that needs them —
+         * so a student pays for what they open, not for every department's.
          *
          * The cap has to stay ABOVE the app chunk (assets/index-*.js, 345 kB in
          * November 2026). At 300 kB that chunk had quietly outgrown it: the
@@ -97,7 +110,10 @@ export default defineConfig({
             options: {
               cacheName: 'course-data',
               cacheableResponse: { statuses: [0, 200] },
-              expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 180 },
+              // Room for a catalogue, the track files and several courses'
+              // notes, banks and walkthroughs — all of which now arrive here
+              // rather than through the precache.
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 180 },
             },
           },
           {
@@ -106,7 +122,9 @@ export default defineConfig({
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'lecture-notes',
-              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              // CYB 312 alone has 73 figures; "Save this course for offline"
+              // fetches a whole course's set at once.
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 90 },
             },
           },
         ],
@@ -125,9 +143,17 @@ export default defineConfig({
          * they are named after whichever module rolldown happens to pick,
          * which is not something a glob can rely on.
          */
+        //
+        // The registries are app shell, not content: index.js (note loaders +
+        // topic counts), banks.js (bank loaders), bankCounts.js, explained.js
+        // and simplified.js (lookups over the generated bundles, which stay
+        // lazy). The entry chunk and the course page import them statically,
+        // so a `notes-` name dropped them from the precache — explained.js
+        // was missing from it until December 2026 — and an installed app
+        // opened offline to a blank page.
         manualChunks(id) {
           const match = id.match(/[\\/]src[\\/]data[\\/]lectureNotes[\\/]([^\\/]+)\.js$/);
-          if (!match || match[1] === 'index') return undefined;
+          if (!match || REGISTRY_FILES.has(match[1])) return undefined;
           return `notes-${match[1]}`;
         },
       },

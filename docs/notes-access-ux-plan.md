@@ -291,8 +291,40 @@ What made a topic hard to follow, found by reading the note files rather than th
 - On course pages the floating help button no longer covers the text on phones, and the
   tagline under the logo is hidden on the smallest screens.
 
-Open question for the owner: CYB 224's reading order (`cyb224Map.js`) puts Topic 26 after
-Topic 3. That is deliberate, but students reading "Topic 1, 2, 3, 26, 4…" can find it confusing.
+CYB 224's reading order (`cyb224Map.js`, Topic 26 after Topic 3) stays as it is — the owner's
+decision, December 2026.
 
-Still to do from the plan: "Practise this topic", search inside a course's notes, the honest
-empty state for courses without notes, and lighter pages (Phase 4).
+## 8. Third pass: practise, search, honest gaps, lighter pages
+
+- **Practise this topic.** A topic whose written bank has questions on it ends with
+  "Practise this topic · N questions", which opens Practice → Written with that topic's
+  questions as a one-tap set. The written banks already said which topic each question came
+  from (`Topic 3 ·`, `Module 10 ·`, `Group 7 —`, `§12`); 507 of 508 questions map. The MCQ
+  banks carry no topic, so they are not offered here, and the existing "Or pick by topic"
+  pills remain the by-topic filter on the Practice tab.
+- **Search these notes.** A search box above the topic list searches the course's own notes
+  in the browser — no server, no extra download. Results replace the list, name the topic and
+  section, and show the words around the match; choosing one opens the topic at the match,
+  highlighted.
+- **Courses without notes say so.** "No lecture notes for GST 111 on Areté yet", what the
+  student can do now (outline, Ask the tutor), and **"I need these notes"**, which records the
+  request in a `notes-requests-v1` progress row (SQL in `NoNotesYet.jsx`).
+- **Lighter pages.** The question banks load only when Practice is opened. Measured on the
+  production build:
+
+  | | Before | After |
+  |---|---|---|
+  | Bank chunks fetched with any Cybersecurity course page | 21 (443 KB gzipped, 1.5 MB) | **0** |
+  | Fetched when Practice → Written is opened on CYB 224 | (already loaded) | 1 (51 KB gzipped) |
+  | Service-worker precache (first visit of an installed app) | 2,176 KB | **1,198 KB** |
+
+  The precache now holds only the app shell; catalogues, track modules, KaTeX and the
+  generated walkthroughs are cached the first time they are used, and **"Save this course for
+  offline use"** at the foot of a course page fetches a whole course (notes, questions,
+  walkthroughs, figures) on request. A build check (`scripts/check-precache.mjs`) now fails if
+  the shell imports a chunk that is not precached — it found one that already was not
+  (`notes-explained`), which could open an installed app offline to a blank page.
+
+Not done: a text-size control (Phase 3.3) and the one-topic-per-page reader route (Phase 1),
+which the in-place changes above made less pressing; and the 3G re-measurement, which needs the
+deployed site.

@@ -398,3 +398,19 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Matches from "Search these notes" (utils/noteSearch.js). Drawn with the CSS
+ * Custom Highlight API, so the notes' DOM is never rewritten; browsers without
+ * it simply show no highlight. Reads the palette variable, so dark mode follows.
+ */
+::highlight(note-search) {
+  background-color: rgb(var(--ember-500) / 0.35);
+}
+
+/* "Search these notes" draws its own clear button; hide the browser's. */
+.search-plain::-webkit-search-cancel-button,
+.search-plain::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}

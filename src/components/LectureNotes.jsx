@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback, useId, Fragment } from 'react';
-import { BookOpen, Lightbulb, AlertTriangle, CheckCircle2, Circle, XCircle, ChevronDown, Layers, List, Sparkles, FileDown, ExternalLink, ListChecks, ArrowRight } from 'lucide-react';
+import { BookOpen, Lightbulb, AlertTriangle, CheckCircle2, Circle, XCircle, ChevronDown, Layers, List, Sparkles, FileDown, ExternalLink, ListChecks, ArrowRight, PenLine, Search, X } from 'lucide-react';
 import MoscaCalculator from './MoscaCalculator';
 import CodeBlock from './CodeBlock';
 import ExplainCode from './ExplainCode';
@@ -27,6 +27,7 @@ import {
 import { useAutoMarkRead } from './useReadingProgress';
 import { readLastTopic, rememberLastTopic } from '../utils/lastTopic';
 import { splitHeadingNumber } from '../utils/noteText';
+import { buildNoteSearchIndex, searchNotes, highlightInElement, clearNoteHighlight } from '../utils/noteSearch';
 import ListenToTopic from './ListenToTopic';
 
 function DefinitionBox({ text }) {
@@ -636,7 +637,7 @@ const FOLLOW_PAUSE_MS = 8000;
 // have the page read its own scrolling as the student taking over.
 const SELF_SCROLL_MS = 1200;
 
-function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplifiedMap, explainReady, explanations, summarizeReady, context, tracksReading, isRead, onSetRead, mapEntry, mapPart, onJumpToTopic, nextTopic = null, onNext, headingLevel = 3 }) {
+function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplifiedMap, explainReady, explanations, summarizeReady, context, tracksReading, isRead, onSetRead, mapEntry, mapPart, onJumpToTopic, nextTopic = null, onNext, practiceCount = 0, onPractise, headingLevel = 3 }) {
   const panelId = `lecture-panel-${index}`;
   const buttonId = `lecture-header-${index}`;
   // Drops to h4 when the topics are nested inside a part section, so the
@@ -1031,31 +1032,47 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
               got to the bottom; the toggle is how they correct it either way;
               "Next" is where most students go from here. */}
           {tracksReading && <div ref={sentinelRef} aria-hidden="true" />}
-          {(tracksReading || nextTopic) && (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-coffee-100">
-                {nextTopic ? (
+          {(tracksReading || nextTopic || practiceCount > 0) && (
+              <div className="pt-4 mt-2 border-t border-coffee-100">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {nextTopic ? (
+                    <button
+                      type="button"
+                      onClick={onNext}
+                      className="btn-primary text-sm inline-flex items-center gap-1.5"
+                    >
+                      Next: Topic {nextTopic.number} <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  ) : <span />}
+                  {tracksReading && (
                   <button
                     type="button"
-                    onClick={onNext}
-                    className="btn-primary text-sm inline-flex items-center gap-1.5"
+                    onClick={() => onSetRead(!isRead)}
+                    aria-pressed={isRead}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-mono font-medium transition-colors ${
+                      isRead
+                        ? 'border-moss/40 bg-moss/10 text-moss hover:border-moss'
+                        : 'border-coffee-200 bg-paper text-coffee-600 hover:border-coffee-400 hover:text-ink'
+                    }`}
                   >
-                    Next: Topic {nextTopic.number} <ArrowRight size={14} aria-hidden="true" />
+                    {isRead ? <CheckCircle2 size={12} /> : <Circle size={12} />}
+                    {isRead ? 'Read — mark unread' : 'Mark as read'}
                   </button>
-                ) : <span />}
-                {tracksReading && (
-                <button
-                  type="button"
-                  onClick={() => onSetRead(!isRead)}
-                  aria-pressed={isRead}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-mono font-medium transition-colors ${
-                    isRead
-                      ? 'border-moss/40 bg-moss/10 text-moss hover:border-moss'
-                      : 'border-coffee-200 bg-paper text-coffee-600 hover:border-coffee-400 hover:text-ink'
-                  }`}
-                >
-                  {isRead ? <CheckCircle2 size={12} /> : <Circle size={12} />}
-                  {isRead ? 'Read — mark unread' : 'Mark as read'}
-                </button>
+                  )}
+                </div>
+                {/* Only where the written bank has questions set on this
+                    topic — a button that opens an empty set teaches students
+                    to ignore it. Its own line, so the row above stays one
+                    line on a phone. */}
+                {practiceCount > 0 && onPractise && (
+                  <button
+                    type="button"
+                    onClick={onPractise}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-coffee-300 px-3.5 py-2 text-sm font-medium text-coffee-700 transition-colors hover:border-ink hover:text-ink"
+                  >
+                    <PenLine size={14} aria-hidden="true" />
+                    Practise this topic · {practiceCount} {practiceCount === 1 ? 'question' : 'questions'}
+                  </button>
                 )}
               </div>
           )}
@@ -1076,6 +1093,10 @@ function TopicAccordion({ topic, index, isOpen, onToggle, simplifyReady, simplif
  *   Omitting it renders the notes without any reading UI. That is a real
  *   (if currently unused) mode, not a fallback — a caller that does not track
  *   reading gets no progress bar rather than a bar that silently does nothing.
+ * @param {Function} [props.practiceCountFor] topic → how many written questions
+ *   were set on it (from BANK_COUNTS, so no bank is downloaded to count).
+ * @param {Function} [props.onPractise] topic → open Practice on those questions.
+ *   With both, a topic that has questions ends with "Practise this topic".
  */
 // One part of a course's reading map: a heading over the topics it holds.
 //
@@ -1113,14 +1134,57 @@ function PartSection({ part, readCount, tracksReading, children }) {
   );
 }
 
-export default function LectureNotes({ topics, context, reading, notesKey, map }) {
-  // Split so the availability probes in the inner component only fire on
-  // courses that actually have lecture notes.
-  if (!topics?.length) return null;
-  return <LectureNotesInner topics={topics} context={context} reading={reading} notesKey={notesKey} map={map} />;
+// What a search found, in reading order. Each result names its topic and
+// section and shows the words around the match.
+function SearchResults({ found, query, onOpen }) {
+  if (found.total === 0) {
+    return (
+      <p role="status" className="py-6 text-center text-sm text-coffee-600">
+        Nothing in these notes matches &ldquo;{query.trim()}&rdquo;.
+      </p>
+    );
+  }
+  return (
+    <div>
+      <p role="status" className="mb-3 text-xs font-mono text-coffee-600">
+        {found.total} {found.total === 1 ? 'match' : 'matches'} in {found.topics} {found.topics === 1 ? 'topic' : 'topics'}
+        {found.total > found.results.length && ` · showing the first ${found.results.length}`}
+      </p>
+      <ul className="space-y-2">
+        {found.results.map((hit) => (
+          <li key={`${hit.ti}-${hit.ii ?? 't'}`}>
+            <button
+              type="button"
+              onClick={() => onOpen(hit)}
+              className="w-full rounded-xl border border-coffee-200 bg-paper px-4 py-3 text-left transition-colors hover:border-coffee-400"
+            >
+              <span className="block text-xs font-mono text-coffee-500">
+                Topic {hit.topicNumber} · {hit.topicTitle}
+              </span>
+              {hit.heading && <span className="mt-0.5 block font-medium text-ink">{hit.heading}</span>}
+              {hit.ii !== null && (
+                <span className="mt-1 block text-sm leading-relaxed text-coffee-700">
+                  {hit.snippet.before}
+                  <mark className="rounded bg-ember-500/20 px-0.5 text-ink">{hit.snippet.match}</mark>
+                  {hit.snippet.after}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
-function LectureNotesInner({ topics, context, reading, notesKey, map }) {
+export default function LectureNotes(props) {
+  // Split so the availability probes in the inner component only fire on
+  // courses that actually have lecture notes.
+  if (!props.topics?.length) return null;
+  return <LectureNotesInner {...props} />;
+}
+
+function LectureNotesInner({ topics, context, reading, notesKey, map, practiceCountFor, onPractise }) {
   // One topic open at a time. Several open at once turned the page into one
   // long scroll in which the student lost their place; with one open, the list
   // of topics is always a short list of titles around the one being read.
@@ -1244,6 +1308,30 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
     if (ti !== -1) openTopic(ti);
   };
 
+  // Search inside these notes. While a query is in the box the results take
+  // the topic list's place; choosing one opens its topic at the match.
+  const [query, setQuery] = useState('');
+  const searchId = useId();
+  const searchIndex = useMemo(() => buildNoteSearchIndex(topics), [topics]);
+  const found = useMemo(() => searchNotes(searchIndex, query, { order }), [searchIndex, query, order]);
+  useEffect(() => clearNoteHighlight, []);
+
+  const openAtMatch = (hit) => {
+    const q = query.trim();
+    setQuery('');
+    setOpenIndex(hit.ti);
+    rememberLastTopic(courseKey, topics[hit.ti]?.number);
+    // Two frames, as in scrollToTopic: let the topic render, then measure.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const panel = document.getElementById(`lecture-panel-${hit.ti}`);
+      const anchor = hit.ii === null ? null : document.getElementById(`lecture-panel-${hit.ti}-sec-${hit.ii}`);
+      const target = highlightInElement(panel, q, anchor)
+        || anchor
+        || document.getElementById(`lecture-header-${hit.ti}`);
+      if (target?.scrollIntoView) target.scrollIntoView({ behavior: 'auto', block: 'center' });
+    }));
+  };
+
   const nextAfter = (ti) => {
     const pos = order.indexOf(ti);
     return pos === -1 ? undefined : order[pos + 1];
@@ -1269,6 +1357,8 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
         onToggle={() => toggle(ti)}
         nextTopic={nextAfter(ti) === undefined ? null : topics[nextAfter(ti)]}
         onNext={() => { const n = nextAfter(ti); if (n !== undefined) openTopic(n); }}
+        practiceCount={practiceCountFor ? practiceCountFor(topic) : 0}
+        onPractise={onPractise ? () => onPractise(topic) : undefined}
         simplifyReady={simplifyStatus === 'ready'}
         simplifiedMap={simplifiedMap}
         explainReady={explainStatus === 'ready'}
@@ -1289,7 +1379,36 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
 
   return (
     <div>
-      {/* Reading progress + expand / collapse all */}
+      <div role="search" className="relative mb-4">
+        <label htmlFor={searchId} className="sr-only">Search these notes</label>
+        <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-coffee-500" />
+        {/* text-base, not text-sm: iOS zooms the page into any smaller field. */}
+        <input
+          id={searchId}
+          type="search"
+          value={query}
+          onChange={(e) => { clearNoteHighlight(); setQuery(e.target.value); }}
+          placeholder="Search these notes"
+          autoComplete="off"
+          className="search-plain w-full rounded-xl border border-coffee-200 bg-paper py-2 pl-9 pr-9 text-base text-ink placeholder:text-coffee-500 focus:border-coffee-500 focus:outline-none"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Clear search"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-coffee-500 hover:text-ink"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {found ? (
+        <SearchResults found={found} query={query} onOpen={openAtMatch} />
+      ) : (
+      <>
+      {/* Reading progress */}
       <div className="mb-4">
         <div className="flex items-center justify-between gap-4 mb-2">
           <span className={`inline-flex items-center gap-1.5 text-xs font-mono ${allRead && tracksReading ? 'font-bold text-moss' : 'text-coffee-500'}`}>
@@ -1342,6 +1461,8 @@ function LectureNotesInner({ topics, context, reading, notesKey, map }) {
         </div>
       ) : (
         <div className="space-y-3">{groups[0].indices.map((ti) => renderTopic(ti, 3))}</div>
+      )}
+      </>
       )}
 
       <div className="flex items-center gap-2 text-xs text-coffee-500 font-mono pt-5 mt-2">
