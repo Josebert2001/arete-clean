@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Brain, Play, CheckCircle2, AlertCircle, BookOpen, Layers } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -12,11 +12,43 @@ import {
   REVIEW_STORAGE_KEY, ITEM_KINDS, DEFAULT_LIMIT,
 } from '../utils/reviewSchedule';
 import { collectReviewItems, toQuizQuestions, quizQuestionId } from '../utils/reviewItems';
+import { attachBanks, bankKeyOf } from '../data/lectureNotes/banks.js';
 
 export default function Review() {
   usePageTitle('Review');
   const { profile } = useAuth();
-  const { catalogue, department, status: catalogueStatus } = useCatalogue();
+  const { catalogue, department, status: rawCatalogueStatus } = useCatalogue();
+
+  // The MCQ banks are their own chunks (data/lectureNotes/banks.js); a review
+  // session draws from every one in the department, so this page loads them.
+  // Remembers the catalogue it loaded for, so a department switch reads as
+  // loading rather than reusing the other department's banks.
+  // Nothing to fetch (no keyed MCQ bank in the department) reads as ready at
+  // once rather than after a pointless async round.
+  const needsBanks = Boolean(catalogue?.courses?.some(
+    (c) => bankKeyOf(c, 'quiz') && !Array.isArray(c.quiz),
+  ));
+  const [banked, setBanked] = useState(null);
+  useEffect(() => {
+    if (!catalogue || !needsBanks) return undefined;
+    let cancelled = false;
+    attachBanks(catalogue.courses, ['quiz']).then(
+      (courses) => { if (!cancelled) setBanked({ catalogue, courses }); },
+      () => { if (!cancelled) setBanked({ catalogue, error: true }); },
+    );
+    return () => { cancelled = true; };
+  }, [catalogue, needsBanks]);
+  const bankedFor = banked?.catalogue === catalogue ? banked : null;
+  // Both branches return an array that keeps its identity across renders, so
+  // the memos below really memoise.
+  const bankedCourses = !catalogue ? null
+    : !needsBanks ? catalogue.courses
+    : bankedFor && !bankedFor.error ? bankedFor.courses
+    : null;
+  const catalogueStatus = rawCatalogueStatus !== 'ready' ? rawCatalogueStatus
+    : bankedFor?.error ? 'error'
+    : !bankedCourses ? 'loading'
+    : 'ready';
   const { progress, recordReviews } = useProgress(REVIEW_STORAGE_KEY);
 
   // null = not started; otherwise the queue in play.
@@ -32,11 +64,11 @@ export default function Review() {
   // Only MCQ items for now. Written questions and lecture-note flashcards need
   // their own session UI and are not yet emitting outcomes anywhere.
   const pool = useMemo(
-    () => collectReviewItems(catalogue?.courses ?? [], {
+    () => collectReviewItems(bankedCourses ?? [], {
       selectedCourses,
       kinds: [ITEM_KINDS.quiz],
     }),
-    [catalogue, selectedCourses],
+    [bankedCourses, selectedCourses],
   );
 
   // Memoised: `progress.items || {}` would be a fresh object every render, so

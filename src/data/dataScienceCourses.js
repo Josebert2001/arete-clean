@@ -1,6 +1,3 @@
-import { gst121Quiz } from './lectureNotes/gst121Quiz.js';
-import { cyb211Quiz } from './lectureNotes/cyb211Quiz.js';
-import { cos121Quiz } from './lectureNotes/cos121Quiz.js';
 // B.Sc. Data Science — University of Uyo, Faculty of Computing.
 //
 // Course structure (codes, titles, units, LH/PH, level, semester) is transcribed
@@ -34,8 +31,6 @@ import { cos121Quiz } from './lectureNotes/cos121Quiz.js';
 // same GST 121 whichever programme a student is enrolled on. Course prose
 // (description/topics/studyTips) stays department-specific; notes come from
 // the single copy in ./lectureNotes/ so a fix there reaches every department.
-import { ent221Quiz } from './lectureNotes/ent221Quiz.js';
-import { cos221ExamPrep } from './lectureNotes/cos221ExamPrep.js';
 
 export const courses = [
 
@@ -369,7 +364,7 @@ export const courses = [
     ],
     notesKey: 'gst121',
     // Shared practice bank for both catalogues.
-    quiz: gst121Quiz,
+    quizKey: 'gst121',
     // Chapters 1–2 are the only ones transcribed so far. Chapter 1's item 8 is
     // `partial` rather than `covers`: the chapter's reorientation strategies are
     // the 3Rs, indigenization and the NYSC, not the MAMSER/WAI/EFCC/ICPC ones
@@ -559,7 +554,7 @@ export const courses = [
     ],
     notesKey: 'cos121',
     // Shared practice bank for both catalogues.
-    quiz: cos121Quiz,
+    quizKey: 'cos121',
   },
   {
     code: 'UUY-DTS 121',
@@ -820,7 +815,7 @@ export const courses = [
     sharedMaterials: true,
     notesKey: 'cyb211',
     // Shared practice bank for both catalogues.
-    quiz: cyb211Quiz,
+    quizKey: 'cyb211',
     // Indices are positions in THIS outline. Note 1 (law, regulation, national
     // policy, GDPR) reaches items 8 and 9; note 2 (cryptography, RSA) covers
     // item 5 except digital signatures, and the CIA goals of item 1.
@@ -1066,7 +1061,7 @@ export const courses = [
     // Shared with Cybersecurity — see src/data/lectureNotes/ent221Quiz.js.
     // 367 questions across all 18 chapters; one bank for both catalogues
     // since it tests the shared lecture notes, not either outline.
-    quiz: ent221Quiz,
+    quizKey: 'ent221',
   },
   {
     code: 'MTH 223',
@@ -1157,7 +1152,7 @@ export const courses = [
       8: { covers: [7] },
       12: { covers: [8], partial: [6] },
     },
-    examPrep: cos221ExamPrep,
+    examPrepKey: 'cos221',
   },
   {
     code: 'CSC 223',

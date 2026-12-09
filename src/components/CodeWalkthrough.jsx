@@ -6,6 +6,7 @@ import RevealGate from './RevealGate';
 import RichText from './RichText';
 import MathText from './MathText';
 import { topicsWithCode } from '../utils/explainCode';
+import { practiceCountForTopic } from '../data/lectureNotes/banks.js';
 
 // The practicals, in order, with the code already explained.
 //
@@ -213,9 +214,9 @@ export default function CodeWalkthrough({ topics, course, explainReady, explanat
 
   // Questions are tied to a topic by the `source` string the bank already
   // carries ("Topic 10 · Practical 1 · Program Listing"), so nothing new has to
-  // be authored to link the two.
-  const examCountFor = (topic) =>
-    (course?.examPrep ?? []).filter((q) => String(q.source ?? '').startsWith(`Topic ${topic.number} ·`)).length;
+  // be authored to link the two. Counted from BANK_COUNTS, so the written bank
+  // is not downloaded just to print a number.
+  const examCountFor = (topic) => practiceCountForTopic(course, topic.number);
 
   return (
     <div>

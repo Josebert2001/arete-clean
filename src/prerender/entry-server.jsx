@@ -9,6 +9,7 @@ import AboutPreview from '../components/AboutPreview';
 import SecureBuildLanding, { SECUREBUILD_TITLE, SECUREBUILD_DESCRIPTION } from '../components/securebuild/SecureBuildLanding';
 import IncidentPlaybookView from '../components/securebuild/IncidentPlaybookView';
 import { INCIDENT_TITLE, INCIDENT_DESCRIPTION } from '../data/securebuild/incidentPlaybook';
+import PrerenderFrame from './PrerenderFrame';
 import { tracks, installHowToJsonLd } from '../data/installGuides';
 import { loadPublicNotes, glossaryJsonLd } from '../data/publicNotes';
 import {
@@ -212,7 +213,20 @@ export async function collectPages({ buildDate } = {}) {
     });
   }
 
+  // Every page goes out inside the app's navigation bar and footer, so the
+  // static copy looks like the page it turns into once the JavaScript runs.
+  for (const page of pages) page.html = inFrame(page.path, page.html);
   return pages;
+}
+
+// The pages above render to strings, so the frame is rendered once around a
+// placeholder and the page spliced in; React would escape a string child.
+const SLOT = 'PRERENDER_PAGE_SLOT';
+function inFrame(path, html) {
+  const framed = renderToStaticMarkup(<PrerenderFrame path={path}>{SLOT}</PrerenderFrame>);
+  const [before, after, extra] = framed.split(SLOT);
+  if (after === undefined || extra !== undefined) throw new Error(`prerender: frame slot not found exactly once for ${path}`);
+  return before + html + after;
 }
 
 // The markdown manifest answer engines fetch to learn a site's shape without

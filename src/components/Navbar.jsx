@@ -220,8 +220,12 @@ export default function Navbar() {
             </div>
             {/* Hidden between lg and xl: that is where the full link row first
                 appears and the tagline is what pushed it to wrap. */}
-            <div className="max-w-[12rem] truncate text-[11px] tracking-wide text-coffee-700 lg:max-xl:hidden xl:max-w-none">
-              {tagline}
+            {/* Hidden on phones too, where it was cut off mid-word ("Universi…")
+                and said nothing the page itself does not. */}
+            <div className="hidden sm:block">
+              <div className="max-w-[12rem] truncate text-[11px] tracking-wide text-coffee-700 lg:max-xl:hidden xl:max-w-none">
+                {tagline}
+              </div>
             </div>
           </div>
         </Link>

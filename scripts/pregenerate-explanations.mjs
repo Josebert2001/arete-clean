@@ -34,6 +34,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadNotesFor } from '../src/data/lectureNotes/index.js';
+import { loadBank } from '../src/data/lectureNotes/banks.js';
 import { courses } from '../src/data/courses.js';
 import { courses as dataScienceCourses } from '../src/data/dataScienceCourses.js';
 import { listingsInTopic, listingsInExamPrep } from '../src/utils/explainCode.js';
@@ -73,7 +74,7 @@ async function collectSources() {
     const key = course.notesKey || course.slug;
     const topics = await loadNotesFor(course);
     for (const topic of topics) add(key, listingsInTopic(topic));
-    add(key, listingsInExamPrep(course.examPrep));
+    add(key, listingsInExamPrep(await loadBank(course, 'examPrep')));
   }
 
   const sources = [...byKey.entries()].map(([key, bucket]) => ({

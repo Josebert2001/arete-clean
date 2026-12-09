@@ -14,6 +14,7 @@ import { useApiAvailability } from '../utils/apiClient';
 import { useExplanations } from './useExplanations';
 import { explainedKeyFor } from '../data/lectureNotes/explained';
 import { examItemId, gradeFromMarks, REVIEW_STORAGE_KEY } from '../utils/reviewSchedule';
+import { practiceTopicOf } from '../data/lectureNotes/banks.js';
 
 // Written-exam practice, as opposed to the MCQ `course.quiz` bank. Nothing
 // here is auto-scored against a correct option, because a written answer has
@@ -417,7 +418,11 @@ function RecallQuestion({ q, awarded, onAward }) {
   );
 }
 
-export default function CourseExamPrep({ course }) {
+// `focusTopic` ({ number, title }) is set when the student arrived from
+// "Practise this topic" at the end of a lecture-note topic: the picker then
+// opens with that topic's questions as the first, one-tap choice; every other
+// set is still listed under it.
+export default function CourseExamPrep({ course, focusTopic = null }) {
   const bank = useMemo(() => course.examPrep || [], [course.examPrep]);
   const { progress, setQuizScore } = useProgress(STORAGE_KEY);
   // Review scheduling keeps its own record — see REVIEW_STORAGE_KEY.
@@ -621,6 +626,10 @@ export default function CourseExamPrep({ course }) {
   }
 
   // ── Picker ────────────────────────────────────────────────────
+  // In bank order, which is topic order: the set reads the way the topic did.
+  const focusQuestions = focusTopic
+    ? bank.filter((q) => practiceTopicOf(q.source) === String(focusTopic.number))
+    : [];
   const longform = bank.filter((q) => q.type === 'longform');
   const recall = bank.filter((q) => q.type === 'recall');
   const codeQuestions = bank.filter(isCodeQuestion);
@@ -647,6 +656,29 @@ export default function CourseExamPrep({ course }) {
           </p>
         </div>
       </div>
+
+      {focusQuestions.length > 0 && !gate.blocked && (
+        <section
+          aria-label={`Questions on Topic ${focusTopic.number}`}
+          className="mb-6 rounded-xl border-2 border-rust/40 bg-rust/5 p-4 sm:p-5"
+        >
+          <p className="text-xs font-mono uppercase tracking-wider text-rust mb-1">
+            From the topic you just read
+          </p>
+          <p className="font-display font-bold text-ink mb-3">
+            Topic {focusTopic.number} · {focusTopic.title}
+          </p>
+          <div>
+            <button
+              type="button"
+              onClick={() => start(focusQuestions)}
+              className="btn-primary text-sm inline-flex items-center gap-1.5"
+            >
+              <Play size={13} /> Start · {focusQuestions.length} {focusQuestions.length === 1 ? 'question' : 'questions'}
+            </button>
+          </div>
+        </section>
+      )}
 
       {last && (
         <div className="flex items-center gap-3 mb-6 px-4 py-3 rounded-xl border border-coffee-200 bg-coffee-50">

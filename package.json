@@ -7,12 +7,13 @@
   "scripts": {
     "dev": "vite",
     "prebuild": "node scripts/validate-modules.mjs",
-    "build": "vite build && vite build --config vite.ssr.config.js && node scripts/prerender.mjs",
+    "build": "vite build && node scripts/check-precache.mjs && vite build --config vite.ssr.config.js && node scripts/prerender.mjs",
     "build:app": "vite build",
     "prerender": "vite build --config vite.ssr.config.js && node scripts/prerender.mjs",
     "preview": "vite preview",
     "validate": "node scripts/validate-modules.mjs",
     "gen:catalogue-seed": "node scripts/gen-catalogue-seed.mjs",
+    "gen:bank-counts": "node scripts/gen-bank-counts.mjs",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest"

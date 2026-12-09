@@ -10,7 +10,7 @@
 - Scope: the whole university, not one department. 29 of the 95 courses below are foundation courses taken across University of Uyo programmes rather than owned by any one department (a programme takes either GST 211/311 or GST 212/312, for instance, but every programme takes some of these): GST 111, MTH 111, PHY 111, PHY 117, COS 111, STA 111, UUY-CSC 111, UUY-CSC 112, GST 121, COS 121, MTH 121, PHY 121, PHY 128, GST 212, COS 211, ENT 221, COS 221, INS 224, GST 312, CSC 319, COS 411, ENT 321, GST 211, MTH 211, MTH 212, MTH 223, CSC 223, GST 311, INS 411. They are marked "foundation course" in the listing.
 - Departments with a fully authored catalogue: Cybersecurity, Data Science. A student in any other department signs up in foundation mode and gets those shared courses plus all four programming tracks; more catalogues are authored as students from those departments sign up.
 - Access: course outlines, textbooks and study tips are public. Lecture notes, question banks, the AI tutor and progress tracking need a free account (email code, no password).
-- Last generated: 2026-12-05
+- Last generated: 2026-12-09
 
 
 ## 100 Level
@@ -2393,6 +2393,35 @@ Systematic methods for identifying, analysing, and treating cybersecurity risks.
 - Risk registers are a practical exam task — practise building one for a sample organisation
 - BCP and DR are distinct: BCP keeps the business running, DR recovers IT systems — know the difference
 
+**Lecture notes** (7 transcribed topics; full text needs a free account)
+
+1. Introduction to cybersecurity risk management
+2. Risk management overview
+3. Cybersecurity risk assessment: steps 1–6
+4. Risk determination and documentation: steps 7–9
+5. Cybersecurity risk mitigation
+6. Evaluation and assessment
+7. Integrated application and practical exercises
+
+**Key concepts**
+
+- **Confidentiality** — Information is accessible only to authorised persons or systems.
+- **Integrity** — Information and systems remain accurate, complete and protected from unauthorised alteration.
+- **Availability** — Information and services are accessible when required.
+- **Accountability** — Actions can be traced to the responsible user, process or system.
+- **Assurance** — There is justified confidence that security measures operate as intended.
+- **Residual risk** — Residual risk is the risk that remains after safeguards have been implemented. Controls may reduce risk without eliminating it. Management should understand and explicitly decide whether the remaining risk is acceptable, whether additional treatment is required, or whether the activity should be changed or stopped.
+- **Asset** — An item, resource or information of value to an organisation.
+- **Control / safeguard** — A measure used to reduce risk or protect a system.
+- **Impact** — The magnitude of harm resulting from a security event.
+- **Likelihood** — The assessed chance that a threat event will occur or exploit a vulnerability.
+- **Risk assessment** — The process of identifying, analysing and evaluating risks.
+- **Risk mitigation** — Actions taken to reduce risk to an acceptable level.
+- **Risk register** — A record of identified risks, ratings, owners and treatment actions.
+- **SDLC** — System development life cycle: the stages through which a system is planned, built, implemented, operated and retired.
+- **Threat-source** — A circumstance or event with the potential to cause harm.
+- **Vulnerability** — A weakness that may be exploited or accidentally triggered.
+
 ### DTS 312 — Big Data Computing
 
 - URL: https://www.aretecyb.tech/courses/dts-312
@@ -2586,6 +2615,20 @@ The formal models that underpin access control and multi-level security: Bell-La
 - Draw the lattice for MLS/LBAC by hand — visualising the ordering makes the model click
 - Link RBAC and MAC back to UUY-CYB 122 and UUY-CYB 221, where these controls are applied practically
 - Memorise which model addresses which property (confidentiality, integrity, or conflict of interest) — a common exam table
+
+**Lecture notes** (2 transcribed topics; full text needs a free account)
+
+1. The Brewer and Nash (Chinese Wall) model
+2. The Brewer and Nash model explained further
+
+**Key concepts**
+
+- **Brewer and Nash model (Chinese Wall model)** — A security model designed to prevent conflict of interest by enforcing access control based on the user's previous actions.
+- **Conflict of interest classes (COIs)** — Groups of datasets that are in conflict with each other. E.g. in a financial context, if datasets belong to competing companies, the companies will be in the same conflict of interest class.
+- **Company datasets (CDs)** — Specific datasets within each conflict of interest class. Each dataset contains information about a particular company.
+- **Access restriction** — The model restricts access based on the user's previous accesses. If a user has access to a dataset in a particular conflict of interest class, they are restricted from accessing other datasets in the same class.
+- **Subject** — The user or process asking for access, such as a consultant or an analyst.
+- **Sanitized (public) information** — Data with the sensitive details removed, such as published annual reports. Anyone may read it, because it cannot create a conflict. It is part of the original model, though the class notes do not mention it.
 
 ### UUY-CYB 315 — Lab for Cyber Attacks and Vulnerability Testing
 

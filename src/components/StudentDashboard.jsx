@@ -95,6 +95,34 @@ export default function StudentDashboard() {
       ? findDepartmentByName(profile?.department_other)
       : null;
 
+  // Reading counted straight off the progress blob — no denominators, because
+  // knowing how many topics a course *has* means loading its note chunk, and
+  // the dashboard must not pull course data for a one-line stat (same reason
+  // ReviewDueCard avoids useCatalogue).
+  //
+  // Placed straight under "Continue", above the coding tracks: most students
+  // open Areté for their lecture notes, and in the right column it landed
+  // below all four tracks on a phone's single column.
+  const coursesCard = (
+    <Link
+      to={level ? `/courses?level=${level}` : '/courses'}
+      className="flex items-center gap-3 bg-paper border border-coffee-200 rounded-2xl p-5 hover:border-coffee-400 transition-colors group"
+    >
+      <div className="w-9 h-9 rounded-xl bg-moss/15 flex items-center justify-center shrink-0">
+        <GraduationCap size={17} className="text-moss" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="font-semibold text-ink text-sm">{level ? `Your ${level}L courses` : 'Your courses'}</p>
+        <p className="text-xs text-coffee-600">
+          {topicsRead > 0
+            ? `${topicsRead} lecture-note topic${topicsRead === 1 ? '' : 's'} read across ${coursesRead} course${coursesRead === 1 ? '' : 's'}`
+            : 'Outlines, lecture notes, and exam tips'}
+        </p>
+      </div>
+      <ArrowRight size={15} className="text-coffee-400 group-hover:text-ink transition-colors shrink-0" />
+    </Link>
+  );
+
   return (
     <div className="max-w-6xl mx-auto px-6 py-10">
 
@@ -142,7 +170,7 @@ export default function StudentDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-up" style={{ animationDelay: '80ms' }}>
 
-        {/* ── Left column: continue + tracks ── */}
+        {/* ── Left column: continue, courses, tracks ── */}
         <div className="lg:col-span-2 space-y-6">
           {showGettingStarted && (
             <GettingStartedCard
@@ -168,6 +196,8 @@ export default function StudentDashboard() {
               </div>
             </Link>
           )}
+
+          {coursesCard}
 
           <div className="bg-paper border border-coffee-200 rounded-2xl p-6">
             <h2 className="display-heading text-2xl text-ink mb-5">Your tracks</h2>
@@ -199,35 +229,13 @@ export default function StudentDashboard() {
           </div>
         </div>
 
-        {/* ── Right column: anything due for review, then the student's courses.
-            The tools that used to be listed here (Tutor, Planner, Cheatsheet,
+        {/* ── Right column: anything due for review. (The courses card moved to
+            the left column, above the tracks.) The tools that used to be listed here (Tutor, Planner, Cheatsheet,
             Explainer) are one tap away in the nav and Code Lab, and the daily
             challenge competed with "Continue" for the same job — one clear
             next step reads better than three. ── */}
         <div className="space-y-6">
           <ReviewDueCard />
-
-          {/* Reading counted straight off the progress blob — no denominators,
-              because knowing how many topics a course *has* means loading its
-              note chunk, and the dashboard must not pull course data for a
-              one-line stat (same reason ReviewDueCard avoids useCatalogue). */}
-          <Link
-            to={level ? `/courses?level=${level}` : '/courses'}
-            className="flex items-center gap-3 bg-paper border border-coffee-200 rounded-2xl p-5 hover:border-coffee-400 transition-colors group"
-          >
-            <div className="w-9 h-9 rounded-xl bg-moss/15 flex items-center justify-center shrink-0">
-              <GraduationCap size={17} className="text-moss" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-ink text-sm">{level ? `Your ${level}L courses` : 'Your courses'}</p>
-              <p className="text-xs text-coffee-600">
-                {topicsRead > 0
-                  ? `${topicsRead} lecture-note topic${topicsRead === 1 ? '' : 's'} read across ${coursesRead} course${coursesRead === 1 ? '' : 's'}`
-                  : 'Outlines, lecture notes, and exam tips'}
-              </p>
-            </div>
-            <ArrowRight size={15} className="text-coffee-400 group-hover:text-ink transition-colors shrink-0" />
-          </Link>
         </div>
 
       </div>
