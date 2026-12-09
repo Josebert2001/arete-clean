@@ -114,6 +114,12 @@ body {
 }
 
 /* Paper texture overlay */
+/* Prerendered markup that is not for this visitor or this URL — see
+   public/theme-init.js, which sets the class before first paint. */
+.skip-prerender [data-prerender] {
+  display: none;
+}
+
 .paper-texture {
   position: relative;
 }
@@ -157,10 +163,16 @@ body {
  * `text-left`: utilities are emitted after this components layer, so they win.
  */
 @layer components {
-  .text-reading,
-  .text-reading-sm,
-  .prose-justify {
-    text-align: justify;
+  /* From 768px up only. On a phone column (~330px) justification stretches
+     the gaps between words until a line reads "the   class   sessions", which
+     is harder to read than a ragged edge — and phones are where most students
+     read the notes. */
+  @media (min-width: 768px) {
+    .text-reading,
+    .text-reading-sm,
+    .prose-justify {
+      text-align: justify;
+    }
   }
 
   /*
@@ -391,4 +403,20 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/*
+ * Matches from "Search these notes" (utils/noteSearch.js). Drawn with the CSS
+ * Custom Highlight API, so the notes' DOM is never rewritten; browsers without
+ * it simply show no highlight. Reads the palette variable, so dark mode follows.
+ */
+::highlight(note-search) {
+  background-color: rgb(var(--ember-500) / 0.35);
+}
+
+/* "Search these notes" draws its own clear button; hide the browser's. */
+.search-plain::-webkit-search-cancel-button,
+.search-plain::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
 }

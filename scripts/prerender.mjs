@@ -98,6 +98,16 @@ function buildPage(shell, page) {
   const blocks = (page.jsonLd || []).map(jsonLdBlock).join('');
   html = html.replace('</head>', `${blocks}</head>`);
 
+  // Which URL this markup was written for. public/theme-init.js compares it
+  // with the address bar before first paint and hides the page body when they
+  // differ — dist/index.html (this file for "/") is also what Vercel serves
+  // for every route without a file of its own, and without the check a cold
+  // load of /lab or /premium showed the home page until the JavaScript ran.
+  if (!/<html lang="en">/.test(html)) {
+    throw new Error('prerender: <html lang="en"> not found in dist/index.html');
+  }
+  html = html.replace('<html lang="en">', `<html lang="en" data-prerendered="${escapeAttr(page.path)}">`);
+
   if (!html.includes('<div id="root"></div>')) {
     throw new Error('prerender: <div id="root"></div> not found in dist/index.html');
   }

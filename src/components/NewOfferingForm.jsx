@@ -123,13 +123,17 @@ export default function NewOfferingForm({ onCreated, scope = null }) {
               <input id="offering-code" list="offering-code-options" value={code}
                 onChange={e => onCodeChange(e.target.value)}
                 placeholder="e.g. CYB 224" autoComplete="off" className={field} />
-              <datalist id="offering-code-options">
-                {suggestions.map(c => <option key={c.slug} value={c.code}>{c.title}</option>)}
-              </datalist>
               {code && <p className="mt-1 text-xs text-coffee-700">Code to save: {normalizeCourseCode(code) ?? 'Invalid course code'}</p>}
             </>
           )}
         </label>
+        {/* Outside the label: inside it, every suggestion's title became part
+            of the field's label text once the catalogue loaded. */}
+        {!scope && (
+          <datalist id="offering-code-options">
+            {suggestions.map(c => <option key={c.slug} value={c.code}>{c.title}</option>)}
+          </datalist>
+        )}
         {scope && catalogueError && <p role="status" className="text-sm text-rust sm:col-span-2">Could not load your course catalogue. Try again later.</p>}
         <label className="block" htmlFor="offering-title">
           <span className="mb-1 block text-xs font-medium text-ink">Title <span className="text-coffee-500">(optional)</span></span>

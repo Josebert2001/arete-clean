@@ -1,27 +1,6 @@
-import { gst121Quiz } from './lectureNotes/gst121Quiz.js';
-import { cyb213Quiz } from './lectureNotes/cyb213Quiz.js';
-import { cyb211Quiz } from './lectureNotes/cyb211Quiz.js';
-import { cyb313Quiz } from './lectureNotes/cyb313Quiz.js';
-import { uuyCyb314Quiz } from './lectureNotes/uuyCyb314Quiz.js';
-import { sen211Quiz } from './lectureNotes/sen211Quiz.js';
-import { cos121Quiz } from './lectureNotes/cos121Quiz.js';
-import { cyb224Quiz } from './lectureNotes/cyb224Quiz.js';
-import { cyb222Quiz } from './lectureNotes/cyb222Quiz.js';
-import { uuyCyb222Quiz } from './lectureNotes/uuyCyb222Quiz.js';
 // Extension is required: scripts/validate-modules.mjs imports this file through
 // plain Node ESM, which does not do Vite's extensionless resolution.
-import { cyb121Quiz } from './lectureNotes/cyb121Quiz.js';
-import { cyb123Quiz } from './lectureNotes/cyb123Quiz.js';
-import { cyb122ExamPrep } from './lectureNotes/cyb122ExamPrep.js';
-import { cyb221ExamPrep } from './lectureNotes/cyb221ExamPrep.js';
-import { cyb224ExamPrep } from './lectureNotes/cyb224ExamPrep.js';
 import { cyb224Map } from './lectureNotes/cyb224Map.js';
-import { cyb221Quiz } from './lectureNotes/cyb221Quiz.js';
-import { cyb222ExamPrep } from './lectureNotes/cyb222ExamPrep.js';
-import { cybInnovationExamPrep } from './lectureNotes/cybInnovationExamPrep.js';
-import { cos221ExamPrep } from './lectureNotes/cos221ExamPrep.js';
-import { ins224ExamPrep } from './lectureNotes/ins224ExamPrep.js';
-import { ent221Quiz } from './lectureNotes/ent221Quiz.js';
 
 export const courses = [
 
@@ -354,7 +333,7 @@ export const courses = [
     // and the full 17-chapter table of contents.
     notesKey: 'gst121',
     // Shared practice bank for both catalogues.
-    quiz: gst121Quiz,
+    quizKey: 'gst121',
     // Chapters 1–2 are the only ones transcribed so far. Chapter 1 fully covers
     // the 3Rs and national orientation strategies, and touches the Civil War
     // and the indigenization/self-reliance material; Chapter 2 fully covers the
@@ -407,7 +386,7 @@ export const courses = [
     ],
     notesKey: 'cos121',
     // Shared practice bank for both catalogues.
-    quiz: cos121Quiz,
+    quizKey: 'cos121',
   },
   {
     code: 'MTH 121',
@@ -591,7 +570,7 @@ export const courses = [
     // CBT paper, so an MCQ bank rather than examPrep. Drawn note by note from
     // the guide — see src/data/lectureNotes/cyb121Quiz.js. It stops where the
     // guide stops: topics 6-8 are not examined by this bank.
-    quiz: cyb121Quiz,
+    quizKey: 'cyb121',
   },
   {
     code: 'UUY-CYB 123',
@@ -633,7 +612,7 @@ export const courses = [
     // CBT paper, so an MCQ bank rather than examPrep. Drawn note by note from
     // the manual — see src/data/lectureNotes/cyb123Quiz.js. It stops where the
     // notes stop: topic 7 (XSS/CSRF) is not examined by this bank.
-    quiz: cyb123Quiz,
+    quizKey: 'cyb123',
   },
   {
     code: 'UUY-CYB 122',
@@ -686,7 +665,7 @@ export const courses = [
     // Written-exam bank, not MCQ — this course is examined on paper. See
     // src/data/lectureNotes/cyb122ExamPrep.js for the question types and why
     // coverage is weighted towards the lectured sections.
-    examPrep: cyb122ExamPrep,
+    examPrepKey: 'cyb122',
   },
 
   // ═══════════════════════════════════════════════════════════════
@@ -801,7 +780,7 @@ export const courses = [
     sharedMaterials: true,
     notesKey: 'cyb211',
     // Shared practice bank for both catalogues.
-    quiz: cyb211Quiz,
+    quizKey: 'cyb211',
     // Note 1 (law, regulation, national policy, GDPR) covers item 7 and reaches
     // into 8 (privacy, impact) and 9 (ISO/IEC 27001). Note 2 (cryptography,
     // RSA) covers the cryptography half of item 4 and the CIA/authentication/
@@ -848,7 +827,7 @@ export const courses = [
     subject: 'cyb',
     notesKey: 'cyb213',
     // Practice drawn from the lecture notes.
-    quiz: cyb213Quiz,
+    quizKey: 'cyb213',
     // Not transcribed yet: international jurisdiction (item 7's second half)
     // and cyber law in Europe, the Americas and Asia (item 8).
     noteCoverage: {
@@ -903,7 +882,7 @@ export const courses = [
     subject: 'sen',
     notesKey: 'sen211',
     // Practice drawn from the lecture notes.
-    quiz: sen211Quiz,
+    quizKey: 'sen211',
     // Topic 1 covers outline item 1; topics 2–3 (SDLC, process models + CMMI)
     // cover part of item 2 — process metrics are not transcribed yet. Topics
     // 4–10 come from the typed course notes: requirements and design (item 3),
@@ -1109,7 +1088,7 @@ export const courses = [
     // Shared with Data Science — see src/data/lectureNotes/ent221Quiz.js.
     // 367 questions across all 18 chapters; one bank for both catalogues
     // since it tests the shared lecture notes, not either outline.
-    quiz: ent221Quiz,
+    quizKey: 'ent221',
   },
   {
     code: 'COS 221',
@@ -1163,7 +1142,7 @@ export const courses = [
       8: { covers: [7] },
       12: { covers: [8], partial: [6] },
     },
-    examPrep: cos221ExamPrep,
+    examPrepKey: 'cos221',
   },
   {
     code: 'INS 224',
@@ -1202,7 +1181,7 @@ export const courses = [
       'Relate everything to a real system you interact with (a bank app, university portal) to aid understanding',
     ],
     notesKey: 'ins224',
-    examPrep: ins224ExamPrep,
+    examPrepKey: 'ins224',
   },
   {
     code: 'CYB 224',
@@ -1282,12 +1261,12 @@ export const courses = [
     // the figures visualise tables the handout prints as text, and their captions
     // say so.
     notesKey: 'cyb224',
-    quiz: cyb224Quiz,
+    quizKey: 'cyb224',
     // Written-exam bank alongside the MCQ bank above. The workbook's own
     // activities are written ones — "define", "differentiate between", "with the
     // aid of a diagram", "state the steps" — so the course needs both forms.
     // See src/data/lectureNotes/cyb224ExamPrep.js.
-    examPrep: cyb224ExamPrep,
+    examPrepKey: 'cyb224',
     // How the 26 topics relate to each other. The notes come from three sources
     // and no algorithm is taught in one place, so each topic needs to say what
     // completes it. See src/data/lectureNotes/cyb224Map.js.
@@ -1328,11 +1307,11 @@ export const courses = [
       'For exam essays, structure answers around: what the technology is, its security benefit, and its risk',
     ],
     notesKey: 'cyb222',
-    quiz: cyb222Quiz,
+    quizKey: 'cyb222',
     // Written-exam bank — the group research topics rewritten as define /
     // list-and-explain / differentiate questions. See
     // src/data/lectureNotes/cybInnovationExamPrep.js.
-    examPrep: cybInnovationExamPrep,
+    examPrepKey: 'cybInnovation',
   },
   {
     code: 'UUY-CYB 221',
@@ -1371,11 +1350,11 @@ export const courses = [
     // Transcribed from the departmental Laboratory Manual — see
     // src/data/lectureNotes/cyb221.js for provenance and the coverage mapping.
     notesKey: 'cyb221',
-    quiz: cyb221Quiz,
+    quizKey: 'cyb221',
     // Written-exam bank alongside the MCQ one — the manual's own questions are
     // "define", "list and explain any five", "with the aid of a diagram". See
     // src/data/lectureNotes/cyb221ExamPrep.js.
-    examPrep: cyb221ExamPrep,
+    examPrepKey: 'cyb221',
   },
   {
     code: 'UUY-CYB 222',
@@ -1434,12 +1413,12 @@ export const courses = [
     // beside the other risk material, and the single Key Takeaways list was
     // rewritten as one per topic.
     notesKey: 'uuyCyb222',
-    quiz: uuyCyb222Quiz,
+    quizKey: 'uuyCyb222',
     // This course is examined on paper, not by CBT, so the written bank is the
     // one that matches the exam — the MCQs above stay as low-stakes recall
     // practice. See src/data/lectureNotes/cyb222ExamPrep.js for why the two
     // banks are kept separate.
-    examPrep: cyb222ExamPrep,
+    examPrepKey: 'cyb222',
   },
 
   // ═══════════════════════════════════════════════════════════════
@@ -1649,7 +1628,7 @@ export const courses = [
     // continuity (8), ISO 27000/PDCA (9) and forensics/legal drivers (10)
     // are not covered yet.
     notesKey: 'cyb313',
-    quiz: cyb313Quiz,
+    quizKey: 'cyb313',
     noteCoverage: {
       1: { partial: [1, 2] },          // risk, assets, security goals
       2: { partial: [1, 2, 7] },       // processes, SDLC, roles, challenges
@@ -1698,7 +1677,7 @@ export const courses = [
     // for provenance. Both notes reach only the Brewer-Nash half of outline
     // item 3; Clark-Wilson is not covered yet.
     notesKey: 'uuyCyb314',
-    quiz: uuyCyb314Quiz,
+    quizKey: 'uuyCyb314',
     noteCoverage: {
       1: { partial: [3] },             // class notes
       2: { partial: [3] },             // added explanations

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, Search, Lightbulb, CheckCircle2, Sparkles, FileText, GraduationCap, PenLine, Terminal } from 'lucide-react';
 import { useCatalogue } from '../data/useCatalogue';
@@ -12,11 +12,15 @@ import { topicsWithCode } from '../utils/explainCode';
 import { useLectureNotes } from '../components/useLectureNotes';
 import { noteTopicCount } from '../data/lectureNotes/index.js';
 import { useReadingProgress } from '../components/useReadingProgress';
+import { quizCount, examPrepCount, practiceCountForTopic } from '../data/lectureNotes/banks.js';
+import { useCourseBank } from '../components/useCourseBank';
 import CourseQuiz from '../components/CourseQuiz';
 import CourseExamPrep from '../components/CourseExamPrep';
 import CourseMaterials from '../components/CourseMaterials';
 import ClassNotes from '../components/ClassNotes';
 import CourseAIChat from '../components/CourseAIChat';
+import SaveOfflineButton from '../components/SaveOfflineButton';
+import NoNotesYet from '../components/NoNotesYet';
 import ExplainSelection from '../components/ExplainSelection';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { usePageTitle } from '../utils/usePageTitle';
@@ -37,8 +41,8 @@ function getStoredTabMap() {
 function getStoredTab(slug, course) {
   const stored = getStoredTabMap()[slug];
   const hasNotes = noteTopicCount(course) > 0;
-  const hasQuiz = course?.quiz?.length > 0;
-  const hasExamPrep = course?.examPrep?.length > 0;
+  const hasQuiz = quizCount(course) > 0;
+  const hasExamPrep = examPrepCount(course) > 0;
   if (stored === 'notes' && hasNotes) return 'notes';
   // Whether this course actually has listings is only knowable once the notes
   // chunk has loaded, so hasNotes is the closest test available here. The tab
@@ -116,15 +120,49 @@ function ViewSwitch({ label, value, onChange, options }) {
   );
 }
 
+// Shown while a question bank's chunk downloads, or if it fails to.
+function BankLoading({ status, what }) {
+  if (status === 'error') {
+    return (
+      <div role="alert" className="py-10 text-center">
+        <p className="font-display font-bold text-ink mb-1">Couldn&apos;t load {what}</p>
+        <p className="text-sm text-coffee-600 mb-5">
+          They download separately from the rest of the page. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-coffee-300 px-4 py-2 text-sm font-medium text-coffee-700 transition-colors hover:border-ink hover:text-ink"
+        >
+          Reload
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div role="status" className="space-y-3 animate-pulse">
+      <span className="sr-only">Loading {what}…</span>
+      {[0, 1, 2].map((i) => <div key={i} className="h-14 rounded-xl bg-coffee-100" />)}
+    </div>
+  );
+}
+
 export default function CourseDetail() {
   const { slug } = useParams();
   const { catalogue, department, status } = useCatalogue();
   const course = catalogue?.getCourseBySlug(slug);
   const [activeTab, setActiveTabState] = useState('resources');
+  // Set by "Practise this topic" at the end of a lecture-note topic: Written
+  // practice then opens on that topic's questions. Any other way of reaching
+  // a view clears it, so the focus never outlives the jump that set it.
+  const [practiceTopic, setPracticeTopic] = useState(null);
+  const tabBarRef = useRef(null);
+  const chatRef = useRef(null);
 
   const setActiveTab = (tab) => {
     setActiveTabState(tab);
     setStoredTab(slug, tab);
+    setPracticeTopic(null);
   };
 
   // Apply the remembered tab once real course data is available for this slug
@@ -134,6 +172,7 @@ export default function CourseDetail() {
   if (course && resolvedFor !== slug) {
     setResolvedFor(slug);
     setActiveTabState(getStoredTab(slug, course));
+    setPracticeTopic(null);
   }
 
   usePageTitle(course ? `${course.code} — ${course.title}` : 'Course not found');
@@ -158,6 +197,20 @@ export default function CourseDetail() {
   const codeTopics = topicsWithCode(lectureNotes);
   const explanations = useExplanations(explainedKeyFor(course));
   const explainStatus = useApiAvailability(codeTopics.length > 0 ? '/api/explainer' : null);
+
+  // The question banks are their own chunks (data/lectureNotes/banks.js) and
+  // are fetched only when their view is opened: a student who came to read
+  // the notes downloads none of them.
+  const quizBank = useCourseBank(course, 'quiz', activeTab === 'quiz');
+  const examBank = useCourseBank(course, 'examPrep', activeTab === 'exam');
+  const quizCourse = useMemo(
+    () => (course && quizBank.status === 'ready' ? { ...course, quiz: quizBank.bank } : null),
+    [course, quizBank.status, quizBank.bank],
+  );
+  const examCourse = useMemo(
+    () => (course && examBank.status === 'ready' ? { ...course, examPrep: examBank.bank } : null),
+    [course, examBank.status, examBank.bank],
+  );
 
   if (status === 'error') {
     return (
@@ -198,8 +251,18 @@ export default function CourseDetail() {
   const courseIndex = courses.findIndex(c => c.slug === slug);
   const prev = courseIndex > 0 ? courses[courseIndex - 1] : null;
   const next = courseIndex < courses.length - 1 ? courses[courseIndex + 1] : null;
-  const hasQuiz = course.quiz?.length > 0;
-  const hasExamPrep = course.examPrep?.length > 0;
+  const quizTotal = quizCount(course);
+  const examTotal = examPrepCount(course);
+  const hasQuiz = quizTotal > 0;
+  const hasExamPrep = examTotal > 0;
+
+  // End of a lecture-note topic → that topic's written questions.
+  const practiseTopic = (topic) => {
+    setActiveTab('exam');
+    setPracticeTopic({ number: String(topic.number), title: topic.title });
+    const bar = tabBarRef.current;
+    if (bar?.scrollIntoView) bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
 
   // A remembered view can outlive what it points at (a quiz since removed,
   // notes that turned out to carry no listings): fall back within reason.
@@ -232,7 +295,7 @@ export default function CourseDetail() {
       view: hasQuiz ? 'quiz' : 'exam',
       label: 'Practice',
       icon: GraduationCap,
-      badge: `${(course.quiz?.length || 0) + (course.examPrep?.length || 0)} Q`,
+      badge: `${quizTotal + examTotal} Q`,
     }] : []),
     { key: 'about', view: 'resources', label: 'About this course', icon: BookOpen },
   ];
@@ -261,7 +324,7 @@ export default function CourseDetail() {
   });
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-12">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
 
       <Breadcrumbs items={[
         { label: 'Home', to: '/' },
@@ -270,7 +333,7 @@ export default function CourseDetail() {
       ]} />
 
       {/* Hero */}
-      <div className="mb-12">
+      <div className="mb-8 sm:mb-12">
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <span className={`px-3 py-1.5 rounded-lg text-sm font-mono font-bold ${style.codeBg} ${style.codeText}`}>
             {course.code}
@@ -278,23 +341,20 @@ export default function CourseDetail() {
           <span className="text-xs font-mono text-coffee-700 px-2.5 py-1 bg-coffee-100 rounded-full">
             {course.level}L · Semester {course.semester} · {course.units} units
           </span>
-          {course.hasInteractiveModules ? (
+          {/* "Study resources" used to fill this slot on every other course —
+              a label that told the student nothing they could act on. */}
+          {course.hasInteractiveModules && (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 bg-moss/15 text-moss rounded-full">
               <Sparkles size={11} />
               Interactive track
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 bg-coffee-100 text-coffee-600 rounded-full">
-              <BookOpen size={11} />
-              Study resources
-            </span>
           )}
         </div>
 
-        <h1 className="display-heading text-4xl sm:text-5xl text-ink mb-4 leading-tight">
+        <h1 className="display-heading text-3xl sm:text-5xl text-ink mb-3 sm:mb-4 leading-tight">
           {course.title}
         </h1>
-        <p className="text-lg text-coffee-700 max-w-3xl leading-relaxed">{course.description}</p>
+        <p className="text-base sm:text-lg text-coffee-700 max-w-3xl leading-relaxed">{course.description}</p>
         {course.contentReview && <p className="mt-2 text-xs text-coffee-600">Maintained by {course.contentReview.owner} · last reviewed {course.contentReview.reviewed}</p>}
       </div>
 
@@ -327,7 +387,7 @@ export default function CourseDetail() {
       {/* Tab bar — Learn · Practice · About this course. A course with nothing
           but an outline shows no bar at all: one tab is a heading, not a choice. */}
       {tabs.length > 1 && (
-        <div className="flex gap-2 mb-6 border-b border-coffee-200 pb-0 overflow-x-auto no-scrollbar">
+        <div ref={tabBarRef} className="scroll-mt-20 flex gap-2 mb-6 border-b border-coffee-200 pb-0 overflow-x-auto no-scrollbar">
           {tabs.map(({ key, view, label, icon: Icon, badge }) => {
             const active = activeGroup === key;
             return (
@@ -373,15 +433,18 @@ export default function CourseDetail() {
           value={activeTab}
           onChange={setActiveTab}
           options={[
-            { value: 'quiz', label: `Multiple choice · ${course.quiz.length}`, icon: GraduationCap },
-            { value: 'exam', label: `Written · ${course.examPrep.length}`, icon: PenLine },
+            { value: 'quiz', label: `Multiple choice · ${quizTotal}`, icon: GraduationCap },
+            { value: 'exam', label: `Written · ${examTotal}`, icon: PenLine },
           ]}
         />
       )}
 
       {/* Learn → All topics */}
+      {/* No card around the notes on a phone: each topic is already its own
+          card, and the outer one's border and padding took ~50px from a column
+          that is only ~360px wide to begin with. */}
       {activeGroup === 'learn' && !showWalkthrough && !(activeTab === 'walkthrough' && notesStatus === 'loading') && (
-        <div className="bg-paper border border-coffee-200 rounded-2xl p-6 sm:p-8 mb-8">
+        <div className="sm:bg-paper sm:border sm:border-coffee-200 sm:rounded-2xl sm:p-8 mb-8">
           {notesStatus === 'loading' && (
             <div role="status" className="space-y-3 animate-pulse">
               <span className="sr-only">Loading lecture notes…</span>
@@ -412,6 +475,8 @@ export default function CourseDetail() {
                 reading={reading}
                 notesKey={explainedKeyFor(course)}
                 map={course.noteMap}
+                practiceCountFor={hasExamPrep ? (topic) => practiceCountForTopic(course, topic.number) : undefined}
+                onPractise={hasExamPrep ? practiseTopic : undefined}
               />
             </ExplainSelection>
           )}
@@ -445,20 +510,37 @@ export default function CourseDetail() {
       {/* Practice → Multiple choice */}
       {activeTab === 'quiz' && hasQuiz && (
         <div className="bg-paper border border-coffee-200 rounded-2xl p-6 sm:p-8 mb-8">
-          <CourseQuiz course={course} />
+          {quizCourse
+            ? <CourseQuiz course={quizCourse} />
+            : <BankLoading status={quizBank.status} what="the practice questions" />}
         </div>
       )}
 
       {/* Practice → Written */}
       {activeTab === 'exam' && hasExamPrep && (
         <div className="bg-paper border border-coffee-200 rounded-2xl p-6 sm:p-8 mb-8">
-          <CourseExamPrep course={course} />
+          {examCourse
+            ? (
+<CourseExamPrep course={examCourse} focusTopic={practiceTopic} />
+            )
+            : <BankLoading status={examBank.status} what="the written questions" />}
         </div>
       )}
 
       {/* About this course: outline and resources, then students' uploads */}
       {activeGroup === 'about' && (
       <>
+      {!hasNotes && (
+        <NoNotesYet
+          key={slug}
+          course={course}
+          onAskTutor={() => {
+            const chat = chatRef.current;
+            if (chat?.scrollIntoView) chat.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            chat?.querySelector('button')?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       {!hasNotes && classNotes}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
@@ -594,9 +676,11 @@ export default function CourseDetail() {
       )}
 
       {/* AI course assistant */}
-      <div className="mt-10">
+      <div ref={chatRef} className="mt-10 scroll-mt-24">
         <CourseAIChat course={course} />
       </div>
+
+      {(hasNotes || hasQuiz || hasExamPrep) && <SaveOfflineButton key={slug} course={course} />}
 
       {/* Bottom nav */}
       <div className="mt-12 pt-8 border-t border-coffee-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

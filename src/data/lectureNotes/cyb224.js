@@ -5,7 +5,7 @@ export const cyb224LectureNotes = [
         sections: [
           {
             type: 'note',
-            text: 'From the class sessions, not the printed workbook. The workbook itself starts at Concepts of Big Data Security (note 4).',
+            text: 'From the class sessions, not the printed workbook. The workbook itself starts at Concepts of Big Data Security (Topic 4).',
           },
           {
             type: 'definition',
@@ -34,7 +34,7 @@ export const cyb224LectureNotes = [
           },
           {
             type: 'note',
-            text: 'Do not confuse the 5Vs above with the 3Vs in note 4. These five describe big data itself. The workbook uses only the first three - Volume, Velocity and Variety - and uses them for a different purpose: to explain why traditional security controls fail at this scale. Both can be asked; read them together.',
+            text: 'Do not confuse the 5Vs above with the 3Vs in Topic 4. These five describe big data itself. The workbook uses only the first three - Volume, Velocity and Variety - and uses them for a different purpose: to explain why traditional security controls fail at this scale. Both can be asked; read them together.',
           },
         ],
       },
@@ -2598,7 +2598,7 @@ print(summary_df.to_string(index=False))`,
         sections: [
           {
             type: 'note',
-            text: 'Notes 23-26 are not from the printed workbook and not from a class session. The workbook covers the machine-learning half of this course; items 2, 4, 5 and 6 of the course outline — big data technology and adoption, the system and management view of security, the systems-design process and lifecycle security management, and basic policies and methodologies — were never handed out as notes. These four topics are written from that outline and from the two set texts and standard practice (ISO/IEC 27001, NIST SP 800-37 and the NIST Cybersecurity Framework), so that the outline is covered end to end. Where the lecturer later supplies wording of their own, it takes precedence over these four.',
+            text: 'Topics 23–26 are not from the printed workbook and not from a class session. The workbook covers the machine-learning half of this course; items 2, 4, 5 and 6 of the course outline — big data technology and adoption, the system and management view of security, the systems-design process and lifecycle security management, and basic policies and methodologies — were never handed out as notes. These four topics are written from that outline and from the two set texts and standard practice (ISO/IEC 27001, NIST SP 800-37 and the NIST Cybersecurity Framework), so that the outline is covered end to end. Where the lecturer later supplies wording of their own, it takes precedence over these four.',
           },
           {
             type: 'definition',
@@ -2659,7 +2659,7 @@ print(summary_df.to_string(index=False))`,
             heading: '23.5 The Six Areas a Security Programme Manages',
             items: [
               { term: 'Planning', def: 'Strategic, tactical and operational planning for security, aligned to the organisation’s own plans.' },
-              { term: 'Policy', def: 'The written rules that state what is required, permitted and forbidden — see note 25.' },
+              { term: 'Policy', def: 'The written rules that state what is required, permitted and forbidden — see Topic 25.' },
               { term: 'Programs', def: 'The ongoing security activities that are not projects: awareness training, risk management, business continuity.' },
               { term: 'Protection', def: 'The controls themselves — technical, administrative and physical — selected through risk management.' },
               { term: 'People', def: 'Staffing the security function, and managing everyone else: screening, training, separation of duties, and revoking access on exit.' },
@@ -2679,7 +2679,7 @@ print(summary_df.to_string(index=False))`,
           },
           {
             type: 'note',
-            text: 'Note 4 gives the technical answer to the same problem — the four pillars of big data security. Read this topic for what management is trying to achieve, and note 4 for the controls that achieve it.',
+            text: 'Topic 4 gives the technical answer to the same problem — the four pillars of big data security. Read this topic for what management is trying to achieve, and Topic 4 for the controls that achieve it.',
           },
         ],
       },
@@ -2702,7 +2702,7 @@ print(summary_df.to_string(index=False))`,
             items: [
               { term: '1. Requirements definition', def: 'Establish what has to be protected and to what standard. Identify the assets, their owners and their classification, and capture the legal, regulatory and contractual obligations that apply. The output is a set of stated security requirements, not a list of products.' },
               { term: '2. Risk assessment', def: 'Identify the threats to those assets and the vulnerabilities they could exploit, then estimate the likelihood and impact of each. This produces the ranked risk register that justifies everything spent in the later stages.' },
-              { term: '3. Security architecture and design', def: 'Decide the structure of the protection: trust boundaries, where data is encrypted, how identity flows, where the monitoring points sit. This is where the design principles of note 25 — least privilege, defence in depth, fail-safe defaults — are applied.' },
+              { term: '3. Security architecture and design', def: 'Decide the structure of the protection: trust boundaries, where data is encrypted, how identity flows, where the monitoring points sit. This is where the design principles of Topic 25 — least privilege, defence in depth, fail-safe defaults — are applied.' },
               { term: '4. Control selection', def: 'Choose the specific technical, administrative and physical countermeasures that meet each requirement, and decide for each remaining risk whether it is mitigated, transferred, avoided or accepted.' },
               { term: '5. Implementation', def: 'Build and configure the controls, following secure development and secure configuration standards. Controls are documented here so that the people who operate them later know what they are for.' },
               { term: '6. Verification and validation', def: 'Test that the controls work and that they meet the stated requirements — code review, configuration audit, vulnerability scanning and penetration testing. Verification asks "was it built right"; validation asks "was the right thing built".' },
@@ -2777,7 +2777,7 @@ print(summary_df.to_string(index=False))`,
           },
           {
             type: 'note',
-            text: 'The phrase "lifecycle security management" in the course outline means exactly this: security applied at every stage through which data passes, rather than at one boundary. It is the management-side statement of the same idea note 4 states technically — that big data must be protected at all stages because it is constantly in motion.',
+            text: 'The phrase "lifecycle security management" in the course outline means exactly this: security applied at every stage through which data passes, rather than at one boundary. It is the management-side statement of the same idea Topic 4 states technically — that big data must be protected at all stages because it is constantly in motion.',
           },
         ],
       },
@@ -2861,7 +2861,7 @@ print(summary_df.to_string(index=False))`,
           {
             type: 'termlist',
             items: [
-              { term: 'ISO/IEC 27001 and 27002', def: '27001 specifies the requirements for an information security management system, run on the Plan-Do-Check-Act cycle of note 24, and is the standard organisations are certified against. 27002 is the companion code of practice giving the control objectives and controls themselves.' },
+              { term: 'ISO/IEC 27001 and 27002', def: '27001 specifies the requirements for an information security management system, run on the Plan-Do-Check-Act cycle of Topic 24, and is the standard organisations are certified against. 27002 is the companion code of practice giving the control objectives and controls themselves.' },
               { term: 'NIST Cybersecurity Framework', def: 'Organises security around the five functions Identify, Protect, Detect, Respond and Recover, with implementation tiers describing how mature the practice is. Widely used as a common language between technical and executive staff.' },
               { term: 'NIST SP 800-53 and SP 800-37', def: '800-53 is a catalogue of security and privacy controls; 800-37 is the Risk Management Framework that selects, implements, assesses, authorises and monitors them across a system’s life.' },
               { term: 'COBIT', def: 'An IT governance framework. Broader than security alone, it aligns IT objectives, including security, with business objectives and is the usual vehicle when the audit function drives the programme.' },
@@ -2912,7 +2912,7 @@ print(summary_df.to_string(index=False))`,
           {
             type: 'definition',
             heading: '26.1 The Big Data Life Cycle',
-            text: 'The big data life cycle is the sequence of stages through which data passes from the moment it is generated to the moment it is destroyed. Each stage transforms the data, and each stage has its own security exposure — which is why note 4 insists data must be protected at all stages rather than at a single boundary.',
+            text: 'The big data life cycle is the sequence of stages through which data passes from the moment it is generated to the moment it is destroyed. Each stage transforms the data, and each stage has its own security exposure — which is why Topic 4 insists data must be protected at all stages rather than at a single boundary.',
           },
           {
             type: 'termlist',
@@ -2958,7 +2958,7 @@ print(summary_df.to_string(index=False))`,
           },
           {
             type: 'note',
-            text: 'Note 2 gives the same technologies split a different way — Kafka, Storm and Flink as operational big data, Spark and BI tools as analytical. That split is by what the data is for; this one is by where the tool sits in the stack. Both can be asked.',
+            text: 'Topic 2 gives the same technologies split a different way — Kafka, Storm and Flink as operational big data, Spark and BI tools as analytical. That split is by what the data is for; this one is by where the tool sits in the stack. Both can be asked.',
           },
           {
             type: 'termlist',
@@ -3005,7 +3005,7 @@ print(summary_df.to_string(index=False))`,
             type: 'bullets',
             heading: '26.8 Barriers to Adoption',
             items: [
-              'Shortage of skills — the categories in note 3 are scarce and expensive, especially in combination.',
+              'Shortage of skills — the categories in Topic 3 are scarce and expensive, especially in combination.',
               'Cost of infrastructure and of the specialists to run it.',
               'Poor data quality, and data locked in departmental silos that will not join.',
               'Privacy, security and regulatory concerns, particularly where personal data crosses borders.',
