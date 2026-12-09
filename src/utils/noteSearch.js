@@ -17,9 +17,13 @@ const SKIP_KEYS = new Set([
 /** Every piece of text in a section, whatever its type. */
 export function sectionSearchText(section) {
   const parts = [];
+  // Prose marks inline code with backticks (MathText renders them as code), so
+  // the raw text of "`byte`, `short`" would not match a search for
+  // "byte, short" or show cleanly in a snippet. A code listing keeps its own.
+  const isCode = section?.type === 'code';
   const walk = (value, key) => {
     if (SKIP_KEYS.has(key)) return;
-    if (typeof value === 'string') parts.push(value);
+    if (typeof value === 'string') parts.push(isCode ? value : value.replace(/`/g, ''));
     else if (Array.isArray(value)) value.forEach((v) => walk(v));
     else if (value && typeof value === 'object') {
       for (const [k, v] of Object.entries(value)) walk(v, k);

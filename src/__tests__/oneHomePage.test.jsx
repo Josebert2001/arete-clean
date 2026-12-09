@@ -77,6 +77,11 @@ describe('the prerendered frame', () => {
     expect(root.querySelectorAll('a[href="/signin"]').length).toBeGreaterThan(0);
     for (const a of root.querySelectorAll('nav a[href="/signin"]')) expect(a.hasAttribute('data-prerender')).toBe(true);
     expect(root.querySelector('nav').hasAttribute('data-prerender')).toBe(false);
+    // The link row is the signed-out set with the active link fixed at build
+    // time: wrong for a signed-in student or another URL, so hideable too.
+    for (const a of root.querySelectorAll('nav a[href="/courses"], nav a[href="/lab"]')) expect(a.hasAttribute('data-prerender')).toBe(true);
+    expect(root.querySelector('nav a[href="/"] img')).not.toBeNull();
+    expect(root.querySelector('nav a[href="/"] img').closest('[data-prerender]')).toBeNull();
   });
 });
 

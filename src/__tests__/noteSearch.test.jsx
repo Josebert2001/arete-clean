@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import LectureNotes from '../components/LectureNotes';
 import { buildNoteSearchIndex, searchNotes, sectionSearchText } from '../utils/noteSearch';
-import { figurePathsIn, needsMaths, saveCourseOffline, savedAt } from '../utils/offlineCourse';
+import { figurePathsIn, isStillSaved, needsMaths, saveCourseOffline, savedAt, savedRecord } from '../utils/offlineCourse';
 
 vi.mock('../utils/apiClient', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -57,6 +57,12 @@ describe('searchNotes', () => {
     expect(sectionSearchText({ type: 'image', src: '/a.png', alt: 'Hadoop diagram' })).toBe('Hadoop diagram');
   });
 
+  it('searches inline code as plain words, but keeps a listing exactly as written', () => {
+    expect(sectionSearchText({ type: 'text', text: 'The types `byte`, `short` and `int`.' }))
+      .toBe('The types byte, short and int.');
+    expect(sectionSearchText({ type: 'code', code: 'echo `date`' })).toBe('echo `date`');
+  });
+
   it('matches a topic title on its own', () => {
     const found = searchNotes(index, 'storage');
     expect(found.results[0]).toMatchObject({ ti: 1, ii: null });
@@ -89,7 +95,22 @@ describe('Search these notes', () => {
 
 describe('offline course saving', () => {
   const realFetch = global.fetch;
-  afterEach(() => { global.fetch = realFetch; localStorage.clear(); });
+  const realCaches = global.caches;
+  // What the service worker's caches hold, by URL.
+  let cached;
+  beforeEach(() => {
+    cached = new Set();
+    global.caches = { match: vi.fn((url) => Promise.resolve(cached.has(url) ? {} : undefined)) };
+  });
+  afterEach(() => {
+    global.fetch = realFetch;
+    global.caches = realCaches;
+    localStorage.clear();
+    document.querySelectorAll('[data-test-script]').forEach((el) => el.remove());
+  });
+
+  // A fetch that the "service worker" answers and caches.
+  const cachingFetch = () => vi.fn((url) => { cached.add(url); return Promise.resolve({ ok: true, status: 200 }); });
 
   it('collects every figure path, however the note file built it', () => {
     expect(figurePathsIn([topics, [{ figure: { src: '/lecture-notes/y/q.png' } }]]).sort())
@@ -99,12 +120,23 @@ describe('offline course saving', () => {
     expect(needsMaths([{ text: 'no maths here' }])).toBe(false);
   });
 
-  it('fetches the figures and remembers the save', async () => {
-    global.fetch = vi.fn(() => Promise.resolve({ ok: true, status: 200 }));
+  it('fetches the figures and every script the page runs on, and remembers the save', async () => {
+    const script = document.createElement('link');
+    script.setAttribute('rel', 'modulepreload');
+    script.setAttribute('href', '/assets/courses-abc123.js');
+    script.setAttribute('data-test-script', '');
+    document.head.appendChild(script);
+
+    global.fetch = cachingFetch();
     const course = { slug: 'tst-101', code: 'TST 101', lectureNotes: topics };
     await expect(saveCourseOffline(course)).resolves.toEqual({ figures: 1 });
     expect(global.fetch).toHaveBeenCalledWith('/lecture-notes/x/fig.png');
+    // The catalogue chunk is fetched again even though the page already has it:
+    // import() would not have asked the network for it.
+    expect(global.fetch).toHaveBeenCalledWith('/assets/courses-abc123.js');
     expect(savedAt('tst-101')).toEqual(expect.any(Number));
+    expect(savedRecord('tst-101').urls).toEqual(expect.arrayContaining(['/lecture-notes/x/fig.png', '/assets/courses-abc123.js']));
+    await expect(isStillSaved('tst-101')).resolves.toBe(true);
   });
 
   it('does not claim a course is saved when a figure fails', async () => {
@@ -112,5 +144,27 @@ describe('offline course saving', () => {
     const course = { slug: 'tst-102', code: 'TST 102', lectureNotes: topics };
     await expect(saveCourseOffline(course)).rejects.toThrow(/404/);
     expect(savedAt('tst-102')).toBeNull();
+  });
+
+  it('does not claim a course is saved when the service worker did not cache it', async () => {
+    global.fetch = vi.fn(() => Promise.resolve({ ok: true, status: 200 }));
+    const course = { slug: 'tst-103', code: 'TST 103', lectureNotes: topics };
+    await expect(saveCourseOffline(course)).rejects.toThrow(/Not cached for offline use/);
+    expect(savedAt('tst-103')).toBeNull();
+  });
+
+  it('stops calling a course saved once a file is evicted, or after a new release', async () => {
+    global.fetch = cachingFetch();
+    const course = { slug: 'tst-104', code: 'TST 104', lectureNotes: topics };
+    await saveCourseOffline(course);
+
+    cached.delete('/lecture-notes/x/fig.png');
+    await expect(isStillSaved('tst-104')).resolves.toBe(false);
+
+    // A save made by another build: its chunk names may no longer exist.
+    const records = JSON.parse(localStorage.getItem('arete-offline-courses'));
+    records['tst-104'].build = '/assets/index-OLDBUILD.js';
+    localStorage.setItem('arete-offline-courses', JSON.stringify(records));
+    expect(savedAt('tst-104')).toBeNull();
   });
 });

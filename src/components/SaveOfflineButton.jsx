@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import * as Sentry from '@sentry/react';
 import { Download, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react';
-import { canSaveOffline, saveCourseOffline, savedAt } from '../utils/offlineCourse';
+import { canSaveOffline, isStillSaved, saveCourseOffline, savedRecord } from '../utils/offlineCourse';
 
 // One quiet line at the foot of a course page. The app no longer precaches
 // course content (see vite.config.js), so a student about to lose data —
@@ -8,8 +9,22 @@ import { canSaveOffline, saveCourseOffline, savedAt } from '../utils/offlineCour
 // they need here. Hidden where no service worker controls the page, because
 // there it would only pretend to save. Keyed by course slug by its parent.
 export default function SaveOfflineButton({ course }) {
-  const [state, setState] = useState(() => (savedAt(course.slug) ? 'saved' : 'idle'));
+  const [state, setState] = useState(() => (savedRecord(course.slug) ? 'saved' : 'idle'));
   const [figures, setFigures] = useState(null);
+
+  // "Saved" is a claim about the cache, not about the click: the browser can
+  // evict files to free space, and a new release renames them. Check the
+  // cache itself each time the page opens, and offer to save again if any
+  // file has gone.
+  useEffect(() => {
+    if (!canSaveOffline() || !savedRecord(course.slug)) return undefined;
+    let cancelled = false;
+    isStillSaved(course.slug).then(
+      (ok) => { if (!cancelled && !ok) setState((s) => (s === 'saved' ? 'idle' : s)); },
+      () => { if (!cancelled) setState((s) => (s === 'saved' ? 'idle' : s)); },
+    );
+    return () => { cancelled = true; };
+  }, [course.slug]);
 
   if (!canSaveOffline()) return null;
 
@@ -17,7 +32,10 @@ export default function SaveOfflineButton({ course }) {
     setState('saving');
     saveCourseOffline(course).then(
       (result) => { setFigures(result.figures); setState('saved'); },
-      () => setState('error'),
+      (error) => {
+        Sentry.captureException(error, { tags: { feature: 'save-offline' }, extra: { slug: course.slug } });
+        setState('error');
+      },
     );
   };
 

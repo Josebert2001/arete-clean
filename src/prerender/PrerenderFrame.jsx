@@ -15,8 +15,9 @@ import Footer from '../components/Footer';
 // the page body, the footer and the sign-in link are wrong for a visitor who is
 // signed in, and for any URL other than the one this file was written for
 // (dist/index.html is also the fallback Vercel serves for every route that has
-// no file of its own). The bar itself stays, so that visitor sees the app's
-// frame rather than a blank screen while the JavaScript loads.
+// no file of its own). So are the links: they are the signed-out set, with the
+// active one fixed at build time. The logo stays, so that visitor sees the
+// app's frame rather than a blank screen while the JavaScript loads.
 
 const LINKS = [
   { to: '/', label: 'Home' },
@@ -64,13 +65,14 @@ function StaticNavbar({ path }) {
             <a
               key={l.to}
               href={l.to}
+              data-prerender=""
               aria-current={isActive(l.to, path) ? 'page' : undefined}
               className={linkClass(isActive(l.to, path), 'px-3 py-2 xl:px-3.5')}
             >
               {l.label}
             </a>
           ))}
-          <span className="mx-1 h-6 w-px bg-coffee-200" aria-hidden="true" />
+          <span data-prerender="" className="mx-1 h-6 w-px bg-coffee-200" aria-hidden="true" />
           {signIn}
         </div>
       </div>

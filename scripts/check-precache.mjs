@@ -12,8 +12,11 @@
 // Runs after `vite build` (see the `build` script), against dist/.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const dist = new URL('../dist/', import.meta.url).pathname;
+// fileURLToPath, not URL#pathname: on Windows the latter is "/C:/…" with
+// spaces percent-encoded, which readFileSync cannot open.
+const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const sw = readFileSync(join(dist, 'sw.js'), 'utf8');
 const precached = new Set([...sw.matchAll(/url:"([^"]+)"/g)].map((m) => m[1]));
 if (precached.size === 0) {

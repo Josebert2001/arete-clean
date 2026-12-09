@@ -110,10 +110,11 @@ export default defineConfig({
             options: {
               cacheName: 'course-data',
               cacheableResponse: { statuses: [0, 200] },
-              // Room for a catalogue, the track files and several courses'
+              // Room for a catalogue, the track files and many courses'
               // notes, banks and walkthroughs — all of which now arrive here
-              // rather than through the precache.
-              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 180 },
+              // rather than through the precache — plus the chunks of the
+              // previous release until they age out. A build has ~160 chunks.
+              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 180 },
             },
           },
           {
@@ -122,9 +123,12 @@ export default defineConfig({
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'lecture-notes',
-              // CYB 312 alone has 73 figures; "Save this course for offline"
-              // fetches a whole course's set at once.
-              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              // Room for every figure in the notes (236, ~28 MB, in December
+              // 2026; CYB 312 alone has 73). At 200 a student saving two or
+              // three figure-heavy courses silently evicted an earlier one.
+              // SaveOfflineButton re-checks the cache, so an eviction now
+              // shows as "Save" again rather than a false "Saved".
+              expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 90 },
             },
           },
         ],
