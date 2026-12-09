@@ -64,13 +64,25 @@ function ProfileQuestions({ initial, onSave, submitLabel }) {
           )}
         </fieldset>
       ))}
+      <div className="flex items-start gap-3">
+        <input
+          id="sb-research-opt-out"
+          type="checkbox"
+          className="mt-1 h-4 w-4 accent-moss"
+          checked={answers.research_opt_out === true}
+          onChange={(e) => setAnswers((a) => ({ ...a, research_opt_out: e.target.checked }))}
+        />
+        <label htmlFor="sb-research-opt-out" className="text-sm text-coffee-700">
+          Leave my answers out of the research count. SecureBuild still uses them to suggest checks for you.
+        </label>
+      </div>
       {error && <p className="text-sm text-rust" role="alert">{error}</p>}
       <button type="submit" className="btn-primary disabled:opacity-50" disabled={saving}>
         {saving ? 'Saving…' : submitLabel} <ArrowRight size={16} />
       </button>
       <p className="text-xs text-coffee-600">
         Your answers tailor SecureBuild and help us see what Nigerian builders need. For research they are exported under a random
-        record number, without your name, email or account, and may be published as anonymous totals.
+        record number, without your name, email or account, and may be published as anonymous totals. You can opt out above at any time.
         See the <Link to="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
       </p>
     </form>

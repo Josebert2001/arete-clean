@@ -485,6 +485,17 @@ export const SCHEMA_MANIFEST = [
       { kind: 'source', name: 'sb_submit_review', snippet: 'v_published < 2' },
     ],
   },
+  {
+    file: '20261209010000_securebuild_launch_privacy.sql', risk: 'security',
+    what: 'SecureBuild: builders can keep their "about you" answers out of the research export, and a paid review\'s payment record is kept (with no link to the builder) when the project or account is deleted',
+    missing: 'A builder who opts out of research is still exported, and deleting a project or account erases the record of a paid review.',
+    checks: [
+      { kind: 'column', table: 'public.sb_profiles', column: 'research_opt_out' },
+      { kind: 'source', name: 'sb_admin_profile_export', snippet: 'WHERE NOT p.research_opt_out' },
+      { kind: 'relation', name: 'public.sb_review_payment_records' },
+      { kind: 'function', name: 'sb_keep_review_payment_record' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

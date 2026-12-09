@@ -7,7 +7,7 @@ import {
   reviewPrice, auditorPayoutKobo, auditorSharePercent,
 } from '../../data/securebuild/auditorProgramme';
 import { PROJECT_TYPES, PROJECT_CATEGORIES } from '../../data/securebuild/profileQuestions';
-import { formatNaira } from '../../data/plans';
+import { SECUREBUILD_REVIEW, formatNaira } from '../../data/plans';
 import { useAuditorHome, sbRpc } from '../../components/securebuild/useAuditorProgramme';
 import { SbLoading, SbPage, INPUT_CLASS, LABEL_CLASS } from '../../components/securebuild/SbUi';
 
@@ -58,7 +58,10 @@ function ApplyForm({ onDone }) {
 function payLine() {
   const price = reviewPrice();
   const owed = auditorPayoutKobo(price.priceKobo);
-  if (price.free || !owed) return 'Reviews are unpaid while the programme is in its pilot; each one counts towards your record.';
+  if (price.free || !owed) {
+    const planned = auditorPayoutKobo(SECUREBUILD_REVIEW.plannedPriceKobo);
+    return `Reviews are unpaid while the programme is in its pilot; each one counts towards your record.${planned ? ` When builders start paying, the plan is to pay you ${formatNaira(planned)} a review (${auditorSharePercent()}% of the ${formatNaira(SECUREBUILD_REVIEW.plannedPriceKobo)} price) by bank transfer — a plan, not yet a promise.` : ''}`;
+  }
   return `For each paid review, Areté pays you ${formatNaira(owed)} — ${auditorSharePercent()}% of the ${formatNaira(price.priceKobo)} the builder pays — by bank transfer once the builder has your review. An admin asks for your bank details by email. Reviewing does not make you an Areté employee.`;
 }
 

@@ -56,10 +56,12 @@ and nothing stored. It uses the existing AI keys; with none set it lists the mat
 sections. Finally, a **Student Auditor programme** (`/securebuild/auditors`): Areté
 students who have solved 12 of the 18 Security rooms and been approved by an admin review
 what a builder chose to share — scan findings and checklist answers, never the product's
-name, address or code — and write a plain-English second opinion. A review costs
-**₦7,000**, paid through Paystack (needs `PAYSTACK_SECRET_KEY`; with billing off, requests
-are refused rather than given away), and Areté pays the auditor **60% (₦4,200)** by
-transfer — both set in `src/data/plans.js`. The refund policy, price and pay are stated in
+name, address or code — and write a plain-English second opinion. Reviews **launch free**
+(a pilot; auditors are unpaid). The planned price is **₦7,000** with **60% (₦4,200)** to the
+auditor: to start charging, set `priceKobo` to `plannedPriceKobo` in `src/data/plans.js`
+and set `PAYSTACK_SECRET_KEY` (with a price set and billing off, requests are refused
+rather than given away). Builders can keep their "about you" answers out of the research
+count. The refund policy, price and pay are stated in
 the Terms of Service from `src/data/securebuild/reviewTerms.js`. An admin reads each
 auditor's first two reviews before the builder sees them. Full guide:
 [docs/securebuild.md](docs/securebuild.md); legal review and open questions for a lawyer:
@@ -94,7 +96,8 @@ Apply `supabase/migrations/20261205000000_securebuild.sql` and then
 `20261207000000_securebuild_iot.sql` (IoT answers) and
 `20261208000000_securebuild_auditors.sql` (student reviews) and
 `20261209000000_securebuild_review_check.sql` (admin check of each auditor's first two
-reviews) before deploying, and set
+reviews) and `20261209010000_securebuild_launch_privacy.sql` (research opt-out, payment
+records kept on deletion) before deploying, and set
 `SUPABASE_SERVICE_ROLE_KEY` (the scanner, verification and reports write with it).
 
 ### Cybersecurity career discovery

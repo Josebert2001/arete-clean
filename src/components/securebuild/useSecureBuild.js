@@ -14,6 +14,10 @@ export function isNotSetUp(error) {
   return error?.code === 'PGRST205' || error?.code === '42P01' || /sb_[a-z_]+.*(does not exist|schema cache)/i.test(error?.message ?? '');
 }
 
+export function isMissingOptOutColumn(error) {
+  return ['PGRST204', '42703'].includes(error?.code) && /research_opt_out/.test(error?.message ?? '');
+}
+
 function statusFor(error) {
   return isNotSetUp(error) ? 'not_set_up' : 'error';
 }
@@ -64,9 +68,18 @@ export function useSbProfile() {
       main_concern: answers.main_concern,
       concern_other: answers.main_concern === 'other' ? String(answers.concern_other ?? '').trim().slice(0, 200) : null,
       prior_audit: answers.prior_audit,
+      research_opt_out: answers.research_opt_out === true,
       updated_at: new Date().toISOString(),
     };
-    const { error } = await supabase.from('sb_profiles').upsert(row);
+    let { error } = await supabase.from('sb_profiles').upsert(row);
+    // research_opt_out arrives in a hand-applied migration (20261209010000).
+    // Until then, save without it — unless the builder asked to opt out, which
+    // must not be silently dropped.
+    if (error && isMissingOptOutColumn(error)) {
+      if (row.research_opt_out) return 'Leaving the research count is not switched on yet. Untick it to continue, or try again later.';
+      const { research_opt_out: _optOut, ...withoutOptOut } = row;
+      ({ error } = await supabase.from('sb_profiles').upsert(withoutOptOut));
+    }
     if (error) return isNotSetUp(error) ? 'SecureBuild is not set up on the database yet.' : (error.message || 'Could not save your answers.');
     await load();
     return '';

@@ -1,5 +1,7 @@
 # SecureBuild legal review — 6 December 2026
 
+> **Update, 9 December 2026:** student reviews launch **free** (a pilot) until the business is registered, Paystack is live and the Terms have had a legal read. The ₦7,000 / 60% plan is recorded as `plannedPriceKobo` in `src/data/plans.js`. While reviews are free, the consumer-law, refund and auditor-tax questions below matter only once charging starts. Items 4 and 5 of section 4 are now done in code.
+
 This is a non-lawyer review of every piece of legal wording in SecureBuild,
 done before paid student reviews (₦7,000, 60% to the auditor) go on sale. It
 checks the wording against the law as far as public sources allow, fixes what
@@ -70,8 +72,8 @@ The 21 and 14 days were my choice. Change them in `reviewTerms.js` and every pag
 1. **The refund policy above and the liability cap.** Check them against the FCCPA, and confirm the 21 and 14 days.
 2. **Auditor status and tax.** The Terms say auditors are not employees and handle their own tax. Ask whether a written contractor agreement is needed, and whether Areté must withhold tax on payouts (Nigeria Tax Act 2025).
 3. **Auditors as processors.** When a builder shares a threat model, it can contain personal data. The auditor commitments and Terms §10 act as the confidentiality agreement; NDPA s.29(2) asks for a written processor agreement. Ask whether the commitments are enough.
-4. **The research dataset.** Answers are exported pseudonymously and may be published as totals, on a legitimate-interests basis with notice. Ask whether that is enough, or whether the questions need to be optional or have an opt-out (a schema change).
-5. **Payment records on account deletion.** `sb_review_requests` cascades on deletion, so a deleted builder's payment record disappears. Premium keeps an anonymised reference and amount for accounting. Ask how long payment records must be kept (tax and companies law), then mirror Premium if needed (a migration).
+4. **The research dataset.** Answers are exported pseudonymously and may be published as totals, on a legitimate-interests basis with notice. *Done 9 Dec 2026:* builders can now opt out (`research_opt_out`, migration `20261209010000`). Ask whether notice plus opt-out is enough.
+5. **Payment records on account deletion.** *Done 9 Dec 2026:* a paid review's reference, Paystack id, amount, dates and payout are now kept in `sb_review_payment_records`, with no link to the builder, when a project or account is deleted (migration `20261209010000`). Still ask how long those records must be kept (tax and companies law).
 6. **Is Areté a data controller of major importance** (NDPA s.44, GAID 2025)? If so, it must register with the NDPC, and possibly appoint a DPO and file audits. That depends on the number of data subjects and the kind of processing.
 7. **Business identity.** Paystack and consumers will expect a registered business name and a business contact, not a personal email address. The Terms and Privacy Policy currently give a personal Gmail address.
 8. **The NDPA checklist, templates and incident playbook.** Each carries "guidance, not legal advice", but a data-protection lawyer should still read them once before they are sold alongside a paid service. Check in particular: the 30-day reply promised in the privacy template, the s.32/s.44 references, the age of a child, and the ngCERT contact details.

@@ -12,11 +12,12 @@ describe('plans config', () => {
     expect(formatNaira(PREMIUM_PASS.priceKobo)).toBe('₦2,500');
   });
 
-  it('prices a SecureBuild student review at ₦7,000, 60% to the auditor (owner decision, 6 Dec 2026)', () => {
-    expect(SECUREBUILD_REVIEW.priceKobo).toBe(700000);
+  it('launches SecureBuild student reviews free, with ₦7,000 at 60% to the auditor planned (owner decisions, 6 and 9 Dec 2026)', () => {
+    expect(SECUREBUILD_REVIEW.priceKobo).toBeNull();
+    expect(SECUREBUILD_REVIEW.plannedPriceKobo).toBe(700000);
     expect(SECUREBUILD_REVIEW.currency).toBe('NGN');
     expect(SECUREBUILD_REVIEW.auditorShare).toBe(0.6);
-    expect(formatNaira(SECUREBUILD_REVIEW.priceKobo)).toBe('₦7,000');
+    expect(formatNaira(SECUREBUILD_REVIEW.plannedPriceKobo)).toBe('₦7,000');
   });
 
   it('gives every metered feature a positive whole-number limit and a label', () => {

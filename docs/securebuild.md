@@ -112,10 +112,11 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
     `SECURITY DEFINER` function in `20261208000000` (`sb_claim_review`, `sb_review_material`,
     `sb_submit_review`, …) — they have no read access to any builder table.
 
-    **Money:** a review costs ₦7,000 and the auditor is owed 60% of what the builder paid
-    (₦4,200) — `SECUREBUILD_REVIEW.priceKobo` / `auditorShare` in `src/data/plans.js`, owner
-    decision of 6 December 2026. Setting `priceKobo` back to `null` makes requests free pilot
-    reviews again. With a price set but billing off, a request is refused (503 `not_configured`)
+    **Money:** reviews launch **free** (`SECUREBUILD_REVIEW.priceKobo: null`, owner decision
+    of 9 December 2026), so requests go straight to the queue and pilot reviews are unpaid.
+    The planned price is ₦7,000 with 60% (₦4,200) to the auditor (`plannedPriceKobo` /
+    `auditorShare`, decided 6 December 2026). To start charging, set `priceKobo` to
+    `plannedPriceKobo` — the request form, the auditor page and the Terms all follow. With a price set but billing off, a request is refused (503 `not_configured`)
     rather than given away. The admin panel prefills each payout with the owed share
     (`auditorPayoutKobo()` in `reviewTerms.js`). The refund policy builders see — full refund
     before pickup, or if nothing is delivered in 21 days; rewrite or refund within 14 days for
@@ -156,6 +157,14 @@ line, type and a masked preview.
   loopback, link-local, CGNAT, multicast, documentation and IPv6 transition ranges; the
   connection is pinned to the checked address (no DNS rebinding); redirects are followed by
   hand, re-validated each hop and must stay on the verified site; byte and time caps.
+- **Research opt-out.** `sb_profiles.research_opt_out` (migration `20261209010000`) keeps a
+  builder's answers out of `sb_admin_profile_export()` entirely. While the column is missing
+  the profile saves without it — unless the builder ticked it, which is refused rather than
+  dropped (`isMissingOptOutColumn()` in `useSecureBuild.js`).
+- **Payment records outlive the account.** A `BEFORE DELETE` trigger on
+  `sb_review_requests` copies a paid request's reference, Paystack id, amount, dates and
+  payout into `sb_review_payment_records` — no user, project or review text — so deleting a
+  project or account does not erase the accounts. Service role / SQL editor only.
 - **Reports follow their project.** PDF reports live in the private `securebuild-reports`
   bucket at `<uid>/<projectId>/…`. Their `sb_reports` row goes when the project or the
   account is deleted, and the daily cron (`sweepSecureBuildReports` in
@@ -206,7 +215,10 @@ line, type and a masked preview.
    (Phase 3: `sb_auditors`, `sb_review_requests` and the auditor/admin functions). Until it
    is, the Student review section and `/securebuild/auditors` say the programme is not set
    up. Then apply `20261209000000_securebuild_review_check.sql` (an admin checks each new
-   auditor's first two reviews). Until it is, reviews go straight to the builder.
+   auditor's first two reviews). Until it is, reviews go straight to the builder. Then apply
+   `20261209010000_securebuild_launch_privacy.sql` (research opt-out; payment records kept
+   when a project or account is deleted). Until it is, a builder who ticks the opt-out is
+   asked to untick it rather than having it silently ignored.
 2. Optional: run `supabase/tests/securebuild_rls.sql` in the SQL editor. It creates two
    throwaway users inside a transaction, asserts user A cannot read or change user B's rows
    (including payment/audit answers and wizard progress) or forge verification, scans or

@@ -25,9 +25,18 @@ describe('Terms of Service — SecureBuild', () => {
   const terms = textOf(Terms);
 
   it('states the review price, the refund policy and the auditor pay from the same numbers the code uses', () => {
-    expect(terms).toContain(`${formatNaira(SECUREBUILD_REVIEW.priceKobo)} per review`);
+    if (SECUREBUILD_REVIEW.priceKobo) {
+      expect(terms).toContain(`${formatNaira(SECUREBUILD_REVIEW.priceKobo)} per review`);
+      expect(terms).toContain(formatNaira(auditorPayoutKobo(SECUREBUILD_REVIEW.priceKobo)));
+    } else {
+      // Free pilot (launch decision, 9 Dec 2026): no price, no pay, and the refund
+      // terms shown as the ones that will apply once reviews are charged for.
+      expect(terms).toContain('Free while the programme is in its pilot.');
+      expect(terms).toContain('Pilot reviews are free, so there is nothing to refund.');
+      expect(terms).toContain('Pilot reviews are unpaid.');
+      expect(terms).not.toMatch(/₦\d[\d,]* per review/);
+    }
     expect(terms).toContain(REVIEW_REFUND.replace(/\s+/g, ' '));
-    expect(terms).toContain(formatNaira(auditorPayoutKobo(SECUREBUILD_REVIEW.priceKobo)));
     expect(terms).toContain(REVIEW_DISCLAIMER);
   });
 
@@ -78,6 +87,8 @@ describe('Privacy Policy — SecureBuild', () => {
       'stay in your browser only',
       'Areté does not save your questions',
       'never your project’s name, website address, repository, code, notes or who you are',
+      'leave them out of the research count at any time',
+      'the payment record is kept for our accounts with only the reference, amount and dates, and no link to you',
     ]) expect(privacy, phrase).toContain(phrase);
   });
 
@@ -117,5 +128,27 @@ describe('the SecureBuild security log', () => {
     }
     expect(written.size).toBeGreaterThan(0);
     for (const action of written) expect(allowed, action).toContain(action);
+  });
+});
+
+describe('launch privacy migration (20261209010000)', () => {
+  const sql = readFileSync(join(ROOT, 'supabase/migrations/20261209010000_securebuild_launch_privacy.sql'), 'utf8');
+
+  it('leaves opted-out builders out of the research export entirely', () => {
+    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS research_opt_out BOOLEAN NOT NULL DEFAULT FALSE/);
+    const fn = sql.slice(sql.indexOf('FUNCTION sb_admin_profile_export'), sql.indexOf('REVOKE ALL ON FUNCTION sb_admin_profile_export'));
+    expect(fn).toMatch(/IF NOT is_admin\(\)/);
+    expect(fn).toMatch(/WHERE NOT p\.research_opt_out/);
+    expect(fn).not.toMatch(/user_id\s*,\s*$|p\.user_id,\s*p\.platform/m);
+  });
+
+  it('keeps a paid review\'s money facts on delete, with nothing that identifies the builder', () => {
+    const table = sql.slice(sql.indexOf('CREATE TABLE IF NOT EXISTS sb_review_payment_records'), sql.indexOf('ALTER TABLE sb_review_payment_records'));
+    expect(table).not.toMatch(/owner_id|user_id|project_id|auditor_id|review_body|review_summary|email/);
+    expect(sql).toMatch(/REVOKE ALL ON sb_review_payment_records FROM PUBLIC, anon, authenticated/);
+    expect(sql).toMatch(/BEFORE DELETE ON sb_review_requests\s+FOR EACH ROW EXECUTE FUNCTION sb_keep_review_payment_record\(\)/);
+    expect(sql).toMatch(/IF OLD\.paid_at IS NOT NULL AND OLD\.payment_reference IS NOT NULL/);
+    expect(sql).toMatch(/SECURITY DEFINER\s+SET search_path = public, pg_temp/);
+    expect(sql.trimEnd()).toMatch(/NOTIFY pgrst, 'reload schema';$/);
   });
 });
