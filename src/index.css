@@ -114,6 +114,12 @@ body {
 }
 
 /* Paper texture overlay */
+/* Prerendered markup that is not for this visitor or this URL — see
+   public/theme-init.js, which sets the class before first paint. */
+.skip-prerender [data-prerender] {
+  display: none;
+}
+
 .paper-texture {
   position: relative;
 }

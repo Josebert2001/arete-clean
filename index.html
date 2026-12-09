@@ -15,8 +15,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-    <title>Areté — Excellence, Engineered.</title>
-    <meta name="description" content="Academic companion for University of Uyo students — every course from 100L to 400L, interactive Java, Python & C tracks, and an AI tutor that knows the curriculum." />
+    <!-- Same text as homeTitle()/homeDescription() in src/data/siteMeta.js, which
+         the prerender writes over these anyway; aeo.test.js keeps them equal so
+         a build without the prerender step does not ship a second home page
+         head. -->
+    <title>Areté — University of Uyo (UniUyo) lecture notes &amp; course outlines</title>
+    <meta name="description" content="Areté is a free study site for University of Uyo (UniUyo) students: course outlines, textbooks and study tips for foundation courses taken across programmes and the full Cybersecurity and Data Science catalogues, with lecture notes, past-paper practice, Java, Python and C tracks and an AI tutor." />
     <meta name="theme-color" content="#FAF6EC" />
     <!-- Only `max-image-preview:large` actually changes Google's behaviour: the
          default there is `standard`, while an absent `max-snippet` already means
@@ -43,8 +47,8 @@
     <meta property="og:site_name" content="Areté" />
     <meta property="og:url" content="https://www.aretecyb.tech/" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:title" content="Areté — Excellence, Engineered." />
-    <meta property="og:description" content="Courses, interactive programming tracks, and an AI tutor for University of Uyo students. By JRsolvy." />
+    <meta property="og:title" content="Areté — University of Uyo (UniUyo) lecture notes &amp; course outlines" />
+    <meta property="og:description" content="Areté is a free study site for University of Uyo (UniUyo) students: course outlines, textbooks and study tips for foundation courses taken across programmes and the full Cybersecurity and Data Science catalogues, with lecture notes, past-paper practice, Java, Python and C tracks and an AI tutor." />
     <meta property="og:image" content="https://www.aretecyb.tech/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -52,8 +56,8 @@
 
     <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Areté — Excellence, Engineered." />
-    <meta name="twitter:description" content="Courses, interactive programming tracks, and an AI tutor for University of Uyo students." />
+    <meta name="twitter:title" content="Areté — University of Uyo (UniUyo) lecture notes &amp; course outlines" />
+    <meta name="twitter:description" content="Areté is a free study site for University of Uyo (UniUyo) students: course outlines, textbooks and study tips for foundation courses taken across programmes and the full Cybersecurity and Data Science catalogues, with lecture notes, past-paper practice, Java, Python and C tracks and an AI tutor." />
     <meta name="twitter:image" content="https://www.aretecyb.tech/og-image.png" />
 
     <!-- Site-level structured data. scripts/prerender.mjs appends a per-course

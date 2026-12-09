@@ -21,8 +21,11 @@ export const INSTITUTION = 'University of Uyo';
 // runs long, it is the better match for the query. See courseTitle().
 export const INSTITUTION_SHORT = 'UniUyo';
 
+// Students search "uniuyo …" far more than "University of Uyo …", and search
+// for "lecture notes" rather than "outlines" — the title carries both forms and
+// leads with the brand, for the students who have been told its name.
 export function homeTitle() {
-  return `Areté — ${INSTITUTION} course outlines, notes & AI tutor`;
+  return `Areté — ${INSTITUTION} (${INSTITUTION_SHORT}) lecture notes & course outlines`;
 }
 
 // "every course from 100 Level to Final Year" was the claim here, and it is not
@@ -38,9 +41,9 @@ export function homeTitle() {
 // the day a department is added.
 export function homeDescription() {
   return (
-    `Areté is a free study companion for ${INSTITUTION} students: outlines, textbooks and study ` +
-    `tips for foundation courses taken across programmes plus the full Cybersecurity and Data ` +
-    `Science catalogues, 100 Level to Final Year — with transcribed lecture notes, past papers, ` +
+    `Areté is a free study site for ${INSTITUTION} (${INSTITUTION_SHORT}) students: course ` +
+    `outlines, textbooks and study tips for foundation courses taken across programmes and the ` +
+    `full Cybersecurity and Data Science catalogues, with lecture notes, past-paper practice, ` +
     `Java, Python and C tracks and an AI tutor.`
   );
 }

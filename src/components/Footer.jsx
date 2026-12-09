@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
 import { trackMeta } from '../data/trackMeta';
+import AnyLink from './AnyLink';
 
-export default function Footer() {
+// `LinkAs` is react-router's Link in the app; the build-time prerender passes
+// 'a', because it renders this same footer with no Router (PrerenderFrame).
+export default function Footer({ LinkAs = Link }) {
   const totalModules = Object.values(trackMeta).reduce((sum, t) => sum + t.moduleCount, 0);
   return (
     <footer className="border-t border-coffee-200 mt-20 bg-cream/50">
@@ -21,7 +24,7 @@ export default function Footer() {
           <div>
             <h4 className="font-display font-bold text-ink mb-3">What's inside</h4>
             <ul className="space-y-2 text-sm text-coffee-700">
-              <li><Link to="/cybersecurity" className="underline underline-offset-4 hover:text-ink">Cybersecurity learning · Team pilot inquiries</Link></li>
+              <li><AnyLink as={LinkAs} to="/cybersecurity" className="underline underline-offset-4 hover:text-ink">Cybersecurity learning · Team pilot inquiries</AnyLink></li>
               <li>Foundation courses + Cybersecurity &amp; Data Science · 100L to 400L</li>
               <li>Java · Python · C interactive tracks</li>
               <li>{totalModules} modules · quizzes · playgrounds</li>
@@ -48,9 +51,9 @@ export default function Footer() {
         <div className="border-t border-coffee-200 pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-coffee-700">
           <p>© {new Date().getFullYear()} Areté by JRsolvy. Built for learners, everywhere.</p>
           <div className="flex items-center gap-4">
-            <Link to="/about" className="hover:text-ink transition-colors">About</Link>
-            <Link to="/privacy" className="hover:text-ink transition-colors">Privacy Policy</Link>
-            <Link to="/terms" className="hover:text-ink transition-colors">Terms of Service</Link>
+            <AnyLink as={LinkAs} to="/about" className="hover:text-ink transition-colors">About</AnyLink>
+            <AnyLink as={LinkAs} to="/privacy" className="hover:text-ink transition-colors">Privacy Policy</AnyLink>
+            <AnyLink as={LinkAs} to="/terms" className="hover:text-ink transition-colors">Terms of Service</AnyLink>
             <a href="https://github.com/Josebert2001/arete-clean/security/policy" className="hover:text-ink transition-colors">Security policy</a>
           </div>
         </div>
