@@ -99,7 +99,8 @@ CREATE OR REPLACE FUNCTION public.admin_set_portfolio_hidden(p_handle TEXT, p_hi
 RETURNS BOOLEAN
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
-  IF NOT public.is_admin() THEN
+  -- IS NOT TRUE, not NOT: a NULL answer must refuse too.
+  IF public.is_admin() IS NOT TRUE THEN
     RAISE EXCEPTION 'Only admins can hide a portfolio.' USING ERRCODE = '42501';
   END IF;
   UPDATE portfolios SET hidden = p_hidden WHERE handle = lower(trim(p_handle));

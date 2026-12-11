@@ -45,41 +45,53 @@ export default function Portfolio() {
 function PortfolioEditor({ userId, defaultName }) {
   const { sources } = useLearningSources();
   const [load, setLoad] = useState({ status: 'loading' });
-  const [doc, setDoc] = useState(() => sanitizePortfolio(readDraft(userId)?.doc ?? emptyPortfolio(defaultName)));
-  const [handle, setHandle] = useState(() => readDraft(userId)?.handle ?? suggestHandle(defaultName));
+  // Unsaved work from an earlier visit on this device, read once.
+  const [initialDraft] = useState(() => readDraft(userId));
+  const hadDraft = initialDraft !== null;
+  const [doc, setDoc] = useState(() => sanitizePortfolio(initialDraft?.doc ?? emptyPortfolio(defaultName)));
+  const [handle, setHandle] = useState(() => initialDraft?.handle ?? suggestHandle(defaultName));
   const [published, setPublished] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
   const [dirty, setDirty] = useState(false);
-  // Counts edits, so an async result (the first load, a save) can tell whether
-  // the learner changed anything while it was in flight and must not be
-  // overwritten. A draft on this device is unsaved work from an earlier visit.
+  // The account copy, kept while a device draft is shown instead of it, so the
+  // learner can go back to it.
+  const [savedRow, setSavedRow] = useState(null);
+  // Counts edits, so a save can tell whether the learner changed anything
+  // while it was in flight and must not be overwritten.
   const edits = useRef(0);
-  const [hadDraft] = useState(() => readDraft(userId) !== null);
+  // Whether the learner chose the link name here. Otherwise the account's link
+  // name wins, so a draft or a default never moves a link already shared.
+  const handleEdited = useRef(initialDraft?.handleEdited === true);
   const markEdited = () => { edits.current += 1; setDirty(true); };
   usePrintSheet(preview);
 
   useEffect(() => {
     let cancelled = false;
-    loadOwnPortfolio(userId).then((result) => {
-      if (cancelled) return;
-      setLoad(result);
-      if (result.status === 'ready' && result.row) {
+    loadOwnPortfolio(userId)
+      .catch((err) => {
+        console.error('portfolio: load failed:', err);
+        return { status: 'error', message: 'Your saved portfolio could not be loaded. Try again in a moment.' };
+      })
+      .then((result) => {
+        if (cancelled) return;
+        setLoad(result);
+        if (result.status !== 'ready' || !result.row) return;
         setPublished(result.row.published);
         setHidden(result.row.hidden);
-        if (edits.current === 0 && !hadDraft) {
+        if (!hadDraft && edits.current === 0) {
           setDoc(result.row.content);
           setHandle(result.row.handle);
-        } else {
-          // Keep what is on screen: edits made while loading, or a draft this
-          // device still holds. Saving sends it; nothing is replaced silently.
-          setDirty(true);
-          setMessage({ kind: 'info', text: 'This shows changes kept on this device that are not saved to your account yet. Save to update your portfolio.' });
+          return;
         }
-      }
-    });
+        // Keep the device's unsaved changes on screen, but never a link name
+        // the learner did not choose: the account's one may already be shared.
+        if (!handleEdited.current) setHandle(result.row.handle);
+        setSavedRow(result.row);
+        setDirty(true);
+      });
     return () => { cancelled = true; };
   }, [userId, hadDraft]);
 
@@ -88,7 +100,7 @@ function PortfolioEditor({ userId, defaultName }) {
   useEffect(() => {
     if (!dirty) return;
     try {
-      localStorage.setItem(draftKey(userId), JSON.stringify({ doc, handle }));
+      localStorage.setItem(draftKey(userId), JSON.stringify({ doc, handle, handleEdited: handleEdited.current }));
     } catch (err) {
       console.warn('Portfolio draft could not be kept on this device:', err);
     }
@@ -123,7 +135,28 @@ function PortfolioEditor({ userId, defaultName }) {
     });
   }
 
+  function restoreSavedCopy() {
+    if (!savedRow) return;
+    setDoc(savedRow.content);
+    setHandle(savedRow.handle);
+    handleEdited.current = false;
+    edits.current += 1;
+    clearDraft(userId);
+    setDirty(false);
+    setSavedRow(null);
+    setMessage(null);
+  }
+
   async function save(nextPublished = published) {
+    if (load.status === 'loading') {
+      setMessage({ kind: 'info', text: 'Still loading your saved portfolio. Try again in a moment.' });
+      return;
+    }
+    if (load.status === 'error') {
+      // Without the account copy, a save could replace work saved elsewhere.
+      setMessage({ kind: 'error', text: 'Your saved portfolio couldn’t be loaded, so saving now could replace it. Your changes are kept on this device; reload the page to try again.' });
+      return;
+    }
     if (nextPublished && !validHandle(handle)) {
       setMessage({ kind: 'error', text: 'Choose a link name of 3 to 32 lowercase letters, numbers or hyphens before publishing.' });
       return;
@@ -142,6 +175,7 @@ function PortfolioEditor({ userId, defaultName }) {
       if (edits.current === editsAtSubmit) {
         setDoc(content);
         setDirty(false);
+        setSavedRow(null);
         clearDraft(userId);
         setMessage({ kind: 'ok', text: result.row.published ? 'Saved and published.' : 'Saved to your account.' });
       } else {
@@ -189,7 +223,20 @@ function PortfolioEditor({ userId, defaultName }) {
         </p>
       )}
 
-      {preview ? (
+      {savedRow && (
+        <div role="status" className="no-print mb-4 rounded-lg border border-coffee-200 bg-cream px-4 py-3 text-sm text-coffee-700">
+          This shows changes kept on this device that are not saved to your account yet. Save to update your portfolio, or{' '}
+          <button type="button" onClick={restoreSavedCopy} disabled={saving} className="font-semibold text-ink underline underline-offset-4">
+            go back to the saved copy
+          </button>.
+        </div>
+      )}
+
+      {load.status === 'loading' && !hadDraft ? (
+        // Editing waits for the saved copy: changes started from an empty page
+        // would replace it on the next save.
+        <p role="status" className="text-coffee-700">Loading your portfolio…</p>
+      ) : preview ? (
         <PortfolioView content={live} />
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -324,7 +371,7 @@ function PortfolioEditor({ userId, defaultName }) {
                     autoCapitalize="off"
                     spellCheck={false}
                     aria-describedby="pf-handle-help"
-                    onChange={(e) => { setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')); markEdited(); }}
+                    onChange={(e) => { setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')); handleEdited.current = true; markEdited(); }}
                   />
                 </div>
                 <p id="pf-handle-help" className="mt-1 text-xs text-coffee-600">3 to 32 lowercase letters, numbers or hyphens. Anyone with the link can see a published page; it is kept out of search engines.</p>

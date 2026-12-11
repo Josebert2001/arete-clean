@@ -44,15 +44,15 @@ describe('portfolio editor: async results never overwrite newer edits', () => {
     expect(await screen.findByDisplayValue('From account')).toBe(nameField());
   });
 
-  it('keeps edits typed while the saved portfolio was still loading', async () => {
+  it('waits for the saved portfolio before offering the form, so an empty page cannot replace it', async () => {
     const load = deferred();
     mocks.load.mockReturnValue(load.promise);
     renderEditor();
-    type('Typed while loading');
+    expect(nameField()).toBeNull();
+    expect(screen.getByText('Loading your portfolio…')).toBeInTheDocument();
     await act(async () => load.resolve({ status: 'ready', row: serverRow('From account') }));
-    expect(nameField()).toHaveValue('Typed while loading');
-    expect(screen.getByText(/not saved to your account yet/)).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)).doc.name).toBe('Typed while loading');
+    expect(nameField()).toHaveValue('From account');
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 
   it('keeps an unsaved draft from an earlier visit instead of replacing it with the saved copy', async () => {
@@ -90,5 +90,65 @@ describe('portfolio editor: async results never overwrite newer edits', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
     expect(screen.getByText('Saved to your account.')).toBeInTheDocument();
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it('keeps the account link name when a device draft only holds the suggested one', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ doc: { name: 'Draft' }, handle: 'suggested-name' }));
+    mocks.load.mockResolvedValue({ status: 'ready', row: serverRow('From account') });
+    mocks.save.mockResolvedValue({ status: 'saved', row: { published: false, hidden: false } });
+    renderEditor();
+    await act(async () => {});
+    expect(document.getElementById('pf-handle')).toHaveValue('ada-okon');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    expect(mocks.save.mock.calls[0][1].handle).toBe('ada-okon');
+    expect(mocks.save.mock.calls[0][1].content.name).toBe('Draft');
+  });
+
+  it('keeps a link name the learner chose on this device', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ doc: { name: 'Draft' }, handle: 'my-new-link', handleEdited: true }));
+    mocks.load.mockResolvedValue({ status: 'ready', row: serverRow('From account') });
+    renderEditor();
+    await act(async () => {});
+    expect(document.getElementById('pf-handle')).toHaveValue('my-new-link');
+  });
+
+  it('marks a link name typed here as chosen in the draft', async () => {
+    mocks.load.mockResolvedValue({ status: 'ready', row: serverRow('From account') });
+    renderEditor();
+    await act(async () => {});
+    fireEvent.change(document.getElementById('pf-handle'), { target: { value: 'ada-security' } });
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY))).toMatchObject({ handle: 'ada-security', handleEdited: true });
+  });
+
+  it('can go back to the saved copy instead of the device draft', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ doc: { name: 'Draft from last visit' }, handle: 'ada-okon' }));
+    mocks.load.mockResolvedValue({ status: 'ready', row: serverRow('From account') });
+    renderEditor();
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'go back to the saved copy' }));
+    expect(nameField()).toHaveValue('From account');
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(screen.queryByText(/not saved to your account yet/)).toBeNull();
+  });
+
+  it('refuses to save to the account when the saved copy could not be loaded, and keeps the draft', async () => {
+    mocks.load.mockResolvedValue({ status: 'error', message: 'Your saved portfolio could not be loaded. Try again in a moment.' });
+    renderEditor();
+    await act(async () => {});
+    type('Typed after a failed load');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(screen.getByText(/saving now could replace it/)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)).doc.name).toBe('Typed after a failed load');
+  });
+
+  it('treats a load that throws as a failed load rather than waiting for ever', async () => {
+    mocks.load.mockRejectedValue(new Error('network down'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderEditor();
+    await act(async () => {});
+    expect(nameField()).not.toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
+    errorSpy.mockRestore();
   });
 });
