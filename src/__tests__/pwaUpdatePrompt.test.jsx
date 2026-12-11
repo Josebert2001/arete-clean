@@ -1,12 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter, Link } from 'react-router-dom';
 import PWAUpdatePrompt from '../components/PWAUpdatePrompt';
 import { createUpdateReloader, recoverFromStaleChunk } from '../utils/appUpdate';
 
 // The `virtual:pwa-register/react` module only exists when vite-plugin-pwa is
 // in the build (it isn't in vitest.config.js), so we mock it and record the
 // options the component registers with.
-const state = vi.hoisted(() => ({ offlineReady: false, options: null }));
+const state = vi.hoisted(() => ({ offlineReady: false, options: null, reload: null }));
+
+// jsdom will not let a test replace window.location.reload, so the reloader the
+// component creates gets a recorded reload instead. Calls that pass their own
+// `reload` (the unit tests below) are left alone.
+vi.mock('../utils/appUpdate', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    createUpdateReloader: (opts = {}) => actual.createUpdateReloader({ ...opts, reload: opts.reload ?? (() => state.reload?.()) }),
+  };
+});
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: (options) => {
@@ -26,15 +38,37 @@ describe('PWAUpdatePrompt', () => {
   });
 
   it('updates by itself: no "new version" banner, and a reload handler is registered', () => {
-    const { container } = render(<PWAUpdatePrompt />);
+    const { container } = render(<MemoryRouter><PWAUpdatePrompt /></MemoryRouter>);
     expect(container.firstChild).toBeNull();
     expect(screen.queryByText(/new version/i)).toBeNull();
     expect(typeof state.options.onNeedReload).toBe('function');
   });
 
+  it('moves onto a waiting release when the student changes screen, not before', () => {
+    const reload = vi.fn();
+    state.reload = reload;
+    render(
+      <MemoryRouter initialEntries={['/courses/cyb-224']}>
+        <PWAUpdatePrompt />
+        <Link to="/courses/cyb-224?tab=practice">Practice tab</Link>
+        <Link to="/courses">All courses</Link>
+      </MemoryRouter>,
+    );
+    document.dispatchEvent(new Event('pointerdown')); // the student is using the page
+    state.options.onNeedReload();
+    expect(reload).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText('Practice tab')); // same screen, another tab
+    expect(reload).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText('All courses'));
+    expect(reload).toHaveBeenCalledTimes(1);
+    state.reload = null;
+  });
+
   it('still tells the student once that the app works offline', () => {
     state.offlineReady = true;
-    render(<PWAUpdatePrompt />);
+    render(<MemoryRouter><PWAUpdatePrompt /></MemoryRouter>);
     expect(screen.getByText(/ready to work offline/i)).toBeInTheDocument();
   });
 });
@@ -48,34 +82,41 @@ describe('createUpdateReloader', () => {
 
   it('reloads at once when the app has just been opened and not touched', () => {
     const reload = vi.fn();
-    createUpdateReloader({ reload })();
+    createUpdateReloader({ reload }).onUpdateActivated();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('reloads at once when the page is hidden', () => {
     const reload = vi.fn();
-    const onUpdate = createUpdateReloader({ reload });
+    const reloader = createUpdateReloader({ reload });
     document.dispatchEvent(new Event('pointerdown'));
     setVisibility('hidden');
-    onUpdate();
+    reloader.onUpdateActivated();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('does not interrupt a student who is using the page: waits until it is hidden', () => {
+  it('does not interrupt a student who is using the page, even when they switch apps', () => {
     const reload = vi.fn();
-    const onUpdate = createUpdateReloader({ reload });
+    const reloader = createUpdateReloader({ reload });
     document.dispatchEvent(new Event('pointerdown'));
-
-    onUpdate();
-    onUpdate();
+    reloader.onUpdateActivated();
     expect(reload).not.toHaveBeenCalled();
 
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(reload).not.toHaveBeenCalled();
-
+    // Checking another app mid-quiz: a backgrounded page must come back intact.
     setVisibility('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
+    setVisibility('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).not.toHaveBeenCalled();
+
+    reloader.onRouteChange();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores screen changes while no release is waiting', () => {
+    const reload = vi.fn();
+    createUpdateReloader({ reload }).onRouteChange();
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { WifiOff, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { createUpdateReloader } from '../utils/appUpdate';
@@ -6,9 +7,10 @@ import { createUpdateReloader } from '../utils/appUpdate';
 // ─── Service-worker registration + update ─────────────────────────────────────
 // Registers the SW (registerType 'autoUpdate', see vite.config.js). A new
 // release installs and takes over by itself; createUpdateReloader decides when
-// the page reloads onto it (at once on a fresh launch, otherwise the next time
-// the page is hidden). The only thing left to say on screen is the one-time
-// "ready to work offline" notice. Mounts once, high in App.jsx.
+// the page reloads onto it (at once on a fresh launch, otherwise on the
+// student's next move to another screen — never mid-quiz). The only thing left
+// to say on screen is the one-time "ready to work offline" notice. Mounts once,
+// high in App.jsx, inside the router.
 
 const UPDATE_CHECK_INTERVAL = 60 * 60 * 1000; // hourly
 const OFFLINE_NOTICE_MS = 6000;
@@ -16,11 +18,11 @@ const OFFLINE_NOTICE_MS = 6000;
 export default function PWAUpdatePrompt() {
   // Created on first render so it starts watching for the student's first tap
   // from the moment the app loads.
-  const [onNeedReload] = useState(() => createUpdateReloader());
+  const [reloader] = useState(() => createUpdateReloader());
   const {
     offlineReady: [offlineReady, setOfflineReady],
   } = useRegisterSW({
-    onNeedReload,
+    onNeedReload: reloader.onUpdateActivated,
     // Installed apps stay open for days — poll so an update is noticed without
     // waiting for a fresh launch. registration is undefined if support is off.
     onRegisteredSW(_swUrl, registration) {
@@ -28,6 +30,16 @@ export default function PWAUpdatePrompt() {
       setInterval(() => { registration.update(); }, UPDATE_CHECK_INTERVAL);
     },
   });
+
+  // A screen change is the safe moment to move onto a waiting release.
+  // Pathname only: a query or hash change can be a tab inside the same screen.
+  const { pathname } = useLocation();
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (pathname === lastPath.current) return;
+    lastPath.current = pathname;
+    reloader.onRouteChange();
+  }, [pathname, reloader]);
 
   useEffect(() => {
     if (!offlineReady) return undefined;
