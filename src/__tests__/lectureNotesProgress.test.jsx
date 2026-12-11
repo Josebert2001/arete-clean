@@ -20,7 +20,7 @@ import { READING_STORAGE_KEY, topicReadId, useReadingProgress } from '../compone
 // rejects and both hide, which would make the Key points assertions vacuous.
 vi.mock('../utils/apiClient', async (importOriginal) => ({
   ...(await importOriginal()),
-  useApiAvailability: (url) => (url === '/api/summarize' ? 'ready' : 'unavailable'),
+  useApiAvailability: (url) => (url === '/api/simplify?feature=key-points' ? 'ready' : 'unavailable'),
 }));
 
 const longText = 'Untrusted data is sent to an interpreter as part of a command or query. '.repeat(20);

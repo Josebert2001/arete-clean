@@ -36,3 +36,12 @@ export async function getStudentFromRequest(req) {
     return null;
   }
 }
+
+// An anonymous client for the few reads open to everyone (e.g. the public
+// SecureBuild badge view). Null when Supabase is not configured.
+export function anonClient() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}

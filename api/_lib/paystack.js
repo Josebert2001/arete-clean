@@ -77,6 +77,14 @@ export async function initializeTransaction({ email, amountKobo, currency, refer
 // The authoritative check. Nothing is ever granted on the strength of a
 // redirect or a webhook body alone — both only trigger this lookup, which asks
 // Paystack directly with our secret key.
+function parseMetadata(raw) {
+  if (raw && typeof raw === 'object') return raw;
+  if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  return null;
+}
+
 export async function verifyTransaction(reference) {
   const data = await paystackFetch(`/transaction/verify/${encodeURIComponent(reference)}`);
   return {
@@ -86,6 +94,8 @@ export async function verifyTransaction(reference) {
     amountKobo: Number(data?.amount),
     currency: String(data?.currency || ''),
     transactionId: data?.id != null ? String(data.id) : null,
+    // What we sent to initializeTransaction, read back from Paystack (never from a webhook body).
+    metadata: parseMetadata(data?.metadata),
   };
 }
 

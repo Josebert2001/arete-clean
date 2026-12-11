@@ -21,6 +21,10 @@ const RESUMABLE = [
   /^\/explainer$/,
   /^\/tutor$/,
   /^\/install$/,
+  // Student auditor and admin pages: RequireAuth sends a signed-out visitor to
+  // the plain sign-in (signInPathFor), and this is what brings them back.
+  /^\/securebuild\/auditors(\/|$)/,
+  /^\/securebuild\/admin$/,
 ];
 
 export function isResumable(path) {

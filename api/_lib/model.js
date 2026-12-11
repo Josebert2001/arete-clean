@@ -67,7 +67,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 // exact failure this chain exists to absorb. Set an explicit low thinking level
 // through whatever option @ai-sdk/google exposes for it instead.
 //
-// To verify a retry: /api/summarize is a valid probe again (it now gets the cap
+// To verify a retry: Key points (/api/simplify, action 'summarize') is a valid probe again (it now gets the cap
 // from the chain like every other caller) and is still the most sensitive one,
 // with the largest input against the tightest budget. Ask it for a recap and
 // check the "Terms to know:" line is present — it is the last thing the prompt

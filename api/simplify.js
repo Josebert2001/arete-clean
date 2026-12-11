@@ -8,6 +8,10 @@
 //  Uses the shared multi-provider chain (Gemini → Groq → OpenRouter, see
 //  _lib/model.js) so a provider that rejects the request (e.g. Groq's free-tier
 //  413/429) is transparently retried on the next one.
+//
+//  Also serves "Key points" (POST { action: 'summarize' }), handled by
+//  _lib/summarizeHandler.js with its own prompt, 32k cap and rate bucket. The
+//  two share one function only to stay inside Vercel Hobby's 12-function cap.
 // ============================================================================
 
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, PROBE_RATE_LIMIT } from './_lib/request-policy.js';
@@ -15,6 +19,7 @@ import { captureApiError } from './_lib/sentry.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { denyIfOverDailyQuota } from './_lib/plan.js';
 import { buildModelChain, hasAnyProvider, generateTextWithFallback } from './_lib/model.js';
+import summarizeHandler from './_lib/summarizeHandler.js';
 
 // Exported so scripts/pregenerate-simplify.mjs rewrites with the exact prompt
 // the live endpoint uses. A student must not be able to tell which produced the
@@ -51,6 +56,9 @@ const RATE_LIMIT = {
 const MAX_TEXT_CHARS = 10000;
 
 export default async function handler(req, res) {
+  // The body field picks the feature; each keeps its own limits and prompt.
+  if (req.body?.action === 'summarize') return summarizeHandler(req, res);
+
   applyApiHeaders(res);
 
   if (req.method === 'OPTIONS') return res.status(200).end();

@@ -14,7 +14,7 @@ import { StudyDaysProvider, useStudyDays } from './context/StudyDaysContext';
 import { PlanProvider } from './context/PlanContext';
 import { recordLocation, readLastLocation } from './utils/lastLocation';
 import { usePageTitle, useNoIndex } from './utils/usePageTitle';
-import { hasSecurityEntry, clearSecurityEntry, SECURITY_START, hasCareerEntry, CAREER_START, CAREER_SIGN_IN } from './utils/learningEntry';
+import { hasSecurityEntry, clearSecurityEntry, SECURITY_START, hasCareerEntry, CAREER_START, hasSecureBuildEntry, SECUREBUILD_START, signInPathFor } from './utils/learningEntry';
 const Home = lazy(() => import('./pages/Home'));
 const Cybersecurity = lazy(() => import('./pages/Cybersecurity'));
 const Careers = lazy(() => import('./pages/Careers'));
@@ -41,6 +41,20 @@ const SetupProfile = lazy(() => import('./pages/SetupProfile'));
 const ProfileSettings = lazy(() => import('./pages/ProfileSettings'));
 const Welcome = lazy(() => import('./pages/Welcome'));
 const About = lazy(() => import('./pages/About'));
+const SecureBuild = lazy(() => import('./pages/securebuild/SecureBuild'));
+const SecureBuildStart = lazy(() => import('./pages/securebuild/SecureBuildStart'));
+const SecureBuildProjects = lazy(() => import('./pages/securebuild/SecureBuildProjects'));
+const SecureBuildProject = lazy(() => import('./pages/securebuild/SecureBuildProject'));
+const SecureBuildNdpa = lazy(() => import('./pages/securebuild/SecureBuildNdpa'));
+const SecureBuildPayments = lazy(() => import('./pages/securebuild/SecureBuildPayments'));
+const SecureBuildAudit = lazy(() => import('./pages/securebuild/SecureBuildAudit'));
+const SecureBuildIot = lazy(() => import('./pages/securebuild/SecureBuildIot'));
+const SecureBuildAdvisor = lazy(() => import('./pages/securebuild/SecureBuildAdvisor'));
+const SecureBuildAuditors = lazy(() => import('./pages/securebuild/SecureBuildAuditors'));
+const SecureBuildReviewWorkspace = lazy(() => import('./pages/securebuild/SecureBuildReviewWorkspace'));
+const SecureBuildIncident = lazy(() => import('./pages/securebuild/SecureBuildIncident'));
+const SecureBuildVerify = lazy(() => import('./pages/securebuild/SecureBuildVerify'));
+const SecureBuildAdmin = lazy(() => import('./pages/securebuild/SecureBuildAdmin'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const Terms = lazy(() => import('./pages/Terms'));
 const CheckIn = lazy(() => import('./pages/CheckIn'));
@@ -154,6 +168,11 @@ function AuthStateWatcher() {
           navigate(CAREER_START, { replace: true });
           return;
         }
+        if (requestedEntry === 'securebuild' || (!requestedEntry && hasSecureBuildEntry())) {
+          clearSecurityEntry();
+          navigate(SECUREBUILD_START, { replace: true });
+          return;
+        }
         if (hasSecurityEntry() || new URLSearchParams(search).get('learn') === 'cybersecurity') {
           clearSecurityEntry();
           navigate(SECURITY_START, { replace: true });
@@ -185,7 +204,9 @@ function RequireAuth({ children }) {
   const { user, authLoading, authEnabled } = useAuth();
   const { pathname } = useLocation();
   if (authLoading) return <RouteLoading />;
-  if (authEnabled && !user) return <Navigate to={pathname === '/career' || pathname === '/career-quiz' || pathname.startsWith('/career/') ? CAREER_SIGN_IN : '/signin'} replace />;
+  if (authEnabled && !user) {
+    return <Navigate to={signInPathFor(pathname)} replace />;
+  }
   return children;
 }
 
@@ -273,6 +294,20 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/cybersecurity" element={<Cybersecurity />} />
             <Route path="/careers" element={<Careers />} />
+            <Route path="/securebuild" element={<SecureBuild />} />
+            <Route path="/securebuild/start" element={<RequireAuth><SecureBuildStart /></RequireAuth>} />
+            <Route path="/securebuild/projects" element={<RequireAuth><SecureBuildProjects /></RequireAuth>} />
+            <Route path="/securebuild/projects/:id" element={<RequireAuth><SecureBuildProject /></RequireAuth>} />
+            <Route path="/securebuild/projects/:id/ndpa" element={<RequireAuth><SecureBuildNdpa /></RequireAuth>} />
+            <Route path="/securebuild/projects/:id/payments" element={<RequireAuth><SecureBuildPayments /></RequireAuth>} />
+            <Route path="/securebuild/projects/:id/audit" element={<RequireAuth><SecureBuildAudit /></RequireAuth>} />
+            <Route path="/securebuild/projects/:id/iot" element={<RequireAuth><SecureBuildIot /></RequireAuth>} />
+            <Route path="/securebuild/projects/:id/advisor" element={<RequireAuth><SecureBuildAdvisor /></RequireAuth>} />
+            <Route path="/securebuild/incident" element={<SecureBuildIncident />} />
+            <Route path="/securebuild/auditors" element={<RequireAuth><SecureBuildAuditors /></RequireAuth>} />
+            <Route path="/securebuild/auditors/reviews/:id" element={<RequireAuth><SecureBuildReviewWorkspace /></RequireAuth>} />
+            <Route path="/securebuild/verify/:id" element={<SecureBuildVerify />} />
+            <Route path="/securebuild/admin" element={<RequireAuth><SecureBuildAdmin /></RequireAuth>} />
             <Route path="/career-quiz" element={<RequireAuth><CareerQuiz /></RequireAuth>} />
             <Route path="/career" element={<RequireAuth><CareerDashboard /></RequireAuth>} />
             <Route path="/career/practice/:path" element={<CareerPractice />} />

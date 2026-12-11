@@ -6,6 +6,9 @@ import InstallPreview from '../components/InstallPreview';
 import CybersecurityLanding, { CYBERSECURITY_TITLE, CYBERSECURITY_DESCRIPTION } from '../components/CybersecurityLanding';
 import CareerExplorer, { CAREERS_TITLE, CAREERS_DESCRIPTION } from '../components/CareerExplorer';
 import AboutPreview from '../components/AboutPreview';
+import SecureBuildLanding, { SECUREBUILD_TITLE, SECUREBUILD_DESCRIPTION } from '../components/securebuild/SecureBuildLanding';
+import IncidentPlaybookView from '../components/securebuild/IncidentPlaybookView';
+import { INCIDENT_TITLE, INCIDENT_DESCRIPTION } from '../data/securebuild/incidentPlaybook';
 import PrivacyPolicy from '../components/PrivacyPolicy';
 import TermsOfService from '../components/TermsOfService';
 import PrerenderFrame from './PrerenderFrame';
@@ -67,6 +70,28 @@ export async function collectPages({ buildDate } = {}) {
     priority: '0.9',
     jsonLd: [],
     html: renderToStaticMarkup(<CybersecurityLanding />),
+  });
+  pages.push({
+    path: '/securebuild',
+    title: SECUREBUILD_TITLE,
+    description: SECUREBUILD_DESCRIPTION,
+    canonical: `${SITE_URL}/securebuild`,
+    ogType: 'website',
+    changefreq: 'monthly',
+    priority: '0.8',
+    jsonLd: [],
+    html: renderToStaticMarkup(<SecureBuildLanding />),
+  });
+  pages.push({
+    path: '/securebuild/incident',
+    title: INCIDENT_TITLE,
+    description: INCIDENT_DESCRIPTION,
+    canonical: `${SITE_URL}/securebuild/incident`,
+    ogType: 'article',
+    changefreq: 'monthly',
+    priority: '0.7',
+    jsonLd: [],
+    html: renderToStaticMarkup(<IncidentPlaybookView />),
   });
 
   // "/" writes dist/index.html — the same file Vercel serves as the SPA

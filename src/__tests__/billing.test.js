@@ -104,7 +104,7 @@ describe('paystack adapter', () => {
   it('normalises a verify response and sends the secret key', async () => {
     fetch.mockResolvedValueOnce(paystackOk({ status: 'success', reference: REF, amount: 250000, currency: 'NGN', id: 99 }));
     const tx = await verifyTransaction(REF);
-    expect(tx).toEqual({ status: 'success', reference: REF, amountKobo: 250000, currency: 'NGN', transactionId: '99' });
+    expect(tx).toEqual({ status: 'success', reference: REF, amountKobo: 250000, currency: 'NGN', transactionId: '99', metadata: null });
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe(`https://api.paystack.co/transaction/verify/${REF}`);
     expect(init.headers.Authorization).toBe(`Bearer ${SECRET}`);

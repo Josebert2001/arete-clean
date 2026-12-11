@@ -417,6 +417,103 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'class_material_reports' },
     ],
   },
+  {
+    file: '20261205000000_securebuild.sql', risk: 'feature',
+    what: 'SecureBuild: builder profiles, projects, scans, NDPA answers, reports and badges',
+    missing: 'Every SecureBuild page says it is not set up yet, and scans cannot be saved.',
+    checks: [
+      { kind: 'relation', name: 'public.sb_profiles' },
+      { kind: 'relation', name: 'public.sb_projects' },
+      { kind: 'relation', name: 'public.sb_scans' },
+      { kind: 'relation', name: 'public.sb_findings' },
+      { kind: 'relation', name: 'public.sb_ndpa_responses' },
+      { kind: 'relation', name: 'public.sb_reports' },
+      { kind: 'relation', name: 'public.sb_badges' },
+      { kind: 'relation', name: 'public.sb_audit_events' },
+      { kind: 'relation', name: 'public.sb_badges_public' },
+      { kind: 'function', name: 'sb_owns_project' },
+      { kind: 'function', name: 'sb_admin_profile_export' },
+      { kind: 'function', name: 'sb_admin_scan_stats' },
+      { kind: 'policy', table: 'storage.objects', name: 'SecureBuild owners upload to own folder' },
+      { kind: 'bucket_private', bucket: 'securebuild-uploads' },
+      { kind: 'bucket_private', bucket: 'securebuild-reports' },
+    ],
+  },
+  {
+    file: '20261206000000_securebuild_audit.sql', risk: 'feature',
+    what: 'SecureBuild Phase 2: payment checklist answers, the audit wizard\'s saved progress, and fix-plan reports',
+    missing: 'The payment checklist and the audit wizard say they are not set up yet, and the fix-plan PDF cannot be saved.',
+    checks: [
+      { kind: 'relation', name: 'public.sb_checklist_answers' },
+      { kind: 'relation', name: 'public.sb_wizard_progress' },
+      { kind: 'policy', table: 'public.sb_checklist_answers', name: 'sb_checklist_own' },
+      { kind: 'policy', table: 'public.sb_wizard_progress', name: 'sb_wizard_own' },
+      { kind: 'constraint', table: 'public.sb_reports', name: 'sb_reports_type_allowed' },
+    ],
+  },
+  {
+    file: '20261207000000_securebuild_iot.sql', risk: 'feature',
+    what: 'SecureBuild Phase 3: lets the IoT device checklist save its answers',
+    missing: 'Answers on the IoT device checklist fail to save. The firmware checks in a scan still run.',
+    checks: [
+      { kind: 'constraint', table: 'public.sb_checklist_answers', name: 'sb_checklist_answers_checklist_allowed' },
+    ],
+  },
+  {
+    file: '20261208000000_securebuild_auditors.sql', risk: 'feature',
+    what: 'SecureBuild Phase 3: the Student Auditor programme — applications, review requests, the shared material an auditor may read, and manual payouts',
+    missing: 'Builders cannot request a student review and students cannot apply to review; both pages say the programme is not set up yet.',
+    checks: [
+      { kind: 'relation', name: 'public.sb_auditors' },
+      { kind: 'relation', name: 'public.sb_review_requests' },
+      { kind: 'relation', name: 'public.sb_review_requests_one_live' },
+      { kind: 'policy', table: 'public.sb_review_requests', name: 'sb_review_requests_owner' },
+      { kind: 'function', name: 'sb_review_material' },
+      { kind: 'function', name: 'sb_admin_record_payout' },
+    ],
+  },
+  {
+    file: '20261209000000_securebuild_review_check.sql', risk: 'feature',
+    what: 'SecureBuild: an admin reads each new student auditor\'s first two reviews before the builder sees them, and can publish them or send them back with a note',
+    missing: 'Reviews go straight to the builder with no admin check, and the admin panel\'s Publish and Send back buttons fail.',
+    checks: [
+      { kind: 'column', table: 'public.sb_review_requests', column: 'held_body' },
+      { kind: 'relation', name: 'public.sb_review_requests_one_live_or_held' },
+      { kind: 'column', table: 'public.sb_review_requests', column: 'admin_note' },
+      { kind: 'function', name: 'sb_admin_publish_review' },
+      { kind: 'function', name: 'sb_admin_return_review' },
+      { kind: 'source', name: 'sb_submit_review', snippet: 'v_published < 2' },
+    ],
+  },
+  {
+    file: '20261209010000_securebuild_launch_privacy.sql', risk: 'security',
+    what: 'SecureBuild: builders can keep their "about you" answers out of the research export, and a paid review\'s payment record is kept (with no link to the builder) when the project or account is deleted',
+    missing: 'A builder who opts out of research is still exported, and deleting a project or account erases the record of a paid review.',
+    checks: [
+      { kind: 'column', table: 'public.sb_profiles', column: 'research_opt_out' },
+      { kind: 'source', name: 'sb_admin_profile_export', snippet: 'WHERE NOT p.research_opt_out' },
+      { kind: 'relation', name: 'public.sb_review_payment_records' },
+      { kind: 'function', name: 'sb_keep_review_payment_record' },
+    ],
+  },
+  {
+    file: '20261211000000_securebuild_reviewer_redaction.sql', risk: 'security',
+    what: 'SecureBuild: a student auditor sees the builder\'s scan evidence and threat-model notes with the site address, repository and product name replaced by "[hidden]"',
+    missing: 'Scan evidence such as "http://<your site>/ answered 200" reaches the student auditor as written, so they can tell which product they are reviewing.',
+    checks: [
+      { kind: 'function', name: 'sb_reviewer_terms' },
+      { kind: 'function', name: 'sb_reviewer_redact' },
+      { kind: 'source', name: 'sb_review_material', snippet: 'sb_reviewer_redact(f.evidence_masked, v_terms)' },
+    ],
+  },
+  {
+    file: '20261211010000_securebuild_badge_current.sql', risk: 'security',
+    what: 'SecureBuild: a public badge stops being current as soon as the project\'s URL changes or its verification lapses',
+    missing: 'A badge keeps saying "current" for a site the project no longer owns, until its 90 days run out.',
+    checks: [
+      { kind: 'function', name: 'sb_badge_is_current' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

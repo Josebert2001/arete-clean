@@ -1,4 +1,4 @@
-// Client helper for the "Key points" feature (api/summarize.js).
+// Client helper for the "Key points" feature (api/_lib/summarizeHandler.js, served at /api/simplify).
 //
 // Serialises a whole lecture-note topic to plain text, caches summaries in
 // localStorage (keyed by a hash of that text, so each topic costs one model call
@@ -15,8 +15,14 @@ import { hashText, sectionsToPlainText } from './simplifySection';
 const CACHE_PREFIX = 'arete:summary:v1:';
 
 // Shorter than this and the topic is its own summary already.
+// Key points shares the Simplify function (Vercel Hobby's 12-function cap);
+// the body's `action` picks it. The query string on the probe URL is ignored
+// by the server and only keeps the two availability probes apart.
+export const SUMMARIZE_URL = '/api/simplify';
+export const SUMMARIZE_PROBE_URL = '/api/simplify?feature=key-points';
+
 export const MIN_SUMMARY_CHARS = 800;
-// Must stay at or below MAX_TEXT_CHARS in api/summarize.js, or the button offers
+// Must stay at or below MAX_TEXT_CHARS in api/_lib/summarizeHandler.js, or the button offers
 // a call the endpoint rejects with a 400.
 export const MAX_SUMMARY_CHARS = 32000;
 
@@ -67,12 +73,12 @@ export function setCachedSummary(text, summary) {
 export async function requestSummary({ text, context, signal }) {
   try {
     const data = await fetchJsonWithFallback(
-      '/api/summarize',
+      SUMMARIZE_URL,
       {
         method: 'POST',
         // The endpoint is signed-in only — without this it answers 401.
         headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-        body: JSON.stringify({ text, context }),
+        body: JSON.stringify({ action: 'summarize', text, context }),
         signal,
       },
       'Key points is unavailable in local dev without `vercel dev`.'
