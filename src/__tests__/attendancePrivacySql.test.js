@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 const sql = readFileSync('supabase/migrations/20261102050000_attendance_privacy.sql', 'utf8');
 const checkIn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION check_in('));
 const backfill = sql.slice(sql.indexOf('DO $$'), sql.indexOf('-- Owner choice only:'));
-const privacy = readFileSync('src/pages/Privacy.jsx', 'utf8');
+const privacy = readFileSync('src/components/PrivacyPolicy.jsx', 'utf8');
 
 describe('attendance privacy migration', () => {
   it('locks check-in writers and rejects active or recent sessions before the backfill', () => {
