@@ -10,7 +10,12 @@ export default defineConfig({
     react(),
     VitePWA({
       strategies: 'generateSW',
-      registerType: 'prompt',
+      // A new deploy reaches an installed app without anyone tapping anything.
+      // It used to be 'prompt' (a "Reload" banner), and students kept running
+      // old versions for days after dismissing or never seeing it. When the
+      // page reloads onto the new build is decided in src/utils/appUpdate.js,
+      // so a half-finished quiz is not thrown away.
+      registerType: 'autoUpdate',
       injectRegister: false,        // registration lives in PWAUpdatePrompt.jsx
       manifest: false,              // keep hand-written public/manifest.webmanifest
       // Oversized assets are the design here, not an accident — see the note on
@@ -68,7 +73,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /\/[^/?]+\.[a-z0-9]+(?:\?|$)/i],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        skipWaiting: false,         // prompt-mode: Reload click sends SKIP_WAITING
+        skipWaiting: true,          // autoUpdate: a new version takes over on install
         runtimeCaching: [
           {
             /*
