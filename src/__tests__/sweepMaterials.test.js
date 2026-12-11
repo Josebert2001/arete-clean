@@ -107,3 +107,37 @@ describe('material orphan sweep', () => {
     expect(res.body).toMatchObject({ removed: 1, securebuildReportsRemoved: 0 });
   });
 });
+
+describe('SecureBuild report sweep reaches every folder', () => {
+  it('pages through full folders and starts somewhere new each day, so a deleted account is reached', async () => {
+    const { sweepSecureBuildReports } = await import('../../api/cron/sweep-materials.js');
+    // 30 owners, each with one project folder holding 250 kept reports;
+    // owner 29 deleted their account, so their 3 reports have no row.
+    const owners = Array.from({ length: 30 }, (_, i) => `owner-${String(i).padStart(2, '0')}`);
+    const objects = (owner) => owner === 'owner-29'
+      ? ['a.pdf', 'b.pdf', 'c.pdf'].map((name, i) => ({ id: `${owner}-${i}`, name, created_at: '2020-01-01T00:00:00Z' }))
+      : Array.from({ length: 250 }, (_, i) => ({ id: `${owner}-${i}`, name: `r-${i}.pdf`, created_at: '2020-01-01T00:00:00Z' }));
+    const removed = [];
+    const store = {
+      list: async (folder, { limit = 100, offset = 0 } = {}) => {
+        if (folder === '') return { data: owners.map((name) => ({ name, id: null })), error: null };
+        const [owner, project] = folder.split('/');
+        if (!project) return { data: [{ name: 'proj', id: null }], error: null };
+        return { data: objects(owner).slice(offset, offset + limit), error: null };
+      },
+      remove: async (paths) => { removed.push(...paths); return { error: null }; },
+    };
+    const db = {
+      storage: { from: () => store },
+      from: () => ({ select: () => ({ in: async (_col, paths) => ({ data: paths.filter((p) => !p.startsWith('owner-29/')).map((p) => ({ storage_path: p })), error: null }) }) }),
+    };
+    const day = 86_400_000;
+    let reached = false;
+    for (let d = 0; d < owners.length && !reached; d += 1) {
+      const result = await sweepSecureBuildReports(db, Date.UTC(2027, 0, 1) + d * day);
+      expect(result.error).toBeNull();
+      reached = removed.length === 3;
+    }
+    expect(removed).toEqual(['owner-29/proj/a.pdf', 'owner-29/proj/b.pdf', 'owner-29/proj/c.pdf']);
+  });
+});

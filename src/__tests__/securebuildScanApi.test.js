@@ -6,8 +6,8 @@ const PROJECT = '22222222-2222-4222-8222-222222222222';
 const TOKEN = 'a'.repeat(32);
 
 const state = vi.hoisted(() => ({
-  project: null, scanCount: 0, countError: null, inserts: [], updates: [], removed: [], download: null,
-  verified: true, siteFindings: [],
+  project: null, scanCount: 0, countError: null, inserts: [], updates: [], deletes: [], removed: [], download: null,
+  verified: true, uncertain: false, siteFindings: [],
 }));
 
 // A small stand-in for the supabase-js query builder: enough for scan.js.
@@ -16,13 +16,17 @@ function table(name) {
   const builder = {
     select(_cols, opts) { if (opts?.head) q.op = 'count'; return builder; },
     insert(row) { q.op = 'insert'; q.row = row; state.inserts.push({ table: name, row }); return builder; },
-    update(row) { q.op = 'update'; q.row = row; state.updates.push({ table: name, row }); return builder; },
+    update(row) { q.op = 'update'; q.row = row; state.updates.push({ table: name, row, filters: q.filters }); return builder; },
+    delete() { q.op = 'delete'; state.deletes.push({ table: name, filters: q.filters }); return builder; },
     eq(col, val) { q.filters.push([col, val]); return builder; },
     gte() { return builder; },
+    gt(col, val) { q.filters.push([`${col}>`, val]); return builder; },
+    lt(col, val) { q.filters.push([`${col}<`, val]); return builder; },
     maybeSingle() { return Promise.resolve({ data: name === 'sb_projects' ? state.project : null, error: null }); },
     single() { return Promise.resolve({ data: { id: `${name}-new-id` }, error: null }); },
     then(resolve) {
-      if (q.op === 'count') return resolve({ count: state.scanCount, error: state.countError });
+      // The scan writes its own row before counting, so the count includes it.
+      if (q.op === 'count') return resolve({ count: state.scanCount + 1, error: state.countError });
       return resolve({ data: null, error: null });
     },
   };
@@ -51,7 +55,7 @@ vi.mock('../../api/_lib/request-policy.js', () => ({
   denyIfUserRateLimited: async () => false,
 }));
 vi.mock('../../api/_lib/securebuild/verifyOwnership.js', () => ({
-  verifyOwnership: async () => ({ verified: state.verified, method: 'dns', attempts: [] }),
+  verifyOwnership: async () => ({ verified: state.verified, uncertain: !state.verified && state.uncertain, method: 'dns', attempts: [] }),
 }));
 vi.mock('../../api/_lib/securebuild/checks/site.js', () => ({ runSiteChecks: async () => state.siteFindings }));
 vi.mock('../../api/_lib/securebuild/osv.js', () => ({ checkVulnerabilities: async () => [] }));
@@ -72,7 +76,7 @@ const call = async (body) => { const r = res(); await scan({ method: 'POST', bod
 beforeEach(() => {
   Object.assign(state, {
     project: { id: PROJECT, owner_id: USER, url: 'https://shop.example.com', repo_url: null, verify_token: TOKEN, verified: true, verified_host: 'shop.example.com', verify_method: 'dns' },
-    scanCount: 0, countError: null, inserts: [], updates: [], removed: [], download: null, verified: true,
+    scanCount: 0, countError: null, inserts: [], updates: [], deletes: [], removed: [], download: null, verified: true, uncertain: false,
     siteFindings: [{ key: 'headers.csp_missing', evidence: 'No CSP' }, { key: 'exposed.env', evidence: 'GET /.env returned 200' }],
   });
 });
@@ -91,19 +95,42 @@ describe('POST /api/securebuild/scan', () => {
     expect(state.inserts.find((i) => i.table === 'sb_scans')).toBeUndefined();
   });
 
-  it('refuses when the verification record has gone, and clears the verification', async () => {
+  it('refuses when the verification record has gone, clears the verification and ends the badges', async () => {
     state.verified = false;
     const r = await call({ projectId: PROJECT, url: true, consent: true });
     expect(r.code).toBe(409);
     expect(state.updates.find((u) => u.table === 'sb_projects').row).toMatchObject({ verified: false });
+    expect(state.updates.find((u) => u.table === 'sb_badges').row).toHaveProperty('expires_at');
+    // The refused scan does not use up the day's allowance.
+    expect(state.deletes.find((d) => d.table === 'sb_scans')).toBeDefined();
+  });
+
+  it('keeps the verification when the record just could not be reached', async () => {
+    state.verified = false;
+    state.uncertain = true;
+    const r = await call({ projectId: PROJECT, url: true, consent: true });
+    expect(r.code).toBe(503);
+    expect(r.body.kind).toBe('verification_unreachable');
+    expect(state.updates.find((u) => u.table === 'sb_projects')).toBeUndefined();
+    expect(state.updates.find((u) => u.table === 'sb_badges')).toBeUndefined();
   });
 
   it('stops at the daily cap, and fails closed when it cannot count', async () => {
+    state.scanCount = 4;
+    expect((await call({ projectId: PROJECT, url: true, consent: true })).code).toBe(200);
     state.scanCount = 5;
     expect((await call({ projectId: PROJECT, url: true, consent: true })).code).toBe(429);
     state.scanCount = 0;
     state.countError = { message: 'db down' };
     expect((await call({ projectId: PROJECT, url: true, consent: true })).code).toBe(503);
+  });
+
+  it('counts after writing its own row, and gives the row back when refused', async () => {
+    state.scanCount = 5;
+    state.inserts = [];
+    await call({ projectId: PROJECT, url: true, consent: true });
+    expect(state.inserts[0].table).toBe('sb_scans');
+    expect(state.deletes.find((d) => d.table === 'sb_scans').filters).toEqual([['id', 'sb_scans-new-id']]);
   });
 
   it('scores a URL scan and stores the findings with catalogue data', async () => {
@@ -120,6 +147,20 @@ describe('POST /api/securebuild/scan', () => {
     const r = await call({ projectId: PROJECT, url: true, consent: true });
     expect(r.body.grade).toBe('A');
     expect(r.body.badgeId).toBe('sb_badges-new-id');
+  });
+
+  it('withholds the badge when a site check could not finish, and ends the current ones', async () => {
+    state.siteFindings = [{ key: 'scan.check_failed', evidence: 'The security headers check could not finish.' }];
+    const r = await call({ projectId: PROJECT, url: true, consent: true });
+    expect(r.body).toMatchObject({ grade: 'A', badgeId: null, complete: false });
+    expect(state.inserts.find((i) => i.table === 'sb_badges')).toBeUndefined();
+    expect(state.updates.find((u) => u.table === 'sb_badges').filters).toEqual([['project_id', PROJECT], ['expires_at>', expect.any(String)], ['issued_at<', expect.any(String)]]);
+  });
+
+  it('ends the current badges when a later site check scores lower', async () => {
+    const r = await call({ projectId: PROJECT, url: true, consent: true });
+    expect(r.body.grade).toBe('C');
+    expect(state.updates.find((u) => u.table === 'sb_badges')).toBeDefined();
   });
 
   it('only accepts uploads from the caller\'s own folder', () => {

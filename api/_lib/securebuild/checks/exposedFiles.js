@@ -106,5 +106,18 @@ export async function checkExposedFiles(origin, fetcher) {
     findings.push({ key: 'exposed.directory_listing', location: listed.join(', '), evidence: `Directory listing is shown at ${listed.join(', ')}.` });
   }
 
+  // A probe that timed out or was refused tells us nothing about that file,
+  // so the scan says the check did not finish — which also withholds a badge
+  // (scan.js) — instead of reading silence as "nothing exposed".
+  const tried = results.length + listings.length;
+  const unanswered = [...results, ...listings].filter((r) => r.status === 'rejected').length;
+  if (unanswered) {
+    findings.push({
+      key: 'scan.check_failed',
+      evidence: `${unanswered} of ${tried} exposed-file requests got no answer, so those files were not checked.`,
+      detail: { check: 'exposed files', unanswered, tried },
+    });
+  }
+
   return { findings, catchAll };
 }

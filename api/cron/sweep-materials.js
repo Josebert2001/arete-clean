@@ -42,39 +42,50 @@ export async function sweepSecureBuildUploads(db, now = Date.now()) {
 // here, within a day. Paths are "<uid>/<projectId>/<type>-<ms>.pdf". The hour's
 // grace covers the moment between the upload and the row insert.
 const SB_REPORTS_BUCKET = 'securebuild-reports';
-const SB_REPORTS_MAX_OBJECTS = 400;
+// The work cap counts list requests, not objects: reports with a row are kept
+// for as long as the row lives, so a cap on objects seen would stop at the same
+// early folders every day and never reach a deleted account's files. Each run
+// starts at a different owner folder and pages through every project folder.
+const SB_REPORTS_MAX_LISTS = 60;
+const PAGE = 100;
 
 export async function sweepSecureBuildReports(db, now = Date.now()) {
   const store = db.storage.from(SB_REPORTS_BUCKET);
   const failed = (removed, what) => ({ removed, error: `Could not ${what} SecureBuild reports.` });
-  const { data: owners, error } = await store.list('', { limit: MAX_FOLDERS });
+  const { data: entries, error } = await store.list('', { limit: MAX_FOLDERS });
   if (error) return failed(0, 'list');
+  let lists = 1;
   let removed = 0;
-  let seen = 0;
-  for (const owner of owners ?? []) {
-    if (owner.id || seen >= SB_REPORTS_MAX_OBJECTS) continue;
-    const { data: projects, error: projectError } = await store.list(owner.name, { limit: 100 });
+  const owners = (entries ?? []).filter((o) => !o.id);
+  const first = owners.length ? Math.floor(now / 86_400_000) % owners.length : 0;
+  for (let k = 0; k < owners.length && lists < SB_REPORTS_MAX_LISTS; k += 1) {
+    const owner = owners[(first + k) % owners.length];
+    const { data: projects, error: projectError } = await store.list(owner.name, { limit: PAGE });
+    lists += 1;
     if (projectError) return failed(removed, 'list');
     for (const project of projects ?? []) {
-      if (project.id || seen >= SB_REPORTS_MAX_OBJECTS) continue;
+      if (project.id) continue;
       const folder = `${owner.name}/${project.name}`;
-      const { data: objects, error: listError } = await store.list(folder, { limit: 100, sortBy: { column: 'created_at', order: 'asc' } });
-      if (listError) return failed(removed, 'list');
-      seen += objects?.length ?? 0;
-      const old = (objects ?? [])
-        .filter((o) => o.id && Date.parse(o.created_at) < now - SB_MIN_AGE_MS)
-        .map((o) => `${folder}/${o.name}`);
-      for (let i = 0; i < old.length; i += BATCH) {
-        const paths = old.slice(i, i + BATCH);
-        const { data: rows, error: lookupError } = await db.from('sb_reports').select('storage_path').in('storage_path', paths);
-        if (lookupError) return failed(removed, 'check');
-        const kept = new Set((rows ?? []).map((r) => r.storage_path));
-        const orphans = paths.filter((p) => !kept.has(p));
-        if (orphans.length) {
-          const { error: removeError } = await store.remove(orphans);
-          if (removeError) return failed(removed, 'remove');
-          removed += orphans.length;
+      for (let offset = 0; lists < SB_REPORTS_MAX_LISTS; offset += PAGE) {
+        const { data: objects, error: listError } = await store.list(folder, { limit: PAGE, offset, sortBy: { column: 'created_at', order: 'asc' } });
+        lists += 1;
+        if (listError) return failed(removed, 'list');
+        const old = (objects ?? [])
+          .filter((o) => o.id && Date.parse(o.created_at) < now - SB_MIN_AGE_MS)
+          .map((o) => `${folder}/${o.name}`);
+        for (let i = 0; i < old.length; i += BATCH) {
+          const paths = old.slice(i, i + BATCH);
+          const { data: rows, error: lookupError } = await db.from('sb_reports').select('storage_path').in('storage_path', paths);
+          if (lookupError) return failed(removed, 'check');
+          const kept = new Set((rows ?? []).map((r) => r.storage_path));
+          const orphans = paths.filter((p) => !kept.has(p));
+          if (orphans.length) {
+            const { error: removeError } = await store.remove(orphans);
+            if (removeError) return failed(removed, 'remove');
+            removed += orphans.length;
+          }
         }
+        if ((objects?.length ?? 0) < PAGE) break;
       }
     }
   }

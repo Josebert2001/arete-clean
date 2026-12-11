@@ -49,22 +49,27 @@ export default function BadgePanel({ projectId }) {
   if (!latest) {
     return (
       <p className="text-sm text-coffee-700">
-        Score grade B or better on a check of your <strong>verified live website</strong> and you can show a SecureBuild badge for {BADGE_MAX_AGE_DAYS} days.
-        A code-only check cannot earn one.
+        Score grade B or better on a check of your <strong>verified live website</strong>, with every check finishing, and you can show a SecureBuild badge for {BADGE_MAX_AGE_DAYS} days.
+        A code-only check cannot earn one, and a later site check that scores lower ends it early.
       </p>
     );
   }
 
-  const current = new Date(latest.expires_at) > new Date();
+  const isCurrent = (b) => new Date(b.expires_at) > new Date();
+  const current = isCurrent(latest);
   const embed = badgeEmbed(SITE_URL, latest.id);
+  // Earlier badges someone made public keep their own link working; list them
+  // so they can still be taken down once a newer one exists.
+  const olderPublic = badges.slice(1).filter((b) => b.public && isCurrent(b));
 
-  const toggle = async (e) => {
+  const change = async (id, isPublic) => {
     setSaving(true);
     setError('');
-    const err = await setPublic(latest.id, e.target.checked);
+    const err = await setPublic(id, isPublic);
     setSaving(false);
     if (err) setError(err);
   };
+  const toggle = (e) => change(latest.id, e.target.checked);
 
   return (
     <div className="space-y-4">
@@ -83,6 +88,22 @@ export default function BadgePanel({ projectId }) {
         </label>
       )}
       {error && <p className="text-sm text-rust" role="alert">{error}</p>}
+
+      {olderPublic.length > 0 && (
+        <div className="text-sm text-coffee-700">
+          <p className="mb-2">Earlier badges that are still public:</p>
+          <ul className="space-y-2">
+            {olderPublic.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-3">
+                <span>Grade {b.grade} for {b.host}, checked {day(b.issued_at)}</span>
+                <button type="button" className="btn-ghost text-xs" disabled={saving} onClick={() => change(b.id, false)} aria-label={`Make the grade ${b.grade} badge from ${day(b.issued_at)} private`}>
+                  Make private
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {latest.public && (
         <div className="space-y-3">

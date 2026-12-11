@@ -7,6 +7,18 @@ export const CAREER_START = '/career';
 export const SECUREBUILD_SIGN_IN = '/signin?learn=securebuild';
 export const SECUREBUILD_START = '/securebuild/start';
 
+// Where RequireAuth sends a signed-out visitor. The SecureBuild builder pages
+// get the builder sign-up; the student auditor and admin pages do not, or a
+// student following an auditor link would be put through the builder's
+// questions and land on /securebuild/start. Those two go to the plain sign-in,
+// and lastLocation.js resumes them afterwards (same device).
+export function signInPathFor(pathname) {
+  if (/^\/securebuild\/(auditors|admin)(\/|$)/.test(pathname)) return '/signin';
+  if (pathname.startsWith('/securebuild')) return SECUREBUILD_SIGN_IN;
+  if (pathname === '/career' || pathname === '/career-quiz' || pathname.startsWith('/career/')) return CAREER_SIGN_IN;
+  return '/signin';
+}
+
 export function signInEntryQuery(entry) {
   if (entry === 'career') return '?learn=career';
   if (entry === 'securebuild') return '?learn=securebuild';

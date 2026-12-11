@@ -7,6 +7,10 @@
 //          Vercel or Netlify subdomain, which cannot carry other records)
 //    file  https://<host>/.well-known/arete-verify.txt containing the token
 //
+//  A failed check says whether it is *uncertain*: a timeout, a resolver
+//  error, a 5xx or a dropped connection is not proof that the record is gone,
+//  and the scan handler keeps the verification then instead of wiping it.
+//
 //  The token is per project and changes whenever the project's URL changes
 //  (trigger in 20261205000000_securebuild.sql). The scan handler calls this
 //  again before every scan, so proof lapses when the record is removed.
@@ -24,6 +28,10 @@ export function setTxtResolverForTests(fn) { txtResolver = fn ?? ((name) => dns.
 
 const TOKEN_RE = /^[a-f0-9]{32}$/;
 
+// Resolver answers that mean "there is no such record", as opposed to "we
+// could not ask".
+const DNS_ABSENT = new Set(['ENODATA', 'ENOTFOUND', 'NXDOMAIN']);
+
 export function txtRecordFor(token) {
   return `${TXT_PREFIX}${token}`;
 }
@@ -32,6 +40,7 @@ export function txtRecordFor(token) {
 export async function checkDns(host, token) {
   if (!TOKEN_RE.test(token)) return { ok: false, detail: 'Invalid token.' };
   const want = txtRecordFor(token);
+  let uncertain = false;
   for (const name of [host, `_arete-verify.${host}`]) {
     try {
       const records = await txtResolver(name);
@@ -39,11 +48,13 @@ export async function checkDns(host, token) {
       if (records.some((chunks) => (Array.isArray(chunks) ? chunks.join('') : String(chunks)).trim() === want)) {
         return { ok: true, detail: `Found the TXT record on ${name}.` };
       }
-    } catch {
-      // NXDOMAIN / no TXT on this label: try the next one.
+    } catch (err) {
+      // NXDOMAIN / no TXT on this label: try the next one. Anything else
+      // (timeout, SERVFAIL, refused) means we could not tell.
+      if (!DNS_ABSENT.has(err?.code)) uncertain = true;
     }
   }
-  return { ok: false, detail: `No TXT record "${want}" on ${host} or _arete-verify.${host} yet. DNS changes can take a few minutes.` };
+  return { ok: false, uncertain, detail: `No TXT record "${want}" on ${host} or _arete-verify.${host} yet. DNS changes can take a few minutes.` };
 }
 
 /** True when the well-known file on the host carries the token. */
@@ -57,7 +68,7 @@ export async function checkFile(host, token) {
       maxRedirects: 2,
     });
     if (res.status !== 200) {
-      return { ok: false, detail: `https://${host}${VERIFY_PATH} answered ${res.status}, not 200.` };
+      return { ok: false, uncertain: res.status >= 500, detail: `https://${host}${VERIFY_PATH} answered ${res.status}, not 200.` };
     }
     const text = res.body.toString('utf8').trim();
     const lines = text.split(/\r?\n/).map((l) => l.trim());
@@ -70,7 +81,7 @@ export async function checkFile(host, token) {
     if (isCertificateError(err?.code)) {
       return { ok: false, detail: `https://${host} has an HTTPS certificate problem (${err.code}). Fix the certificate, or verify with the DNS record instead.` };
     }
-    return { ok: false, detail: `Could not fetch https://${host}${VERIFY_PATH}.` };
+    return { ok: false, uncertain: true, detail: `Could not fetch https://${host}${VERIFY_PATH}.` };
   }
 }
 
@@ -87,5 +98,6 @@ export async function verifyOwnership(host, token, method = 'any') {
     attempts.push({ method: 'file', ...r });
     if (r.ok) return { verified: true, method: 'file', attempts };
   }
-  return { verified: false, method: null, attempts };
+  // Uncertain only when no method gave a definite "not there".
+  return { verified: false, method: null, uncertain: attempts.every((a) => a.uncertain), attempts };
 }

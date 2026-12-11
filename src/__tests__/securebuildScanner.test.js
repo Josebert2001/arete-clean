@@ -318,3 +318,26 @@ describe('GitHub repo URLs', () => {
     expect(parseRepoUrl('https://github.com/../x')).toBeNull();
   });
 });
+
+describe('exposed-file probes that get no answer', () => {
+  it('say the check did not finish instead of reading silence as "nothing exposed"', async () => {
+    const { checkExposedFiles } = await import('../../api/_lib/securebuild/checks/exposedFiles.js');
+    let n = 0;
+    const fetcher = async () => {
+      n += 1;
+      if (n % 3 === 0) throw new Error('timed out');
+      return { status: 404, body: Buffer.from('') };
+    };
+    const { findings } = await checkExposedFiles('https://example.com', fetcher);
+    const note = findings.find((f) => f.key === 'scan.check_failed');
+    expect(note).toBeDefined();
+    expect(note.evidence).toMatch(/exposed-file requests got no answer/);
+    expect(note.detail.unanswered).toBeGreaterThan(0);
+  });
+
+  it('adds no note when every probe answers', async () => {
+    const { checkExposedFiles } = await import('../../api/_lib/securebuild/checks/exposedFiles.js');
+    const { findings } = await checkExposedFiles('https://example.com', async () => ({ status: 404, body: Buffer.from('') }));
+    expect(findings.find((f) => f.key === 'scan.check_failed')).toBeUndefined();
+  });
+});

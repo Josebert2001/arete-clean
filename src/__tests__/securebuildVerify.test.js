@@ -89,3 +89,22 @@ describe('verifyOwnership', () => {
     expect(transport).not.toHaveBeenCalled();
   });
 });
+
+describe('a failed check says whether it is sure', () => {
+  const dnsError = (code) => Object.assign(new Error(code), { code });
+
+  it('is sure when the resolver says there is no record', async () => {
+    setTxtResolverForTests(async () => { throw dnsError('ENODATA'); });
+    expect(await checkDns('example.com', TOKEN)).toMatchObject({ ok: false, uncertain: false });
+    setTxtResolverForTests(async () => [['v=spf1 -all']]);
+    expect(await checkDns('example.com', TOKEN)).toMatchObject({ ok: false, uncertain: false });
+  });
+
+  it('is not sure when the resolver times out or fails', async () => {
+    setTxtResolverForTests(async () => { throw dnsError('ETIMEOUT'); });
+    expect(await checkDns('example.com', TOKEN)).toMatchObject({ ok: false, uncertain: true });
+    setTxtResolverForTests(async () => { throw dnsError('ESERVFAIL'); });
+    const r = await verifyOwnership('example.com', TOKEN, 'dns');
+    expect(r).toMatchObject({ verified: false, uncertain: true });
+  });
+});

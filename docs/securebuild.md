@@ -26,9 +26,14 @@ inside Areté. This document covers Phase 1 (the MVP) and Phase 2 (payment check
 7. **NDPA 2023 checklist** (`/projects/:id/ndpa`) — 15 weighted Yes / No / Not sure items,
    a readiness score, templates (privacy policy generator, consent wording, breach notices
    to the NDPC and to users) and a PDF. *Guidance, not legal advice.*
-8. **Badge** — a grade A or B on a scan of the verified live site earns a badge valid for
-   90 days. Private until the owner makes it public; then embeddable as an SVG linking to
-   `/securebuild/verify/:id`, which states what was and was not checked.
+8. **Badge** — a grade A or B on a scan of the verified live site, with every check
+   finishing, earns a badge valid for 90 days. It ends early when a later scan of the site
+   scores lower or cannot finish a check, when ownership can no longer be proved, or when
+   the project's address changes (the public view calls a badge current only while the
+   project is still verified for the badge's host). Private until the owner makes it
+   public; then embeddable as an SVG linking to `/securebuild/verify/:id`, which states
+   what was and was not checked. Older badges that are still public are listed on the
+   badge panel, each with its own "Make private" button.
 
 9. **Payment checks** (`/projects/:id/payments`) — six Paystack / Flutterwave items: secret
    keys server-only, webhook signatures, server-side verification, amount and currency,
@@ -228,7 +233,10 @@ line, type and a masked preview.
    asked to untick it rather than having it silently ignored. Then apply
    `20261211000000_securebuild_reviewer_redaction.sql` (the auditor sees scan evidence and
    threat-model notes with the site, repository and product name hidden). Until it is,
-   evidence such as "http://<site>/ answered 200" reaches the auditor as written.
+   evidence such as "http://<site>/ answered 200" reaches the auditor as written. Then apply
+   `20261211010000_securebuild_badge_current.sql` (a badge stops being current once the
+   project's verification lapses or its address changes). Until it is, the badge SVG and
+   the verify page keep calling such a badge current until its 90 days run out.
 
    Every file is safe to run twice, but run them **in this order**: several later files
    rewrite a function an earlier one created, so re-running an older file on its own puts

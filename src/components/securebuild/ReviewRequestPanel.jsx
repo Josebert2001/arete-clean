@@ -88,7 +88,12 @@ export default function ReviewRequestPanel({ project }) {
       if (r.error) setError(r.error);
       else if (r.status === 'paid') setMessage('Payment received. Your request is now waiting for a student auditor.');
       else if (r.status === 'pending') setMessage('Paystack has not confirmed the payment yet. Refresh in a minute.');
-      else setError('The payment did not go through. You can try again below.');
+      // Money was taken but the request could not be opened: say so plainly, so
+      // nobody pays a second time.
+      else if (r.status === 'cancelled') setError('Paystack took your payment, but this request had already been cancelled, so it was not opened. Please do not pay again — you will get the money back under the refund policy in section 9 of the Terms, which also has our contact details.');
+      else if (r.status === 'mismatch') setError('Paystack confirmed a payment that does not match the review price, so the request was not opened. Please do not pay again — contact us (details at the end of the Terms) with your payment reference and we will sort it out or refund you.');
+      else if (r.status === 'failed') setError('The payment did not go through. You can try again below.');
+      else setError('We could not find that payment. If money left your account, do not pay again — contact us (details at the end of the Terms) with your payment reference.');
       const next = new URLSearchParams(params);
       next.delete('reference');
       next.delete('trxref');

@@ -5,10 +5,18 @@
 // dots, then the last two characters) — enough to recognise which key it is,
 // useless to anyone reading the report.
 
+const KNOWN_PREFIX = /^(?:FLWSECK_TEST-|FLWPUBK_TEST-|FLWSECK-|FLWPUBK-|github_pat_|AIza|AKIA|ASIA|gh[pousr]_|xox[abpr]-|SG\.)/;
+
 export function maskSecret(value) {
   const s = String(value);
   if (s.length <= 8) return '••••';
-  const prefix = (s.match(/^[A-Za-z]+[_-](?:[A-Za-z]+[_-])?/)?.[0] ?? s.slice(0, 4)).slice(0, 12);
+  // Show only a key's fixed, public prefix: a known one, else a short word
+  // ending in "_" or "-" (sk_live_, xoxb-). A greedy match used to run on into
+  // the random part of keys without one ("AIzaSyAbCdEfGh_" showed 8 random
+  // characters).
+  const prefix = (s.match(KNOWN_PREFIX)?.[0]
+    ?? s.match(/^[A-Za-z]{1,5}[_-](?:[A-Za-z]{1,5}[_-])?/)?.[0]
+    ?? s.slice(0, 4)).slice(0, 13);
   return `${prefix}••••••${s.slice(-2)}`;
 }
 

@@ -26,7 +26,7 @@ export default async function verify(req, res) {
   const result = await verifyOwnership(target.host, project.verify_token, method);
 
   if (result.verified) {
-    const { error: writeError } = await svc
+    const { data: saved, error: writeError } = await svc
       .from('sb_projects')
       .update({
         verified: true,
@@ -37,10 +37,15 @@ export default async function verify(req, res) {
       .eq('id', project.id)
       .eq('owner_id', student.user.id)
       // Only if the URL (and so the token) has not changed while we checked.
-      .eq('verify_token', project.verify_token);
+      .eq('verify_token', project.verify_token)
+      .select('id');
     if (writeError) {
       console.error('SecureBuild verify write failed:', writeError.message);
       return res.status(500).json({ error: 'Verified, but saving it failed. Please try again.' });
+    }
+    // Nothing matched: the URL, and so the token, changed while we checked.
+    if (!Array.isArray(saved) || saved.length !== 1) {
+      return res.status(409).json({ error: 'The project\'s website address changed while we checked, so it was not verified. Verify it again.', kind: 'url_changed' });
     }
   }
 

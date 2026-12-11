@@ -506,6 +506,14 @@ export const SCHEMA_MANIFEST = [
       { kind: 'source', name: 'sb_review_material', snippet: 'sb_reviewer_redact(f.evidence_masked, v_terms)' },
     ],
   },
+  {
+    file: '20261211010000_securebuild_badge_current.sql', risk: 'security',
+    what: 'SecureBuild: a public badge stops being current as soon as the project\'s URL changes or its verification lapses',
+    missing: 'A badge keeps saying "current" for a site the project no longer owns, until its 90 days run out.',
+    checks: [
+      { kind: 'function', name: 'sb_badge_is_current' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

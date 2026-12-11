@@ -98,7 +98,9 @@ Apply `supabase/migrations/20261205000000_securebuild.sql` and then
 `20261209000000_securebuild_review_check.sql` (admin check of each auditor's first two
 reviews) and `20261209010000_securebuild_launch_privacy.sql` (research opt-out, payment
 records kept on deletion) and `20261211000000_securebuild_reviewer_redaction.sql` (the
-student auditor sees no site address, repository or product name) before deploying, and set
+student auditor sees no site address, repository or product name) and
+`20261211010000_securebuild_badge_current.sql` (a badge ends when verification lapses)
+before deploying, and set
 `SUPABASE_SERVICE_ROLE_KEY` (the scanner, verification and reports write with it).
 
 ### Cybersecurity career discovery

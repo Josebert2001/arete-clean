@@ -13,7 +13,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { StudyDaysProvider, useStudyDays } from './context/StudyDaysContext';
 import { PlanProvider } from './context/PlanContext';
 import { recordLocation, readLastLocation } from './utils/lastLocation';
-import { hasSecurityEntry, clearSecurityEntry, SECURITY_START, hasCareerEntry, CAREER_START, CAREER_SIGN_IN, hasSecureBuildEntry, SECUREBUILD_START, SECUREBUILD_SIGN_IN } from './utils/learningEntry';
+import { hasSecurityEntry, clearSecurityEntry, SECURITY_START, hasCareerEntry, CAREER_START, hasSecureBuildEntry, SECUREBUILD_START, signInPathFor } from './utils/learningEntry';
 const Home = lazy(() => import('./pages/Home'));
 const Cybersecurity = lazy(() => import('./pages/Cybersecurity'));
 const Careers = lazy(() => import('./pages/Careers'));
@@ -204,10 +204,7 @@ function RequireAuth({ children }) {
   const { pathname } = useLocation();
   if (authLoading) return <RouteLoading />;
   if (authEnabled && !user) {
-    const signIn = pathname.startsWith('/securebuild') ? SECUREBUILD_SIGN_IN
-      : pathname === '/career' || pathname === '/career-quiz' || pathname.startsWith('/career/') ? CAREER_SIGN_IN
-        : '/signin';
-    return <Navigate to={signIn} replace />;
+    return <Navigate to={signInPathFor(pathname)} replace />;
   }
   return children;
 }
