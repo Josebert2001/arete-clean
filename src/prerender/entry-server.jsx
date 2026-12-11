@@ -6,6 +6,8 @@ import InstallPreview from '../components/InstallPreview';
 import CybersecurityLanding, { CYBERSECURITY_TITLE, CYBERSECURITY_DESCRIPTION } from '../components/CybersecurityLanding';
 import CareerExplorer, { CAREERS_TITLE, CAREERS_DESCRIPTION } from '../components/CareerExplorer';
 import AboutPreview from '../components/AboutPreview';
+import PrivacyPolicy from '../components/PrivacyPolicy';
+import TermsOfService from '../components/TermsOfService';
 import PrerenderFrame from './PrerenderFrame';
 import { tracks, installHowToJsonLd } from '../data/installGuides';
 import { loadPublicNotes, glossaryJsonLd } from '../data/publicNotes';
@@ -30,6 +32,7 @@ import {
   SITE_NAME,
   INSTITUTION,
 } from '../data/publicCatalogue';
+import { PRIVACY_PAGE, TERMS_PAGE } from '../data/siteMeta';
 
 // Build-time only. `vite build --config vite.ssr.config.js` compiles this to
 // dist-ssr/entry-server.js, which scripts/prerender.mjs then imports from plain
@@ -138,6 +141,25 @@ export async function collectPages({ buildDate } = {}) {
     ],
     html: renderToStaticMarkup(<AboutPreview />),
   });
+
+  // The legal pages. No JSON-LD: there is nothing on them an engine should
+  // quote as a structured fact, and the site-wide blocks come from index.html.
+  for (const [meta, html] of [
+    [PRIVACY_PAGE, renderToStaticMarkup(<PrivacyPolicy />)],
+    [TERMS_PAGE, renderToStaticMarkup(<TermsOfService />)],
+  ]) {
+    pages.push({
+      path: meta.path,
+      title: meta.title,
+      description: meta.description,
+      canonical: `${SITE_URL}${meta.path}`,
+      ogType: 'article',
+      changefreq: 'yearly',
+      priority: '0.3',
+      jsonLd: [],
+      html,
+    });
+  }
 
   pages.push({
     path: '/install',

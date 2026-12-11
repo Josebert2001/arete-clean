@@ -47,3 +47,25 @@ export function homeDescription() {
     `Java, Python and C tracks and an AI tutor.`
   );
 }
+
+// The two legal pages. Prerendered like the rest of the public surface: they
+// are in the sitemap, and before they had files of their own Vercel answered
+// them with dist/index.html — the home page's title and a canonical pointing
+// at "/", which told Google both were duplicates of the home page.
+export const PRIVACY_PAGE = {
+  path: '/privacy',
+  title: 'Privacy Policy · Areté',
+  description:
+    'What Areté collects — account, progress, attendance and uploaded materials — which services ' +
+    'process it, how long it is kept, and how to download or delete your data. No ads, no ' +
+    'trackers, and your data is not sold.',
+};
+
+export const TERMS_PAGE = {
+  path: '/terms',
+  title: 'Terms of Service · Areté',
+  description:
+    'The terms for using Areté, an independent, student-built study platform that is not an ' +
+    'official University of Uyo service: accounts, acceptable use, uploads, AI answers, the free ' +
+    'plan and Premium.',
+};

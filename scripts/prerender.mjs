@@ -34,12 +34,11 @@ const SITE_URL = 'https://www.aretecyb.tech';
 // /cheatsheet) are deliberately absent — listing a URL that redirects to a
 // disallowed sign-in page is worse than not listing it.
 //
-// "/" and "/install" used to be here. They are prerendered now, so they arrive
-// through collectPages() instead; leaving them would list each URL twice.
-const STATIC_PAGES = [
-  { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
-  { path: '/terms', changefreq: 'yearly', priority: '0.3' },
-];
+// "/", "/install", "/privacy" and "/terms" used to be here. They are
+// prerendered now, so they arrive through collectPages() instead; leaving them
+// would list each URL twice. Empty, but kept for the next public route that is
+// not prerendered.
+const STATIC_PAGES = [];
 
 const escapeAttr = (value) =>
   String(value)

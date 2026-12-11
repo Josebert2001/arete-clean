@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, CheckCircle2, Loader2, AlertCircle, ShieldCheck, Smartphone, CalendarClock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
-import { usePageTitle } from '../utils/usePageTitle';
+import { usePageMeta } from '../utils/usePageTitle';
 import { startCheckout, verifyPayment, referenceFromSearch } from '../utils/billingApi';
 import { formatNaira, planComparison } from '../data/plans';
 import Breadcrumbs from '../components/Breadcrumbs';
@@ -24,8 +24,17 @@ const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 // answer is retried a few times before we tell the student to check back.
 const VERIFY_DELAYS_MS = [0, 2000, 4000, 8000];
 
+// Not prerendered, but public: without its own canonical, a rendered /premium
+// pointed at "/" and read to Google as a duplicate of the home page. No price
+// in the text, so it cannot drift from plans.js.
+const PREMIUM_TITLE = 'Premium · Areté';
+const PREMIUM_DESCRIPTION =
+  'Areté Premium is a one-time Semester Pass that raises the daily limits on the AI tutor, ' +
+  'practice quizzes, exam prep and code runs. Lecture notes stay free. Pay by card, bank ' +
+  'transfer or USSD through Paystack.';
+
 export default function Premium() {
-  usePageTitle('Premium');
+  usePageMeta(PREMIUM_TITLE, PREMIUM_DESCRIPTION, '/premium');
   const { user, authLoading } = useAuth();
   const plan = usePlan();
   const { refresh } = plan;
