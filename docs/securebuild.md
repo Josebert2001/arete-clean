@@ -157,6 +157,13 @@ line, type and a masked preview.
   loopback, link-local, CGNAT, multicast, documentation and IPv6 transition ranges; the
   connection is pinned to the checked address (no DNS rebinding); redirects are followed by
   hand, re-validated each hop and must stay on the verified site; byte and time caps.
+- **The auditor cannot tell whose product it is.** `sb_review_material()` returns the
+  product's type and category, never its name, URL, repository, notes, uploads or owner, and
+  (migration `20261211000000`) runs every evidence string and threat-model answer through
+  `sb_reviewer_redact()`, which replaces the host, GitHub owner and repository, and product
+  name with "[hidden]". `scan.offsite_redirect` evidence is dropped, since the address it
+  names is not one we can list. It is a best effort over what the builder told us — a cookie
+  named after a brand that is not the project name still shows — which the share option says.
 - **Research opt-out.** `sb_profiles.research_opt_out` (migration `20261209010000`) keeps a
   builder's answers out of `sb_admin_profile_export()` entirely. While the column is missing
   the profile saves without it — unless the builder ticked it, which is refused rather than
@@ -218,11 +225,28 @@ line, type and a masked preview.
    auditor's first two reviews). Until it is, reviews go straight to the builder. Then apply
    `20261209010000_securebuild_launch_privacy.sql` (research opt-out; payment records kept
    when a project or account is deleted). Until it is, a builder who ticks the opt-out is
-   asked to untick it rather than having it silently ignored.
-2. Optional: run `supabase/tests/securebuild_rls.sql` in the SQL editor. It creates two
-   throwaway users inside a transaction, asserts user A cannot read or change user B's rows
-   (including payment/audit answers and wizard progress) or forge verification, scans or
-   badges, and rolls back. Apply both migrations first.
+   asked to untick it rather than having it silently ignored. Then apply
+   `20261211000000_securebuild_reviewer_redaction.sql` (the auditor sees scan evidence and
+   threat-model notes with the site, repository and product name hidden). Until it is,
+   evidence such as "http://<site>/ answered 200" reaches the auditor as written.
+
+   Every file is safe to run twice, but run them **in this order**: several later files
+   rewrite a function an earlier one created, so re-running an older file on its own puts
+   the older version back (`/admin` → Database setup then shows the later file as missing —
+   re-run it). Re-running `20261208000000` after `20261209000000` stops with "cannot change
+   return type of existing function" and changes nothing; that is expected.
+2. Optional: run the two checks in `supabase/tests/` in the SQL editor. Each creates
+   throwaway users inside a transaction and rolls back.
+   - `securebuild_rls.sql` asserts user A cannot read or change user B's rows (including
+     payment/audit answers and wizard progress) or forge verification, scans or badges.
+   - `securebuild_auditors_rls.sql` walks a review end to end: the room gate, admin
+     approval, the builder's hidden columns, one auditor per claim, the material carrying no
+     name, URL, repository or secret, held first reviews, return and publish, the two-review
+     limit, drafts never passing to another auditor, revocation, the research opt-out and
+     the payment record surviving deletion. Apply every SecureBuild migration first.
+
+   Both were run against a local Postgres 16 with every migration in this repository
+   applied in order (11 December 2026) and passed.
 3. Make sure these are set in Vercel (no new variables are introduced by SecureBuild):
 
 | Variable | Why |

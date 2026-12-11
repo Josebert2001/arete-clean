@@ -40,9 +40,9 @@ export const AUDITOR_COMMITMENTS = [
 ];
 
 export const SHARE_OPTIONS = [
-  { key: 'share_scan', label: 'My latest scan results', hint: 'Grade and findings. Evidence is already masked — no secrets.' },
+  { key: 'share_scan', label: 'My latest scan results', hint: 'Grade and findings. Secrets are masked, and your site address, repository and product name are replaced with [hidden].' },
   { key: 'share_checklists', label: 'My payment and IoT checklist answers', hint: 'Your Yes / No / Not sure answers, without your notes.' },
-  { key: 'share_audit', label: 'My guided audit answers and threat model', hint: 'Including the threat-model notes you typed in step 1.' },
+  { key: 'share_audit', label: 'My guided audit answers and threat model', hint: 'Including the threat-model notes you typed in step 1. We hide your site address and product name in them; leave out anything else that identifies you.' },
   { key: 'share_ndpa', label: 'My NDPA checklist answers', hint: 'Your answers, without your notes.' },
 ];
 

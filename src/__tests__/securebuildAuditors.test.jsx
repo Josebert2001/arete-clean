@@ -5,7 +5,7 @@
 // payment, an underpayment opening a request, and the wording overclaiming.
 
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -668,5 +668,46 @@ describe('first reviews are checked by an admin', () => {
     await waitFor(() => expect(mocks.sbRpc).toHaveBeenCalledWith('sb_admin_return_review', { p_request: REQUEST, p_note: 'Say which finding to fix first.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish to the builder' }));
     await waitFor(() => expect(mocks.sbRpc).toHaveBeenCalledWith('sb_admin_publish_review', { p_request: REQUEST }));
+  });
+});
+
+// The material function is rewritten by later migrations, so the newest one is
+// what a database runs. CI cannot run SQL; supabase/tests/securebuild_auditors_rls.sql
+// is the live check, and these keep the redaction from being dropped by a rewrite.
+describe('the auditor cannot tell whose product it is', () => {
+  const dir = resolve(__dirname, '../../supabase/migrations');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  const latest = (fn) => {
+    const defining = files.filter((f) => new RegExp(`CREATE OR REPLACE FUNCTION ${fn}\\(`).test(readFileSync(resolve(dir, f), 'utf8')));
+    const sql = readFileSync(resolve(dir, defining.at(-1)), 'utf8');
+    const start = sql.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`);
+    return sql.slice(start, sql.indexOf('$$;', start));
+  };
+
+  it('redacts every evidence string and threat-model answer the auditor reads', () => {
+    const body = latest('sb_review_material');
+    expect(body).toMatch(/sb_reviewer_terms\(p\.url, p\.verified_host, p\.repo_url, p\.name\)/);
+    expect(body).toMatch(/sb_reviewer_redact\(f\.evidence_masked, v_terms\)/);
+    expect(body).toMatch(/sb_reviewer_redact\(e\.value #>> '\{\}', v_terms\)/);
+    expect(body).toMatch(/WHEN f\.finding_key = 'scan\.offsite_redirect' THEN NULL/);
+    // Only the redacted form of evidence is ever built.
+    expect(body.match(/f\.evidence_masked/g)).toHaveLength(1);
+    expect(body).not.toMatch(/'(name|url|repo_url|verified_host|owner_id)'/);
+  });
+
+  it('hides the host, repository and name, and keeps the helpers away from users', () => {
+    const terms = latest('sb_reviewer_terms');
+    for (const part of ['p_url', 'p_verified_host', 'p_repo_url', 'p_name']) expect(terms).toContain(part);
+    const sql = readFileSync(resolve(dir, '20261211000000_securebuild_reviewer_redaction.sql'), 'utf8');
+    expect(sql).toMatch(/REVOKE ALL ON FUNCTION sb_reviewer_terms\(TEXT, TEXT, TEXT, TEXT\) FROM PUBLIC, anon, authenticated;/);
+    expect(sql).toMatch(/REVOKE ALL ON FUNCTION sb_reviewer_redact\(TEXT, TEXT\[\]\) FROM PUBLIC, anon, authenticated;/);
+    expect(sql.trimEnd().endsWith("NOTIFY pgrst, 'reload schema';")).toBe(true);
+  });
+
+  it('tells the builder what is hidden', () => {
+    const scan = SHARE_OPTIONS.find((o) => o.key === 'share_scan');
+    const audit = SHARE_OPTIONS.find((o) => o.key === 'share_audit');
+    expect(scan.hint).toMatch(/site address, repository and product name are replaced/);
+    expect(audit.hint).toMatch(/leave out anything else that identifies you/);
   });
 });

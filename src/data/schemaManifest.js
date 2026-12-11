@@ -496,6 +496,16 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'sb_keep_review_payment_record' },
     ],
   },
+  {
+    file: '20261211000000_securebuild_reviewer_redaction.sql', risk: 'security',
+    what: 'SecureBuild: a student auditor sees the builder\'s scan evidence and threat-model notes with the site address, repository and product name replaced by "[hidden]"',
+    missing: 'Scan evidence such as "http://<your site>/ answered 200" reaches the student auditor as written, so they can tell which product they are reviewing.',
+    checks: [
+      { kind: 'function', name: 'sb_reviewer_terms' },
+      { kind: 'function', name: 'sb_reviewer_redact' },
+      { kind: 'source', name: 'sb_review_material', snippet: 'sb_reviewer_redact(f.evidence_masked, v_terms)' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */
