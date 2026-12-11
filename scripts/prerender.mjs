@@ -34,12 +34,11 @@ const SITE_URL = 'https://www.aretecyb.tech';
 // /cheatsheet) are deliberately absent — listing a URL that redirects to a
 // disallowed sign-in page is worse than not listing it.
 //
-// "/" and "/install" used to be here. They are prerendered now, so they arrive
-// through collectPages() instead; leaving them would list each URL twice.
-const STATIC_PAGES = [
-  { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
-  { path: '/terms', changefreq: 'yearly', priority: '0.3' },
-];
+// "/", "/install", "/privacy" and "/terms" used to be here. They are
+// prerendered now, so they arrive through collectPages() instead; leaving them
+// would list each URL twice. Empty, but kept for the next public route that is
+// not prerendered.
+const STATIC_PAGES = [];
 
 const escapeAttr = (value) =>
   String(value)
@@ -97,6 +96,16 @@ function buildPage(shell, page) {
 
   const blocks = (page.jsonLd || []).map(jsonLdBlock).join('');
   html = html.replace('</head>', `${blocks}</head>`);
+
+  // Which URL this markup was written for. public/theme-init.js compares it
+  // with the address bar before first paint and hides the page body when they
+  // differ — dist/index.html (this file for "/") is also what Vercel serves
+  // for every route without a file of its own, and without the check a cold
+  // load of /lab or /premium showed the home page until the JavaScript ran.
+  if (!/<html lang="en">/.test(html)) {
+    throw new Error('prerender: <html lang="en"> not found in dist/index.html');
+  }
+  html = html.replace('<html lang="en">', `<html lang="en" data-prerendered="${escapeAttr(page.path)}">`);
 
   if (!html.includes('<div id="root"></div>')) {
     throw new Error('prerender: <div id="root"></div> not found in dist/index.html');

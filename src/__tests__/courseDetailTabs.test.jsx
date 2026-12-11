@@ -18,10 +18,29 @@ vi.mock('../data/lectureNotes/index.js', () => ({ noteTopicCount: () => mocks.no
 vi.mock('../components/useReadingProgress', () => ({ useReadingProgress: () => ({ isRead: () => false }) }));
 vi.mock('../components/useExplanations', () => ({ useExplanations: () => null }));
 vi.mock('../utils/apiClient', () => ({ useApiAvailability: () => 'unavailable' }));
-vi.mock('../components/LectureNotes', () => ({ default: () => <div>NOTES BODY</div> }));
+vi.mock('../components/LectureNotes', () => ({
+  default: ({ onPractise, practiceCountFor }) => (
+    <>
+      <div>NOTES BODY</div>
+      {onPractise && (
+        <button type="button" onClick={() => onPractise({ number: '3', title: 'Firewalls' })}>
+          PRACTISE {practiceCountFor({ number: '3' })}
+        </button>
+      )}
+    </>
+  ),
+}));
 vi.mock('../components/CodeWalkthrough', () => ({ default: () => <div>WALKTHROUGH BODY</div> }));
 vi.mock('../components/CourseQuiz', () => ({ default: () => <div>QUIZ BODY</div> }));
-vi.mock('../components/CourseExamPrep', () => ({ default: () => <div>EXAM BODY</div> }));
+vi.mock('../components/CourseExamPrep', () => ({
+  default: ({ course, focusTopic }) => (
+    <>
+      <div>EXAM BODY</div>
+      <p>BANK SIZE {course.examPrep.length}</p>
+      {focusTopic && <p>FOCUS {focusTopic.number} {focusTopic.title}</p>}
+    </>
+  ),
+}));
 vi.mock('../components/CourseMaterials', () => ({ default: () => <div>MATERIALS BODY</div> }));
 vi.mock('../components/ClassNotes', () => ({ default: ({ courseSlug, department }) => <div>CLASS NOTES {courseSlug} {department}</div> }));
 vi.mock('../components/CourseAIChat', () => ({ default: () => null }));
@@ -132,5 +151,61 @@ describe('course page tabs', () => {
     renderPage();
     expect(screen.getByText('EXAM BODY')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Practice/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+  it('badges a keyed bank from the count map, without loading it', () => {
+    // CYB 224's real keys: the badge must read the generated counts, since the
+    // banks themselves only download once Practice is opened.
+    mocks.course = { ...baseCourse, quizKey: 'cyb224', examPrepKey: 'cyb224' };
+    renderPage();
+    expect(screen.getByRole('button', { name: /^Practice/ })).toHaveTextContent('289 Q');
+  });
+
+  it('loads a keyed bank when Practice is opened', async () => {
+    mocks.course = { ...baseCourse, examPrepKey: 'cyb224' };
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Practice/ }));
+    expect(await screen.findByText('BANK SIZE 102', {}, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it('sends "Practise this topic" to that topic\'s written questions', () => {
+    mocks.notes = [{ number: '3', title: 'Firewalls', sections: [] }];
+    mocks.course = {
+      ...baseCourse,
+      examPrep: [
+        { type: 'longform', source: 'Topic 3 · Packet filters', question: 'a', marks: 2 },
+        { type: 'longform', source: 'Topic 3 · Proxies', question: 'b', marks: 2 },
+        { type: 'longform', source: 'Topic 4 · IDS', question: 'c', marks: 2 },
+      ],
+    };
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'PRACTISE 2' }));
+    expect(screen.getByText('EXAM BODY')).toBeInTheDocument();
+    expect(screen.getByText('FOCUS 3 Firewalls')).toBeInTheDocument();
+
+    // Reaching Practice any other way does not carry the focus along.
+    fireEvent.click(screen.getByRole('button', { name: /^Learn/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Practice/ }));
+    expect(screen.queryByText(/^FOCUS/)).not.toBeInTheDocument();
+  });
+
+  it('offers no practise link on a course without a written bank', () => {
+    mocks.notes = [{ number: '3', title: 'Firewalls', sections: [] }];
+    mocks.course = { ...baseCourse, quiz: [{}] };
+    renderPage();
+    expect(screen.queryByRole('button', { name: /PRACTISE/ })).not.toBeInTheDocument();
+  });
+  it('says plainly when a course has no notes, and records a request for them', () => {
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'No lecture notes for TST 101 on Areté yet' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'I need these notes' }));
+    expect(screen.getByText(/Noted — you asked for these notes/)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('notes-requests-v1')).completedModules).toEqual(['tst-101']);
+  });
+
+  it('shows no such notice on a course that has notes', () => {
+    mocks.notes = [{ number: '1', title: 'One', sections: [] }];
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^About this course/ }));
+    expect(screen.queryByText(/No lecture notes for/)).not.toBeInTheDocument();
   });
 });

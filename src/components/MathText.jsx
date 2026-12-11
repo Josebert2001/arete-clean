@@ -90,19 +90,45 @@ export function MathBlock({ tex, caption }) {
   );
 }
 
-/** A lecture-note string, with any $...$ spans rendered as maths. */
+// `inline code` inside a plain-text run. COS 221's notes name Java keywords and
+// methods this way (`int`, `println()`), 233 times, and before this the
+// backticks were printed as they are — "`byte`, `short`" — which reads as a
+// typo to a student who has never seen markdown. Only a matched pair on one
+// run counts; a lone backtick stays a backtick.
+const INLINE_CODE = /`([^`\n]+)`/g;
+
+function PlainRun({ text }) {
+  if (typeof text !== 'string' || !text.includes('`')) return text ?? null;
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(INLINE_CODE)) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(
+      <code key={m.index} className="font-mono text-[0.88em] text-ink bg-coffee-100 px-1 py-0.5 rounded">
+        {m[1]}
+      </code>,
+    );
+    last = m.index + m[0].length;
+  }
+  if (last === 0) return text;
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+/** A lecture-note string, with any $...$ spans rendered as maths and any
+ *  `backticked` spans as inline code. */
 export default function MathText({ text }) {
   const segments = useMemo(() => parseMathSegments(text), [text]);
   const hasMath = useMemo(() => segments.some((s) => s.type === 'math'), [segments]);
 
-  if (!hasMath) return <>{text}</>;
+  if (!hasMath) return <PlainRun text={text} />;
 
   return (
     <>
       {segments.map((seg, i) =>
         seg.type === 'math'
           ? <InlineMath key={i} tex={seg.value} />
-          : <span key={i}>{seg.value}</span>
+          : <span key={i}><PlainRun text={seg.value} /></span>
       )}
     </>
   );

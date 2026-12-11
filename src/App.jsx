@@ -13,6 +13,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { StudyDaysProvider, useStudyDays } from './context/StudyDaysContext';
 import { PlanProvider } from './context/PlanContext';
 import { recordLocation, readLastLocation } from './utils/lastLocation';
+import { usePageTitle, useNoIndex } from './utils/usePageTitle';
 import { hasSecurityEntry, clearSecurityEntry, SECURITY_START, hasCareerEntry, CAREER_START, CAREER_SIGN_IN } from './utils/learningEntry';
 const Home = lazy(() => import('./pages/Home'));
 const Cybersecurity = lazy(() => import('./pages/Cybersecurity'));
@@ -214,6 +215,8 @@ function PublicOrGated({ children }) {
 }
 
 function NotFound() {
+  usePageTitle('Page not found');
+  useNoIndex();
   return (
     <div className="max-w-3xl mx-auto px-6 py-24 text-center">
       <p className="text-xs font-mono uppercase tracking-widest text-coffee-500 mb-3">404</p>
@@ -251,6 +254,7 @@ export default function App() {
   // floating help chip would sit under (or overlap) its pinned composer.
   const { pathname, key: locationKey } = useLocation();
   const isChatPage = pathname === '/tutor';
+  const isCoursePage = /^\/courses\/[^/]+/.test(pathname);
 
   return (
     <ThemeProvider>
@@ -350,7 +354,13 @@ export default function App() {
         </ErrorBoundary>
       </main>
       {!isChatPage && <Footer />}
-      {!isChatPage && <FloatingHelp />}
+      {/* On a course page below lg the floating button sat on top of the lecture
+          text, and the page already carries its own "Ask AI about <course>". */}
+      {!isChatPage && (
+        <div className={isCoursePage ? 'hidden lg:block' : undefined}>
+          <FloatingHelp />
+        </div>
+      )}
       {!isChatPage && <FeedbackPrompt />}
       {/* Campus Places launcher (CampusMapFloatingButton) is paused until the
           places have real coordinates — re-add the import and this line then. */}

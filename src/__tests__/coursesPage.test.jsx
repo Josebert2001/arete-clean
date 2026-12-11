@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Courses from '../pages/Courses';
 import { LEVEL_STORAGE_KEY } from '../components/useLevelGate';
@@ -73,6 +73,21 @@ describe('Courses page — first render while the catalogue is still loading', (
     // timeout: this waits on a real dynamic import of the ~800 kB catalogue,
     // which routinely exceeds waitFor's 1s default.
     await waitFor(() => expect(screen.getByText(/GST 111/)).toBeInTheDocument(), { timeout: 15000 });
+  });
+
+  it('says on each card whether the course has lecture notes', async () => {
+    renderAt('/courses?level=100&semester=2');
+    const cardFor = async (code) => {
+      const link = await waitFor(
+        () => screen.getAllByRole('link').find((a) => a.textContent.includes(code)),
+        { timeout: 15000 },
+      );
+      expect(link).toBeTruthy();
+      return within(link);
+    };
+    // COS 121 carries nine topics of notes; PHY 121 has only its outline.
+    (await cardFor('COS 121')).getByText('Notes · 9 topics');
+    (await cardFor('PHY 121')).getByText('Outline only');
   });
 });
 

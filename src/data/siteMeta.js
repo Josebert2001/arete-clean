@@ -21,8 +21,11 @@ export const INSTITUTION = 'University of Uyo';
 // runs long, it is the better match for the query. See courseTitle().
 export const INSTITUTION_SHORT = 'UniUyo';
 
+// Students search "uniuyo …" far more than "University of Uyo …", and search
+// for "lecture notes" rather than "outlines" — the title carries both forms and
+// leads with the brand, for the students who have been told its name.
 export function homeTitle() {
-  return `Areté — ${INSTITUTION} course outlines, notes & AI tutor`;
+  return `Areté — ${INSTITUTION} (${INSTITUTION_SHORT}) lecture notes & course outlines`;
 }
 
 // "every course from 100 Level to Final Year" was the claim here, and it is not
@@ -38,9 +41,31 @@ export function homeTitle() {
 // the day a department is added.
 export function homeDescription() {
   return (
-    `Areté is a free study companion for ${INSTITUTION} students: outlines, textbooks and study ` +
-    `tips for foundation courses taken across programmes plus the full Cybersecurity and Data ` +
-    `Science catalogues, 100 Level to Final Year — with transcribed lecture notes, past papers, ` +
+    `Areté is a free study site for ${INSTITUTION} (${INSTITUTION_SHORT}) students: course ` +
+    `outlines, textbooks and study tips for foundation courses taken across programmes and the ` +
+    `full Cybersecurity and Data Science catalogues, with lecture notes, past-paper practice, ` +
     `Java, Python and C tracks and an AI tutor.`
   );
 }
+
+// The two legal pages. Prerendered like the rest of the public surface: they
+// are in the sitemap, and before they had files of their own Vercel answered
+// them with dist/index.html — the home page's title and a canonical pointing
+// at "/", which told Google both were duplicates of the home page.
+export const PRIVACY_PAGE = {
+  path: '/privacy',
+  title: 'Privacy Policy · Areté',
+  description:
+    'What Areté collects — account, progress, attendance and uploaded materials — which services ' +
+    'process it, how long it is kept, and how to download or delete your data. No ads, no ' +
+    'trackers, and your data is not sold.',
+};
+
+export const TERMS_PAGE = {
+  path: '/terms',
+  title: 'Terms of Service · Areté',
+  description:
+    'The terms for using Areté, an independent, student-built study platform that is not an ' +
+    'official University of Uyo service: accounts, acceptable use, uploads, AI answers, the free ' +
+    'plan and Premium.',
+};

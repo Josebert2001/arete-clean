@@ -65,3 +65,24 @@ export function usePageMeta(title, description, path) {
     };
   }, [title, description, path]);
 }
+
+// For a page that must not be indexed — the 404. Vercel answers every unknown
+// path with index.html and a 200, so without this Google sees a "Page not
+// found" page that claims to be fine (a soft 404) under the home page's head.
+export function useNoIndex() {
+  useEffect(() => {
+    let el = document.head.querySelector('meta[name="robots"]');
+    const created = !el;
+    if (created) {
+      el = document.createElement('meta');
+      el.setAttribute('name', 'robots');
+      document.head.appendChild(el);
+    }
+    const previous = el.getAttribute('content');
+    el.setAttribute('content', 'noindex');
+    return () => {
+      if (created) el.remove();
+      else el.setAttribute('content', previous);
+    };
+  }, []);
+}
