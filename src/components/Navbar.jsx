@@ -192,12 +192,13 @@ export default function Navbar() {
     ...(user && !isLecturer && canSeeTimetable(profile) ? [{ to: '/timetable', label: 'Timetable' }] : []),
     ...(user && !isLecturer && canSeeSiwes(profile) ? [{ to: '/siwes', label: 'SIWES Checklist' }] : []),
     ...(user ? [{ to: '/planner', label: 'Study Planner' }] : []),
+    ...(user ? [{ to: '/labs', label: 'Linux Labs' }, { to: '/portfolio', label: 'My Portfolio' }] : []),
     ...(!independent ? [{ to: '/campus-map', label: 'Campus Places' }] : []),
     // Careers sits here, not in the main row, while career saving is switched
     // off in production (CAREER_PLACEMENT_ENABLED): in the main row it sent
     // every student to a roadmap that answered "Career saving is unavailable".
     // Move it back to primaryLinks once that flag is on.
-    { to: '/careers', label: 'Careers', also: ['/career', '/career-quiz'] },
+    { to: '/careers', label: 'Careers', also: ['/career', '/career-quiz', '/pathways'] },
   ];
 
   const matches = (link) =>

@@ -417,6 +417,19 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'class_material_reports' },
     ],
   },
+  {
+    file: '20261212000000_public_portfolios.sql', risk: 'feature',
+    what: 'Learner portfolios and their public /p/<handle> pages',
+    missing: 'Portfolios can only be kept on the learner\'s device and printed; saving to the account and sharing a public link are unavailable.',
+    checks: [
+      { kind: 'relation', name: 'public.portfolios' },
+      { kind: 'policy', table: 'public.portfolios', name: 'portfolios_select_own' },
+      { kind: 'constraint', table: 'public.portfolios', name: 'portfolios_content_size' },
+      { kind: 'no_privilege', role: 'anon', privilege: 'SELECT', table: 'public.portfolios' },
+      { kind: 'function', name: 'get_public_portfolio' },
+      { kind: 'function', name: 'admin_set_portfolio_hidden' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

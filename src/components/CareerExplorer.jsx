@@ -1,5 +1,6 @@
-import { ArrowRight, Compass, Shield, Target } from 'lucide-react';
+import { ArrowRight, Compass, Route, Shield, Target } from 'lucide-react';
 import { careerPaths, careerResources, ENTRY_PATHS } from '../data/careers';
+import { PATHWAYS } from '../data/careerPathways';
 import { CAREER_SIGN_IN } from '../utils/learningEntry';
 
 export const CAREERS_TITLE = 'Find your cybersecurity career direction | Areté';
@@ -44,11 +45,32 @@ export default function CareerExplorer({ signedIn = false }) {
           Discover → practise → reflect → decide your next step
         </h2>
         <p className="text-cream/80 leading-relaxed max-w-3xl">
-          Career discovery and introductory evidence worksheets are the first release. Full assessed
-          pathways, practitioner reviews, employer referrals, and browser Linux labs are in
-          development. The quiz offers guidance, not a qualification or a promise of employment.
+          Career pathways take you through security rooms, hands-on Linux labs in your browser
+          and code modules to portfolio projects you can show employers. Practitioner reviews and employer
+          referrals are still in development. The quiz offers guidance, not a qualification or a
+          promise of employment.
         </p>
       </section>
+      <h2 className="display-heading text-3xl text-ink mb-6">Follow a pathway</h2>
+      <div className="grid md:grid-cols-3 gap-5 mb-14">
+        {PATHWAYS.map((pathway) => (
+          <a
+            key={pathway.id}
+            href={`/pathways/${pathway.id}`}
+            className="bg-paper rounded-2xl border border-coffee-200 p-6 flex flex-col hover:border-ink"
+          >
+            <p className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-rust mb-3">
+              <Route size={14} aria-hidden="true" /> Pathway
+            </p>
+            <h3 className="font-display text-2xl text-ink mb-1">{pathway.title}</h3>
+            <p className="text-sm font-semibold text-coffee-600 mb-3">{pathway.subtitle}</p>
+            <p className="text-sm text-coffee-700 mb-4">{pathway.summary}</p>
+            <span className="mt-auto inline-flex items-center gap-2 text-sm font-semibold text-ink underline underline-offset-4">
+              See the {pathway.title} pathway <ArrowRight size={14} />
+            </span>
+          </a>
+        ))}
+      </div>
       <h2 className="display-heading text-3xl text-ink mb-6">Four starting directions</h2>
       <div className="grid sm:grid-cols-2 gap-5 mb-14">
         {careerPaths
@@ -90,16 +112,27 @@ export default function CareerExplorer({ signedIn = false }) {
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-12">
         {careerPaths
           .filter((path) => !ENTRY_PATHS.includes(path.id))
-          .map((path) => (
-            <article key={path.id} className="border border-coffee-200 rounded-xl p-5">
-              <p className="text-xs font-mono uppercase text-coffee-500 mb-2">
-                Planned specialization
-              </p>
-              <h3 className="font-display text-xl text-ink mb-2">{path.name}</h3>
-              <p className="text-sm text-coffee-700 mb-3">{path.description}</p>
-              <p className="text-xs text-coffee-600">Preparation: {path.preparation}</p>
-            </article>
-          ))}
+          .map((path) => {
+            const pathway = PATHWAYS.find((p) => p.careerPath === path.id);
+            return (
+              <article key={path.id} className="border border-coffee-200 rounded-xl p-5 flex flex-col">
+                <p className={`text-xs font-mono uppercase mb-2 ${pathway ? 'text-rust' : 'text-coffee-500'}`}>
+                  {pathway ? 'Pathway available' : 'Planned specialization'}
+                </p>
+                <h3 className="font-display text-xl text-ink mb-2">{path.name}</h3>
+                <p className="text-sm text-coffee-700 mb-3">{path.description}</p>
+                <p className="text-xs text-coffee-600">Preparation: {path.preparation}</p>
+                {pathway && (
+                  <a
+                    href={`/pathways/${pathway.id}`}
+                    className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-ink underline underline-offset-4"
+                  >
+                    See the {pathway.title} pathway <ArrowRight size={14} />
+                  </a>
+                )}
+              </article>
+            );
+          })}
       </div>
       <section className="border-t border-coffee-200 pt-8 grid md:grid-cols-2 gap-8">
         <div>

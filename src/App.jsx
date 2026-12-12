@@ -23,6 +23,12 @@ const CareerDashboard = lazy(() => import('./pages/CareerDashboard'));
 const CareerPractice = lazy(() => import('./pages/CareerPractice'));
 const BlueInvestigation = lazy(() => import('./pages/BlueInvestigation'));
 const CareerReviews = lazy(() => import('./pages/CareerReviews'));
+const CareerPathways = lazy(() => import('./pages/CareerPathways'));
+const CareerPathway = lazy(() => import('./pages/CareerPathway'));
+const LinuxLabs = lazy(() => import('./pages/LinuxLabs'));
+const LinuxLab = lazy(() => import('./pages/LinuxLab'));
+const Portfolio = lazy(() => import('./pages/Portfolio'));
+const PublicPortfolio = lazy(() => import('./pages/PublicPortfolio'));
 const Courses = lazy(() => import('./pages/Courses'));
 const CourseDetail = lazy(() => import('./pages/CourseDetail'));
 const CoursePublic = lazy(() => import('./pages/CoursePublic'));
@@ -296,6 +302,12 @@ export default function App() {
                 </RequireAuth>
               }
             />
+            <Route path="/pathways" element={<CareerPathways />} />
+            <Route path="/pathways/:pathwayId" element={<CareerPathway />} />
+            <Route path="/labs" element={<RequireAuth><LinuxLabs /></RequireAuth>} />
+            <Route path="/labs/:labId" element={<RequireAuth><LinuxLab /></RequireAuth>} />
+            <Route path="/portfolio" element={<RequireAuth><Portfolio /></RequireAuth>} />
+            <Route path="/p/:handle" element={<PublicPortfolio />} />
             <Route path="/courses" element={<PublicOrGated><Courses /></PublicOrGated>} />
             <Route path="/courses/:slug" element={<PublicOrGated><CourseDetail /></PublicOrGated>} />
             <Route path="/lab" element={<RequireAuth><CodeLab /></RequireAuth>} />

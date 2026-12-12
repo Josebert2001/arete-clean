@@ -406,6 +406,27 @@ body {
 }
 
 /*
+ * Portfolio printing (components/usePrintSheet.js). While a portfolio is on
+ * screen the body carries .print-sheet, and printing shows only the sheet —
+ * no navbar, footer, floating buttons or editor controls — so "Save as PDF"
+ * gives a clean document. Visibility (not display) keeps the sheet's own
+ * layout intact while everything around it disappears.
+ */
+@media print {
+  body.print-sheet * { visibility: hidden; }
+  body.print-sheet .portfolio-sheet,
+  body.print-sheet .portfolio-sheet * { visibility: visible; }
+  body.print-sheet .portfolio-sheet {
+    position: absolute;
+    inset: 0 0 auto 0;
+    max-width: none;
+    border: 0;
+    padding: 0;
+  }
+  body.print-sheet .no-print { display: none !important; }
+}
+
+/*
  * Matches from "Search these notes" (utils/noteSearch.js). Drawn with the CSS
  * Custom Highlight API, so the notes' DOM is never rewritten; browsers without
  * it simply show no highlight. Reads the palette variable, so dark mode follows.
