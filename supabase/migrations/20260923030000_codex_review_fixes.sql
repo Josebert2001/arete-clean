@@ -37,6 +37,9 @@
 -- ── 3. Fix first — the constraint change needs its own statement
 ALTER TABLE course_offerings
   DROP CONSTRAINT IF EXISTS course_offerings_course_code_department_level_academic_sess_key;
+-- Dropped first so the file can be re-run: ADD CONSTRAINT has no IF NOT EXISTS.
+ALTER TABLE course_offerings
+  DROP CONSTRAINT IF EXISTS course_offerings_unique_offering;
 ALTER TABLE course_offerings
   ADD CONSTRAINT course_offerings_unique_offering
   UNIQUE NULLS NOT DISTINCT (course_code, department, level, academic_session, group_label);

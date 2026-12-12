@@ -2,7 +2,7 @@
 -- Apply manually before enabling CAREER_PLACEMENT_ENABLED on the API deployment.
 BEGIN;
 
-CREATE TABLE public.career_placement_attempts (
+CREATE TABLE IF NOT EXISTS public.career_placement_attempts (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   id uuid NOT NULL,
   version text NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE public.career_placement_attempts (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, id)
 );
-CREATE TABLE public.career_profiles (
+CREATE TABLE IF NOT EXISTS public.career_profiles (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   attempt_id uuid NOT NULL,
   chosen_path text CHECK (chosen_path IN ('blue', 'red', 'grc', 'appsec')),
@@ -20,7 +20,7 @@ CREATE TABLE public.career_profiles (
   updated_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (user_id, attempt_id) REFERENCES public.career_placement_attempts(user_id, id) ON DELETE CASCADE
 );
-CREATE TABLE public.career_practice_notes (
+CREATE TABLE IF NOT EXISTS public.career_practice_notes (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   path text NOT NULL CHECK (path IN ('blue', 'red', 'grc', 'appsec')),
   notes text NOT NULL CHECK (char_length(notes) <= 6000),
@@ -35,12 +35,15 @@ ALTER TABLE public.career_practice_notes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.career_placement_attempts, public.career_profiles, public.career_practice_notes FROM anon, authenticated;
 GRANT SELECT ON public.career_placement_attempts, public.career_profiles, public.career_practice_notes TO authenticated;
 GRANT ALL ON public.career_placement_attempts, public.career_profiles, public.career_practice_notes TO service_role;
+DROP POLICY IF EXISTS career_attempt_read_own ON public.career_placement_attempts;
 CREATE POLICY career_attempt_read_own ON public.career_placement_attempts FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS career_profile_read_own ON public.career_profiles;
 CREATE POLICY career_profile_read_own ON public.career_profiles FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS career_notes_read_own ON public.career_practice_notes;
 CREATE POLICY career_notes_read_own ON public.career_practice_notes FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
 
 -- Only the trusted API may supply a computed result. Both writes commit together.
-CREATE FUNCTION public.record_career_placement(p_user_id uuid, p_attempt_id uuid, p_version text, p_answers jsonb, p_result jsonb, p_questions jsonb DEFAULT '[]'::jsonb)
+CREATE OR REPLACE FUNCTION public.record_career_placement(p_user_id uuid, p_attempt_id uuid, p_version text, p_answers jsonb, p_result jsonb, p_questions jsonb DEFAULT '[]'::jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE
   inserted_count integer;
