@@ -10,7 +10,7 @@ describe('validHandle', () => {
 
   it('matches the database CHECK constraint', async () => {
     const { readFileSync } = await import('node:fs');
-    const sql = readFileSync('supabase/migrations/20261205000000_public_portfolios.sql', 'utf8');
+    const sql = readFileSync('supabase/migrations/20261212000000_public_portfolios.sql', 'utf8');
     expect(sql).toContain("handle ~ '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'");
   });
 });

@@ -1,5 +1,5 @@
 // Reading and saving portfolios in the `portfolios` table (migration
-// 20261205000000). Migrations are applied by hand, so every call answers
+// 20261212000000). Migrations are applied by hand, so every call answers
 // `unavailable` — never an error the learner can't act on — when the table or
 // function is missing; /portfolio then keeps the draft on the device instead.
 

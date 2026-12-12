@@ -418,7 +418,7 @@ export const SCHEMA_MANIFEST = [
     ],
   },
   {
-    file: '20261205000000_public_portfolios.sql', risk: 'feature',
+    file: '20261212000000_public_portfolios.sql', risk: 'feature',
     what: 'Learner portfolios and their public /p/<handle> pages',
     missing: 'Portfolios can only be kept on the learner\'s device and printed; saving to the account and sharing a public link are unavailable.',
     checks: [
