@@ -31,6 +31,16 @@ const SUPERSEDED = 'Only rewrote functions that later migrations replace complet
 
 export const SCHEMA_MANIFEST = [
   {
+    file: '20260701000000_baseline.sql', risk: 'feature',
+    what: 'Student profiles, progress sync and course materials tables',
+    missing: 'Nothing works: sign-in cannot load a profile, progress does not sync, and uploads fail.',
+    checks: [
+      { kind: 'relation', name: 'public.profiles' },
+      { kind: 'relation', name: 'public.user_progress' },
+      { kind: 'relation', name: 'public.course_materials' },
+    ],
+  },
+  {
     file: '20260719000000_google_connections.sql', risk: 'feature',
     what: 'Google Calendar connection storage',
     missing: 'Connecting Google for calendar sync fails.',
