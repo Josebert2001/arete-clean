@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe('Navbar Premium link', () => {
-  it.each(['/career', '/career-quiz', '/career/practice/blue'])(
+  it.each(['/careers'])(
     'keeps Careers (under More) active for %s while preserving existing navigation',
     (pathname) => {
       render(
@@ -39,7 +39,7 @@ describe('Navbar Premium link', () => {
           <Navbar />
         </MemoryRouter>,
       );
-      // Not in the main row while career saving is off; More lights up instead.
+      // Not in the main row; More lights up instead.
       expect(screen.queryByRole('link', { name: 'Careers' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /More/ })).toHaveClass('bg-ink', 'text-cream');
       fireEvent.click(screen.getByRole('button', { name: /More/ }));

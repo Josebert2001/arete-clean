@@ -193,11 +193,10 @@ export default function Navbar() {
     ...(user && !isLecturer && canSeeSiwes(profile) ? [{ to: '/siwes', label: 'SIWES Checklist' }] : []),
     ...(user ? [{ to: '/planner', label: 'Study Planner' }] : []),
     ...(!independent ? [{ to: '/campus-map', label: 'Campus Places' }] : []),
-    // Careers sits here, not in the main row, while career saving is switched
-    // off in production (CAREER_PLACEMENT_ENABLED): in the main row it sent
-    // every student to a roadmap that answered "Career saving is unavailable".
-    // Move it back to primaryLinks once that flag is on.
-    { to: '/careers', label: 'Careers', also: ['/career', '/career-quiz'] },
+    // Careers is an occasional destination, so it sits here with the others.
+    // The placement quiz and roadmap that used to hang off it moved to the
+    // separate security-brand repository.
+    { to: '/careers', label: 'Careers' },
   ];
 
   const matches = (link) =>
