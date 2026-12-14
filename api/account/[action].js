@@ -2,7 +2,6 @@
 // Existing /api/account/delete requests keep their URL and behavior.
 const ROUTES = {
   delete: () => import('../_lib/accountDelete.js'),
-  career: () => import('../_lib/careerHandler.js'),
 };
 
 export default async function accountRouter(req, res) {
@@ -13,7 +12,7 @@ export default async function accountRouter(req, res) {
     if (match) action = decodeURIComponent(match[1]);
   } catch { /* malformed path: reject below */ }
   // Vercel merges query strings with route parameters. The path alone chooses
-  // the handler, so ?action=delete cannot redirect a career request to deletion.
+  // the handler, so ?action=delete cannot choose a different handler from the one in the path.
   if (!action || !Object.hasOwn(ROUTES, action)) {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(404).json({ error: 'Unknown account operation.' });

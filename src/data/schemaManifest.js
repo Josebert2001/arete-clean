@@ -332,24 +332,6 @@ export const SCHEMA_MANIFEST = [
     checks: [{ kind: 'function', name: 'admin_billing_summary' }],
   },
   {
-    file: '20261109000000_career_placement.sql', risk: 'feature',
-    what: 'Career placement',
-    missing: 'Career placement results cannot be saved.',
-    checks: [
-      { kind: 'relation', name: 'public.career_profiles' },
-      { kind: 'function', name: 'record_career_placement' },
-    ],
-  },
-  {
-    file: '20261109010000_blue_investigations.sql', risk: 'feature',
-    what: 'Career case investigations',
-    missing: 'Career case studies cannot be started or submitted.',
-    checks: [
-      { kind: 'relation', name: 'public.career_case_attempts' },
-      { kind: 'function', name: 'start_career_case' },
-    ],
-  },
-  {
     file: '20261110000000_materials_private_bucket.sql', risk: 'security',
     what: 'Uploaded files private, opened through signed links',
     missing: 'Anyone with a file\'s address can open it, including files hidden after a report.',

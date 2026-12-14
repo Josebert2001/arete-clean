@@ -2,7 +2,7 @@
 
 Date: 3 December 2026. Status: research and proposal. The checklist in §3.1–3.2 is built at `/siwes` (signed-in 300L Cybersecurity only); the project kits (§3.3 item 1) are built at `/siwes/projects`; the rest of §3.3 is not built yet. Facts below come from public sources (listed at the end); where a source is a commercial blog or aggregator it is marked, and where nothing official was found it says so. **Nothing here is a University of Uyo rule until the SIWES Directorate or the department confirms it.**
 
-Related: [career pathway plan](career-pathway-implementation-plan.md), [partner research](career-partners-research.md) (already names the UniUyo SIWES Directorate as a P1 prospect), [pilot proposal](career-pilot-proposal.md).
+Related: the career pathway plan, partner research (which names the UniUyo SIWES Directorate as a P1 prospect) and pilot proposal now live in the separate security-brand repository.
 
 ---
 
@@ -122,8 +122,8 @@ Dates count back from the SIWES start date (**S**).
 **Phase 2 — Build skills** (S − 6 to S − 1 month; an 8–12 week sprint in Areté)
 6. Security rooms 1–6: mindset, encoding, ciphers, hashing, passwords, ports. ("The basics every interviewer asks.")
 7. Linux CLI, networking, HTTP and firewall rooms. (Tier B day-one skills.)
-8. Forensics and phishing rooms, then the blue-team career practice ("Investigate a suspicious account").
-9. Take the career quiz and pick a direction (blue, red, GRC or AppSec), using the existing `/career-quiz`.
+8. Forensics and phishing rooms, then the log-analysis and incident-response rooms.
+9. Read the career directions and pick one (blue, red, GRC or AppSec) on `/careers`.
 10. Earn one free credential, e.g. Cisco Introduction to Cybersecurity.
 11. Produce **two write-ups** from your rooms (the existing write-up download) and one home-lab write-up if you have a laptop (Wazuh plus a Windows event-log investigation).
 12. Learn the basics an IT office will hand you on day one: Windows admin, IP/DNS/DHCP, printer and network troubleshooting, Excel.
@@ -170,7 +170,7 @@ Dates count back from the SIWES start date (**S**).
 2. **Private application tracker** on the checklist page, stored locally/in progress like the mission notes, never shared.
 3. **Logbook helper.** A daily-entry template; the AI tutor may tidy the wording of what the student *actually did*, but must never invent entries.
 4. **Verified placement list.** Only once Areté can verify entries, e.g. via the class rep, the Directorate, or alumni reports with consent. An unverified crowd list risks sending students to fee-charging "placements".
-5. **Partnership.** Take this checklist to the UniUyo SIWES Directorate and the department. It is the concrete "pilot pack" that `career-partners-research.md` says to prepare first. Ask them to correct it, endorse the dates, and share the list of organisations that accepted past students. Local hubs (Start Innovation Hub, Roothub) and CSEAN are natural second asks for practitioner talks.
+5. **Partnership.** Take this checklist to the UniUyo SIWES Directorate and the department. It is the concrete "pilot pack" that the partner research (now in the security-brand repository) says to prepare first. Ask them to correct it, endorse the dates, and share the list of organisations that accepted past students. Local hubs (Start Innovation Hub, Roothub) and CSEAN are natural second asks for practitioner talks.
 
 ### 3.4 Things to do off-platform this week
 

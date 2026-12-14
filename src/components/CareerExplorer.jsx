@@ -1,13 +1,12 @@
-import { ArrowRight, Compass, Shield, Target } from 'lucide-react';
+import { Compass, Shield, Target } from 'lucide-react';
 import { careerPaths, careerResources, ENTRY_PATHS } from '../data/careers';
-import { CAREER_SIGN_IN } from '../utils/learningEntry';
 
 export const CAREERS_TITLE = 'Find your cybersecurity career direction | Areté';
 export const CAREERS_DESCRIPTION =
-  'Explore blue team, red team, GRC, application security, and future specialties. Discover a starting direction and try introductory evidence worksheets.';
+  'Explore blue team, red team, GRC, application security, and future specialties, with the security rooms and coding tracks that prepare you for each.';
 
 // Shared by the interactive route and build-time prerender. No router/auth hooks.
-export default function CareerExplorer({ signedIn = false }) {
+export default function CareerExplorer() {
   return (
     <div className="max-w-6xl mx-auto px-6 py-12 sm:py-20">
       <section className="max-w-3xl mb-12">
@@ -19,34 +18,9 @@ export default function CareerExplorer({ signedIn = false }) {
           <br />
           <span className="text-rust">to get good at.</span>
         </h1>
-        <p className="text-lg text-coffee-700 leading-relaxed mb-7">
-          Explore defence, ethical testing, risk, and secure software. A 30-question discovery quiz
-          compares your interests and practical judgment, then suggests a starting direction and
-          preparation topics.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <a href={signedIn ? '/career-quiz' : CAREER_SIGN_IN} className="btn-primary">
-            Find my direction <ArrowRight size={16} />
-          </a>
-          {signedIn && (
-            <a href="/career" className="btn-ghost">
-              My career roadmap
-            </a>
-          )}
-        </div>
-        <p className="text-sm text-coffee-600 mt-4">
-          About 12–18 minutes · No prior cybersecurity experience required · Change direction
-          anytime
-        </p>
-      </section>
-      <section className="bg-ink text-cream rounded-2xl p-6 sm:p-8 mb-12">
-        <h2 className="font-display text-2xl mb-3">
-          Discover → practise → reflect → decide your next step
-        </h2>
-        <p className="text-cream/80 leading-relaxed max-w-3xl">
-          Career discovery and introductory evidence worksheets are the first release. Full assessed
-          pathways, practitioner reviews, employer referrals, and browser Linux labs are in
-          development. The quiz offers guidance, not a qualification or a promise of employment.
+        <p className="text-lg text-coffee-700 leading-relaxed">
+          Explore defence, ethical testing, risk, and secure software. Each direction lists the
+          roles it leads to and the Areté security rooms and coding tracks that prepare you for it.
         </p>
       </section>
       <h2 className="display-heading text-3xl text-ink mb-6">Four starting directions</h2>
@@ -59,7 +33,7 @@ export default function CareerExplorer({ signedIn = false }) {
               className="bg-paper rounded-2xl border border-coffee-200 p-6 flex flex-col"
             >
               <p className="text-xs font-mono uppercase tracking-widest text-rust mb-3">
-                Starter practice available
+                Starting direction
               </p>
               <h3 className="font-display text-2xl text-ink mb-1">{path.name}</h3>
               <p className="text-sm font-semibold text-coffee-600 mb-4">{path.subtitle}</p>
@@ -68,7 +42,7 @@ export default function CareerExplorer({ signedIn = false }) {
                 Directions to explore: {path.roles.join(' · ')}
               </p>
               <p className="text-xs font-semibold text-coffee-600 mb-2">Existing study resources</p>
-              <ul className="flex flex-wrap gap-x-4 gap-y-2 mb-5">
+              <ul className="flex flex-wrap gap-x-4 gap-y-2">
                 {careerResources[path.id].map(([label, href]) => (
                   <li key={href}>
                     <a href={href} className="text-xs text-coffee-700 underline underline-offset-4">
@@ -77,12 +51,6 @@ export default function CareerExplorer({ signedIn = false }) {
                   </li>
                 ))}
               </ul>
-              <a
-                href={`/career/practice/${path.id}`}
-                className="mt-auto inline-flex items-center gap-2 text-sm font-semibold text-ink underline underline-offset-4"
-              >
-                Try {path.practice.toLowerCase()} <ArrowRight size={14} />
-              </a>
             </article>
           ))}
       </div>
@@ -108,7 +76,7 @@ export default function CareerExplorer({ signedIn = false }) {
           </h2>
           <p className="text-sm text-coffee-700 leading-relaxed">
             Grey-box testing means working with partial system knowledge. Grey-hat describes
-            behavior that may lack permission; it is not a placement category. White-hat or ethical
+            behavior that may lack permission; it is not a career direction. White-hat or ethical
             work requires authorization. Learners interested in finding weaknesses can explore the
             red-team direction.
           </p>
