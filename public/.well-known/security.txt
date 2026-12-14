@@ -1,0 +1,8 @@
+# Areté security contact (RFC 9116). Full policy, scope and safe-harbour terms
+# are in SECURITY.md. The CTF flags in the Security track are learning content,
+# not vulnerabilities.
+Contact: https://github.com/Josebert2001/arete-clean/security/advisories/new
+Policy: https://github.com/Josebert2001/arete-clean/blob/master/SECURITY.md
+Canonical: https://www.aretecyb.tech/.well-known/security.txt
+Preferred-Languages: en
+Expires: 2027-12-01T00:00:00.000Z

@@ -79,7 +79,20 @@ export default function HomeLanding({ LinkAs = 'a', signedOut = true, children =
           Free lecture notes, course outlines and practice questions for University of Uyo
           (UniUyo) students, plus cybersecurity and coding you can learn on your own.
         </p>
-        <p className="text-base text-coffee-600 mt-2">Which describes you?</p>
+        {/* Account links come before the doors. On a phone the doors start
+            below the first screen, so with these lower down a visitor saw no
+            way to sign up or sign in at all. */}
+        {signedOut && (
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+            <AnyLink as={LinkAs} to="/signin" className="btn-primary text-sm inline-flex items-center gap-1.5">
+              Create a free account <ArrowRight size={14} />
+            </AnyLink>
+            <AnyLink as={LinkAs} to="/signin" className="inline-flex items-center gap-1 text-sm font-medium text-ink underline underline-offset-4">
+              <LogIn size={13} aria-hidden="true" /> Sign in
+            </AnyLink>
+          </div>
+        )}
+        <p className="text-base text-coffee-600 mt-6">Which describes you?</p>
       </section>
 
       <section className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-up" style={{ animationDelay: '100ms' }}>
@@ -111,15 +124,6 @@ export default function HomeLanding({ LinkAs = 'a', signedOut = true, children =
           </div>
         ))}
       </section>
-
-      {signedOut && (
-        <p className="mt-8 text-center text-sm text-coffee-600">
-          Already have an account?{' '}
-          <AnyLink as={LinkAs} to="/signin" className="inline-flex items-center gap-1 font-medium text-ink underline underline-offset-4">
-            <LogIn size={13} /> Sign in
-          </AnyLink>
-        </p>
-      )}
 
       {children}
 

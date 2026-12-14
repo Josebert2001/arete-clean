@@ -27,8 +27,20 @@ describe('signed-out homepage', () => {
 
   it('signs a non-student up through the security entry, a student through the plain one', () => {
     renderHome();
-    const signUps = screen.getAllByRole('link', { name: 'Create a free account' }).map(a => a.getAttribute('href'));
-    expect(signUps).toEqual(['/signin', '/signin?learn=cybersecurity']);
+    const signUps = screen.getAllByRole('link', { name: /Create a free account/ }).map(a => a.getAttribute('href'));
+    // The first is the general one above the doors; then one per door.
+    expect(signUps).toEqual(['/signin', '/signin', '/signin?learn=cybersecurity']);
+  });
+
+  it('offers sign-up and sign-in before the doors, where a phone shows them on the first screen', () => {
+    renderHome();
+    const firstSignUp = screen.getAllByRole('link', { name: /Create a free account/ })[0];
+    const signIn = screen.getByRole('link', { name: 'Sign in' });
+    const firstDoor = screen.getByRole('heading', { name: /UniUyo student/ });
+    const before = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(firstSignUp.compareDocumentPosition(firstDoor) & before).toBeTruthy();
+    expect(signIn.compareDocumentPosition(firstDoor) & before).toBeTruthy();
+    expect(signIn).toHaveAttribute('href', '/signin');
   });
 
   it('no longer shows a level grid to someone who is not a student', () => {
@@ -40,7 +52,8 @@ describe('signed-out homepage', () => {
   it('hides the account links when sign-in is not configured', () => {
     mocks.auth = { user: null, profile: null, authEnabled: false, authLoading: false };
     renderHome();
-    expect(screen.queryByRole('link', { name: 'Create a free account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Create a free account/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Find my courses/ })).toBeInTheDocument();
   });
 

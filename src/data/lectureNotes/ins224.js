@@ -1379,7 +1379,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/waterfall-model.png',
+            src: '/lecture-notes/ins-224/waterfall-model.webp',
             width: 1190, height: 800,
             caption: 'Figure 4.1: Waterfall model',
           },
@@ -1469,7 +1469,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/v-model-lifecycle.png',
+            src: '/lecture-notes/ins-224/v-model-lifecycle.webp',
             width: 1580, height: 1200,
             caption: 'Figure 4.2: The V-model life cycle',
           },
@@ -1537,7 +1537,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/iterative-sdlc-models.png',
+            src: '/lecture-notes/ins-224/iterative-sdlc-models.webp',
             width: 1600, height: 730,
             caption: 'Figure 4.3: Iterative SDLC models',
           },
@@ -1612,7 +1612,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/incremental-model-lifecycle.png',
+            src: '/lecture-notes/ins-224/incremental-model-lifecycle.webp',
             width: 1270, height: 720,
             caption: 'Figure 4.4: Incremental Model lifecycle',
           },
@@ -1682,7 +1682,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/evolutionary-lifecycle-model.png',
+            src: '/lecture-notes/ins-224/evolutionary-lifecycle-model.webp',
             width: 1670, height: 1050,
             caption: 'Figure 4.5: Evolutionary life cycle model and the workflows',
           },
@@ -1710,7 +1710,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/spiral-lifecycle-model.png',
+            src: '/lecture-notes/ins-224/spiral-lifecycle-model.webp',
             width: 1570, height: 950,
             caption: 'Figure 4.6: The spiral life cycle model',
           },
@@ -1789,7 +1789,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/prototyping-model.png',
+            src: '/lecture-notes/ins-224/prototyping-model.webp',
             width: 1630, height: 1100,
             caption: 'Figure 4.7: The Prototyping model',
           },
@@ -1898,7 +1898,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/agile-scrum-model.png',
+            src: '/lecture-notes/ins-224/agile-scrum-model.webp',
             width: 1680, height: 950,
             caption: 'Figure 4.8: Agile–Scrum model',
           },
@@ -2539,7 +2539,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/level-1-dfd-course-registration.png',
+            src: '/lecture-notes/ins-224/level-1-dfd-course-registration.webp',
             width: 1800, height: 1070,
             caption: 'Figure 6.2: Level 1 DFD of the University Course Registration System',
           },
@@ -2564,7 +2564,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/level-2-dfd-course-registration.png',
+            src: '/lecture-notes/ins-224/level-2-dfd-course-registration.webp',
             width: 1800, height: 1076,
             caption: 'Figure 6.3: Level 2 DFD of the University Course Registration System',
           },
@@ -3029,7 +3029,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/decision-tree-example.png',
+            src: '/lecture-notes/ins-224/decision-tree-example.webp',
             width: 1800, height: 1286,
             caption: 'Figure 6.9: Example of a decision tree, showing the root node, internal (decision) nodes, branches, and leaf (action) nodes',
           },
@@ -3068,13 +3068,13 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/decision-tree-discount-example.png',
+            src: '/lecture-notes/ins-224/decision-tree-discount-example.webp',
             width: 1800, height: 1162,
             caption: 'Figure 6.10: Decision tree for determining the customer type that should qualify for discounts',
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/decision-tree-admission-example.png',
+            src: '/lecture-notes/ins-224/decision-tree-admission-example.webp',
             width: 1800, height: 1129,
             caption: 'Figure 6.11: Decision tree for determining university admission into the Department of Computer Science',
           },
@@ -3224,7 +3224,7 @@ export const ins224LectureNotes = [
           },
           {
             type: 'image',
-            src: '/lecture-notes/ins-224/use-case-diagram-atm.png',
+            src: '/lecture-notes/ins-224/use-case-diagram-atm.webp',
             width: 1800, height: 1089,
             caption: 'Figure 7.1: A use case diagram for the Bank ATM withdrawal process, showing the primary actor, secondary actor, system boundary, and use cases',
           },
