@@ -14,6 +14,8 @@ export function assembleUserData({ profile, progress, attendance, materials, goo
     // null when billing tables are not readable yet. Card and bank details are
     // never held by Areté, so there is nothing more to include.
     billing,
+    // Records from the retired career placement feature, or null where the
+    // database never had its tables.
     career,
     feedback: null, // feedback has INSERT-only RLS; students cannot read it back.
   };

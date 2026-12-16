@@ -27,19 +27,23 @@ async function loadBilling(userId) {
   return { passes: passes.data ?? [], payments: payments.data ?? [] };
 }
 
+// Career placement moved to the security-brand repo (December 2026), but no
+// migration drops its tables yet, so students who used it still have records
+// here. Keep exporting them until a migration removes the tables; a database
+// that never had the tables has nothing to export.
 async function loadCareer(userId) {
+  const missing = (record) => ['42P01', 'PGRST205'].includes(record.error?.code);
   const records = await Promise.all(['career_profiles', 'career_placement_attempts', 'career_practice_notes'].map(table =>
     supabase.from(table).select('*').eq('user_id', userId)));
-  // An unapplied optional migration has no career records to export. Other
-  // failures must not silently produce an apparently complete export.
   if (records.some(record => record.error)) {
-    if (records.every(record => ['42P01', 'PGRST205'].includes(record.error?.code))) return null;
+    if (records.every(missing)) return null;
     throw new Error('Could not load your career records. Please try the export again.');
   }
-  const cases = await Promise.all(['career_case_attempts', 'career_case_submissions', 'career_case_reviews', 'career_case_invitations'].map(table => supabase.from(table).select('*').eq('user_id', userId)));
+  const cases = await Promise.all(['career_case_attempts', 'career_case_submissions', 'career_case_reviews', 'career_case_invitations'].map(table =>
+    supabase.from(table).select('*').eq('user_id', userId)));
   let investigations = null;
   if (cases.some(record => record.error)) {
-    if (!cases.every(record => ['42P01', 'PGRST205'].includes(record.error?.code))) throw new Error('Could not load your investigation records. Please try the export again.');
+    if (!cases.every(missing)) throw new Error('Could not load your investigation records. Please try the export again.');
   } else investigations = { attempts: cases[0].data, submissions: cases[1].data, reviews: cases[2].data, invitations: cases[3].data };
   return { profiles: records[0].data, attempts: records[1].data, practiceNotes: records[2].data, investigations };
 }
