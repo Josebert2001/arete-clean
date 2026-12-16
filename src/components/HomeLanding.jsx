@@ -84,9 +84,15 @@ export default function HomeLanding({ LinkAs = 'a', signedOut = true, children =
             way to sign up or sign in at all. */}
         {signedOut && (
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-            <AnyLink as={LinkAs} to="/signin" className="btn-primary text-sm inline-flex items-center gap-1.5">
+            {/* Sign-up depends on the door: a non-student's goes through
+                ?learn=cybersecurity so the sign-in return lands on the security
+                track. So this button does not sign anyone up itself; it takes
+                the visitor down to the two doors, each with its own sign-up.
+                A plain fragment link, which works the same with or without the
+                router. */}
+            <a href="#home-doors" className="btn-primary text-sm inline-flex items-center gap-1.5">
               Create a free account <ArrowRight size={14} />
-            </AnyLink>
+            </a>
             <AnyLink as={LinkAs} to="/signin" className="inline-flex items-center gap-1 text-sm font-medium text-ink underline underline-offset-4">
               <LogIn size={13} aria-hidden="true" /> Sign in
             </AnyLink>
@@ -95,7 +101,7 @@ export default function HomeLanding({ LinkAs = 'a', signedOut = true, children =
         <p className="text-base text-coffee-600 mt-6">Which describes you?</p>
       </section>
 
-      <section className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-up" style={{ animationDelay: '100ms' }}>
+      <section id="home-doors" className="mt-10 scroll-mt-24 grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-up" style={{ animationDelay: '100ms' }}>
         {HOME_DOORS.map(({ key, icon: Icon, eyebrow, title, body, points, to, cta, signIn }) => (
           <div key={key} className="flex flex-col rounded-2xl border border-coffee-200 bg-paper p-6 sm:p-8">
             <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-coffee-600 mb-4">

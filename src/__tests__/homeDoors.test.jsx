@@ -28,8 +28,10 @@ describe('signed-out homepage', () => {
   it('signs a non-student up through the security entry, a student through the plain one', () => {
     renderHome();
     const signUps = screen.getAllByRole('link', { name: /Create a free account/ }).map(a => a.getAttribute('href'));
-    // The first is the general one above the doors; then one per door.
-    expect(signUps).toEqual(['/signin', '/signin', '/signin?learn=cybersecurity']);
+    // The first, above the doors, leads down to them rather than signing up
+    // as a student, so a non-student who taps it still reaches their own door.
+    expect(signUps).toEqual(['#home-doors', '/signin', '/signin?learn=cybersecurity']);
+    expect(document.getElementById('home-doors')).toBeInTheDocument();
   });
 
   it('offers sign-up and sign-in before the doors, where a phone shows them on the first screen', () => {

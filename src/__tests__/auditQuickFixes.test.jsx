@@ -73,6 +73,12 @@ describe('no service offer on Areté', () => {
     expect(html).not.toMatch(/pilot|educators and organizations|id="teams"/i);
     expect(html).toContain('Create your free account');
   });
+
+  it('an independent learner\'s home screen does not mention team pilots', () => {
+    // Read as source: the component needs auth and progress hooks to render,
+    // and the wording is all this checks.
+    expect(readFileSync('src/components/IndependentLearningHome.jsx', 'utf8')).not.toMatch(/pilot/i);
+  });
 });
 
 describe('Premium table contrast', () => {
@@ -150,6 +156,26 @@ describe('lecture-note figures', () => {
     expect(heavy).toEqual([]);
   });
 
+  // Each original PNG's width and height, recorded when the WebP was made, so
+  // the PNGs can be deleted from public/ without breaking this check.
+  const ORIGINAL_SIZE = {
+    '/lecture-notes/cos-221/05-for-loop-flow-diagram': [621, 660],
+    '/lecture-notes/ins-224/agile-scrum-model': [1680, 950],
+    '/lecture-notes/ins-224/decision-tree-admission-example': [1800, 1129],
+    '/lecture-notes/ins-224/decision-tree-discount-example': [1800, 1162],
+    '/lecture-notes/ins-224/decision-tree-example': [1800, 1286],
+    '/lecture-notes/ins-224/evolutionary-lifecycle-model': [1670, 1050],
+    '/lecture-notes/ins-224/incremental-model-lifecycle': [1270, 720],
+    '/lecture-notes/ins-224/iterative-sdlc-models': [1600, 730],
+    '/lecture-notes/ins-224/level-1-dfd-course-registration': [1800, 1070],
+    '/lecture-notes/ins-224/level-2-dfd-course-registration': [1800, 1076],
+    '/lecture-notes/ins-224/prototyping-model': [1630, 1100],
+    '/lecture-notes/ins-224/spiral-lifecycle-model': [1570, 950],
+    '/lecture-notes/ins-224/use-case-diagram-atm': [1800, 1089],
+    '/lecture-notes/ins-224/v-model-lifecycle': [1580, 1200],
+    '/lecture-notes/ins-224/waterfall-model': [1190, 800],
+  };
+
   it('each WebP keeps its PNG original\'s dimensions', () => {
     // WebP header: "RIFF" .... "WEBP", then a VP8 / VP8L / VP8X chunk.
     const webpSize = (buf) => {
@@ -161,12 +187,11 @@ describe('lecture-note figures', () => {
       }
       return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
     };
-    const pngSize = (buf) => [buf.readUInt32BE(16), buf.readUInt32BE(20)];
     for (const base of CONVERTED) {
       const webp = readFileSync(`public${base}.webp`);
       expect(webp.toString('ascii', 0, 4)).toBe('RIFF');
       expect(webp.toString('ascii', 8, 12)).toBe('WEBP');
-      expect(webpSize(webp), base).toEqual(pngSize(readFileSync(`public${base}.png`)));
+      expect(webpSize(webp), base).toEqual(ORIGINAL_SIZE[base]);
     }
   });
 });

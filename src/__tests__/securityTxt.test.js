@@ -20,7 +20,10 @@ describe('security.txt', () => {
   it('has not expired and is renewed at least a month ahead', () => {
     const expires = Date.parse(field('Expires'));
     expect(Number.isNaN(expires)).toBe(false);
-    expect(expires - Date.now()).toBeGreaterThan(30 * 24 * 60 * 60 * 1000);
+    expect(
+      expires - Date.now(),
+      'public/.well-known/security.txt expires within a month: set Expires a year ahead and commit it',
+    ).toBeGreaterThan(30 * 24 * 60 * 60 * 1000);
   });
 
   it('carries no email address for harvesters to collect', () => {
