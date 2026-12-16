@@ -308,8 +308,10 @@ BEGIN
   SELECT * INTO v_class FROM tutorial_classes
   WHERE join_code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'))
     AND closed_at IS NULL;
+  -- A wrong code RETURNS rather than raises: raising would roll back the
+  -- consume_rate_limit() charge above, and failed guesses would never count.
   IF v_class.id IS NULL THEN
-    RAISE EXCEPTION 'no open class has that code' USING ERRCODE = 'P0002';
+    RETURN jsonb_build_object('error', 'not_found');
   END IF;
   IF v_class.tutor_id = auth.uid() THEN
     RAISE EXCEPTION 'you are the tutor of this class' USING ERRCODE = '22023';

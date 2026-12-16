@@ -39,8 +39,9 @@ export default function Classroom() {
     setMessage(null);
     const { data, error } = await supabase.rpc('student_join_class', { p_code: clean });
     setJoining(false);
-    if (error) {
-      setMessage({ tone: 'error', text: classErrorMessage(error) });
+    // A wrong code comes back as data, not an error (see student_join_class).
+    if (error || data?.error) {
+      setMessage({ tone: 'error', text: classErrorMessage(error ?? { code: 'P0002' }) });
       return;
     }
     setCode('');

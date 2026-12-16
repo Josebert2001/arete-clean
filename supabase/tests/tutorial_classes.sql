@@ -57,10 +57,13 @@ DO $$ BEGIN
     PERFORM public.tutor_class_board((SELECT id FROM ids WHERE label = 'c'));
     RAISE EXCEPTION 'Student read the tutor board';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  ASSERT public.student_join_class('ZZZZZZ')->>'error' = 'not_found', 'Joined with a wrong code';
+  -- Wrong guesses are charged: the limit (10 per 10 min) holds.
+  FOR i IN 1..8 LOOP PERFORM public.student_join_class('ZZZZZZ'); END LOOP;
   BEGIN
     PERFORM public.student_join_class('ZZZZZZ');
-    RAISE EXCEPTION 'Joined with a wrong code';
-  EXCEPTION WHEN no_data_found THEN NULL; END;
+    RAISE EXCEPTION 'Wrong guesses were not rate limited';
+  EXCEPTION WHEN program_limit_exceeded THEN NULL; END;
 END $$;
 
 -- Another lecturer cannot see or change this class.

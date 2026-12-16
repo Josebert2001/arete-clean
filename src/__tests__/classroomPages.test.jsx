@@ -105,6 +105,16 @@ describe('student classroom', () => {
     expect(mocks.calls.some(call => call.name === 'student_join_class')).toBe(false);
   });
 
+  it('reports a wrong code the database answered without an error', async () => {
+    mocks.lecturer = { status: 'ready', isLecturer: false };
+    mocks.replies.student_my_classes = { data: [], error: null };
+    mocks.replies.student_join_class = { data: { error: 'not_found' }, error: null };
+    show();
+    fireEvent.change(screen.getByLabelText('Join a class'), { target: { value: 'ZZZZZZ' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Join' })); });
+    expect(await screen.findByText(/No open class has that code/)).toBeInTheDocument();
+  });
+
   it('says so when the database has no classroom yet', async () => {
     mocks.lecturer = { status: 'ready', isLecturer: false };
     mocks.replies.student_my_classes = { data: null, error: { code: 'PGRST202' } };
