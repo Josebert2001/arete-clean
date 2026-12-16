@@ -191,6 +191,10 @@ export default function Navbar() {
     ...roleLinks,
     ...(user && !isLecturer && canSeeTimetable(profile) ? [{ to: '/timetable', label: 'Timetable' }] : []),
     ...(user && !isLecturer && canSeeSiwes(profile) ? [{ to: '/siwes', label: 'SIWES Checklist' }] : []),
+    // Tutorial classes: students join with a code, lecturers and admins run them.
+    ...(user ? [isLecturer
+      ? { to: '/classroom/teach', label: 'Run a Class' }
+      : { to: '/classroom', label: 'Classroom' }] : []),
     ...(user ? [{ to: '/planner', label: 'Study Planner' }] : []),
     ...(!independent ? [{ to: '/campus-map', label: 'Campus Places' }] : []),
     // Careers sits here, not in the main row, while career saving is switched

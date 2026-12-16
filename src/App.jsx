@@ -56,6 +56,8 @@ const CourseRep = lazy(() => import('./pages/CourseRep'));
 const AcademicAide = lazy(() => import('./pages/AcademicAide'));
 const Invitations = lazy(() => import('./pages/Invitations'));
 const Premium = lazy(() => import('./pages/Premium'));
+const Classroom = lazy(() => import('./pages/Classroom'));
+const ClassroomTeach = lazy(() => import('./pages/ClassroomTeach'));
 
 export class ErrorBoundary extends Component {
   constructor(props) {
@@ -326,6 +328,9 @@ export default function App() {
             <Route path="/rep" element={<RequireAuth><CourseRep /></RequireAuth>} />
             <Route path="/aide" element={<RequireAuth><AcademicAide /></RequireAuth>} />
             <Route path="/invitations" element={<RequireAuth><Invitations /></RequireAuth>} />
+            <Route path="/classroom" element={<RequireAuth><Classroom /></RequireAuth>} />
+            <Route path="/classroom/teach" element={<RequireAuth><ClassroomTeach /></RequireAuth>} />
+            <Route path="/classroom/teach/:classId" element={<RequireAuth><ClassroomTeach /></RequireAuth>} />
             <Route path="/welcome" element={<Welcome />} />
             {/* Public, like /install and /courses — it is prerendered, listed
                 in the sitemap, and is the page the author entity in
