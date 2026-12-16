@@ -99,16 +99,25 @@ export function useClassReporter(moduleId) {
   const [reportFailed, setReportFailed] = useState(false);
   const opened = useRef(null);
 
+  // Resolves true only when at least one class recorded the event. The
+  // database answers 0, not an error, when the class has closed, the student
+  // was removed, or the event limit was reached, so 0 counts as not delivered.
   const report = useCallback(async (kind, extra = {}) => {
-    if (!klass || !supabase) return;
-    const { error } = await supabase.rpc('student_report_class_event', {
+    if (!klass || !supabase) return false;
+    const { data, error } = await supabase.rpc('student_report_class_event', {
       p_module: moduleId,
       p_kind: kind,
       p_step: extra.step ?? null,
       p_score: extra.score ?? null,
       p_total: extra.total ?? null,
     });
-    setReportFailed(Boolean(error));
+    const delivered = !error && Number(data) > 0;
+    setReportFailed(!delivered);
+    // A closed class or a removal: refresh, so the banner goes away.
+    if (!error && !delivered && cache?.userId) {
+      fetchClasses(cache?.userId).catch(() => setReportFailed(true));
+    }
+    return delivered;
   }, [klass, moduleId]);
 
   // "Opened" once per room per visit.
@@ -121,8 +130,8 @@ export function useClassReporter(moduleId) {
   const stuck = klass?.stuck && klass.stuck.module_id === moduleId ? klass.stuck : null;
 
   const setStuck = useCallback(async (isStuck, stepKey) => {
-    await report(isStuck ? 'stuck' : 'unstuck', { step: stepKey ?? null });
-    if (cache) {
+    const delivered = await report(isStuck ? 'stuck' : 'unstuck', { step: stepKey ?? null });
+    if (delivered && cache) {
       publish({
         ...cache,
         classes: cache.classes.map(c => (c.id === klass?.id

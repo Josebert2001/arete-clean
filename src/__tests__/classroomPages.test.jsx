@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ClassroomTeach from '../pages/ClassroomTeach';
 import Classroom from '../pages/Classroom';
 import ClassBanner from '../components/ClassBanner';
-import { resetClassroomCache } from '../components/useClassroom';
+import { resetClassroomCache, useClassReporter } from '../components/useClassroom';
+import { renderHook } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({ lecturer: {}, calls: [], replies: {} }));
 
@@ -130,5 +131,27 @@ describe('class banner', () => {
     fireEvent.change(screen.getByLabelText(/Stuck\? Tell your tutor where/), { target: { value: 'flag' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /I'm stuck/ })); });
     await waitFor(() => expect(onStuck).toHaveBeenCalledWith(true, 'flag'));
+  });
+});
+
+describe('class reporter', () => {
+  it('does not claim the tutor knows when the class dropped the event', async () => {
+    mocks.replies.student_my_classes = { data: [{ id: 'class-1', title: 'T', tutor: 'Mr Okon', tasks: ['sec-intro'], messages: [], stuck: null }], error: null };
+    mocks.replies.student_report_class_event = { data: 0, error: null };
+    const { result } = renderHook(() => useClassReporter('sec-intro'));
+    await waitFor(() => expect(result.current.klass).not.toBeNull());
+    await act(async () => { await result.current.setStuck(true, 'flag'); });
+    expect(result.current.stuck).toBeNull();
+    expect(result.current.reportFailed).toBe(true);
+  });
+
+  it('shows stuck once the event reached the class', async () => {
+    mocks.replies.student_my_classes = { data: [{ id: 'class-1', title: 'T', tutor: 'Mr Okon', tasks: ['sec-intro'], messages: [], stuck: null }], error: null };
+    mocks.replies.student_report_class_event = { data: 1, error: null };
+    const { result } = renderHook(() => useClassReporter('sec-intro'));
+    await waitFor(() => expect(result.current.klass).not.toBeNull());
+    await act(async () => { await result.current.setStuck(true, 'flag'); });
+    expect(result.current.stuck).toEqual({ module_id: 'sec-intro', step_key: 'flag' });
+    expect(result.current.reportFailed).toBe(false);
   });
 });
