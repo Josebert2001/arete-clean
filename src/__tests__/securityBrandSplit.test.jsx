@@ -1,7 +1,7 @@
 // The career placement system, its investigation pilot and the partner and
 // market research moved to the separate security-brand repository in December
 // 2026. These tests prove Areté still works without them: nothing imports a
-// removed file, the old routes are gone, and /careers is a static page whose
+// removed file, the old routes redirect to /careers, and /careers is a static page whose
 // every link goes somewhere real.
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -68,8 +68,7 @@ const MOVED_FILES = [
   'src/components/CareerHomeCard.jsx',
   'src/components/useCareer.js',
   'src/utils/careerApi.js',
-  'supabase/migrations/20261109000000_career_placement.sql',
-  'supabase/migrations/20261109010000_blue_investigations.sql',
+  'src/data/blueAssessment.js',
   'supabase/tests/career_placement.sql',
   'supabase/tests/blue_investigations.sql',
   'docs/career-discovery-rollout.md',
@@ -93,7 +92,7 @@ const MOVED_NAMES = [
   'BlueInvestigation', 'CareerQuiz', 'CareerDashboard', 'CareerPractice', 'CareerReviews',
   'CAREER_START', 'CAREER_SIGN_IN', 'CAREER_PLACEMENT_ENABLED', 'CAREER_ASSESSMENT_ENABLED',
   'hasCareerEntry', 'rememberCareerEntry', 'placementQuestions', 'careerStarters',
-  'PLACEMENT_VERSION', 'foundationTopics', 'career_profiles', 'career_case_',
+  'PLACEMENT_VERSION', 'foundationTopics',
   '/career-quiz', '/career/', 'learn=career',
 ];
 const REMOVED_ROUTES = ['/career', '/career-quiz', '/career/practice/blue', '/career/investigation', '/career/reviews'];
@@ -155,7 +154,8 @@ describe('moved files are gone from Areté', () => {
   it('no app source still names the moved code', () => {
     const hits = [];
     for (const file of APP_SOURCES) {
-      const text = read(file);
+      // The redirects that send old career URLs to /careers name those URLs.
+      const text = read(file).split('\n').filter(line => !line.includes('<Navigate to="/careers" replace />')).join('\n');
       for (const name of MOVED_NAMES) if (text.includes(name)) hits.push(`${file}: ${name}`);
     }
     expect(hits).toEqual([]);
@@ -176,9 +176,19 @@ describe('moved files are gone from Areté', () => {
     expect(read('.env.example')).not.toMatch(/CAREER_/);
   });
 
-  it('the database setup panel no longer checks for the moved migrations', () => {
-    const files = SCHEMA_MANIFEST.map(entry => entry.file);
-    expect(files.some(file => /career|blue_investigation/.test(file))).toBe(false);
+  // The career tables still hold students' records, so their migrations,
+  // their Database setup entries and the export stay until a migration drops
+  // them. Only the feature moved.
+  it('keeps the career migrations and their Database setup entries while the tables hold data', () => {
+    for (const file of ['20261109000000_career_placement.sql', '20261109010000_blue_investigations.sql']) {
+      expect(existsSync(path.join(ROOT, 'supabase/migrations', file)), file).toBe(true);
+      expect(SCHEMA_MANIFEST.some(entry => entry.file === file), file).toBe(true);
+    }
+  });
+
+  it('still exports and discloses the career records', () => {
+    expect(read('src/pages/ProfileSettings.jsx')).toMatch(/loadCareer\(user\.id\)/);
+    expect(read('src/components/PrivacyPolicy.jsx')).toMatch(/Career placement and investigation records/);
   });
 
   it('still fits Vercel Hobby: at most 12 serverless functions', () => {
@@ -197,15 +207,16 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /Find work you want/ })).toBeInTheDocument();
   });
 
-  it.each(REMOVED_ROUTES)('%s is now a 404, not a page from the moved system', async (pathname) => {
+  it.each(REMOVED_ROUTES)('%s now opens the career explorer, not a page from the moved system', async (pathname) => {
     renderAt(pathname);
-    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /Find work you want/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
   });
 
-  it('a signed-out visitor to an old career route gets the 404, not a sign-in detour', async () => {
+  it('a signed-out visitor to an old career route reaches the explorer, not a sign-in detour', async () => {
     mocks.auth = { ...mocks.auth, user: null, profile: null, profileComplete: false };
     renderAt('/career');
-    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /Find work you want/ })).toBeInTheDocument();
   });
 
   it('the Careers link in the navbar goes to /careers only', async () => {
@@ -299,8 +310,10 @@ describe('account API after the split', () => {
 });
 
 describe('data export after the split', () => {
-  it('no longer carries a career section', () => {
-    const data = assembleUserData({ profile: {}, progress: [], attendance: [], materials: [], google: null });
-    expect(data).not.toHaveProperty('career');
+  it('still carries career records, and null where the database never had them', () => {
+    const none = assembleUserData({ profile: {}, progress: [], attendance: [], materials: [], google: null });
+    expect(none.career).toBeNull();
+    const kept = assembleUserData({ profile: {}, progress: [], attendance: [], materials: [], google: null, career: { attempts: [{ id: 1 }] } });
+    expect(kept.career.attempts).toHaveLength(1);
   });
 });

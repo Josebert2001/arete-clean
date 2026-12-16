@@ -331,6 +331,27 @@ export const SCHEMA_MANIFEST = [
     missing: 'The billing summary does not load.',
     checks: [{ kind: 'function', name: 'admin_billing_summary' }],
   },
+  // The career features moved to the security-brand repo, but these tables
+  // still hold students' records (exported from /profile, removed on account
+  // deletion). The migrations stay until a migration drops the tables.
+  {
+    file: '20261109000000_career_placement.sql', risk: 'feature',
+    what: 'Career placement records (retired feature, data kept)',
+    missing: 'Nothing for students: the feature is retired. A database without it simply has no career records to export.',
+    checks: [
+      { kind: 'relation', name: 'public.career_profiles' },
+      { kind: 'function', name: 'record_career_placement' },
+    ],
+  },
+  {
+    file: '20261109010000_blue_investigations.sql', risk: 'feature',
+    what: 'Career case investigation records (retired feature, data kept)',
+    missing: 'Nothing for students: the feature is retired. A database without it simply has no investigation records to export.',
+    checks: [
+      { kind: 'relation', name: 'public.career_case_attempts' },
+      { kind: 'function', name: 'start_career_case' },
+    ],
+  },
   {
     file: '20261110000000_materials_private_bucket.sql', risk: 'security',
     what: 'Uploaded files private, opened through signed links',

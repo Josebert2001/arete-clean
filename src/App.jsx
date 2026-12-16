@@ -260,6 +260,11 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/cybersecurity" element={<Cybersecurity />} />
             <Route path="/careers" element={<Careers />} />
+            {/* The roadmap, quiz and practice pages moved to the security
+                brand. Old bookmarks land on the explorer, not a 404. */}
+            <Route path="/career" element={<Navigate to="/careers" replace />} />
+            <Route path="/career-quiz" element={<Navigate to="/careers" replace />} />
+            <Route path="/career/*" element={<Navigate to="/careers" replace />} />
             <Route path="/courses" element={<PublicOrGated><Courses /></PublicOrGated>} />
             <Route path="/courses/:slug" element={<PublicOrGated><CourseDetail /></PublicOrGated>} />
             <Route path="/lab" element={<RequireAuth><CodeLab /></RequireAuth>} />
