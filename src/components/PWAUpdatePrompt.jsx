@@ -41,13 +41,26 @@ export default function PWAUpdatePrompt() {
     reloader.onRouteChange();
   }, [pathname, reloader]);
 
+  // The notice waits for the visitor's first tap, key or scroll. It arrives a
+  // few seconds after a first visit, which on a phone is exactly when someone
+  // is reading the home page, and it sat over the first card's sign-up link.
+  const [interacted, setInteracted] = useState(false);
   useEffect(() => {
-    if (!offlineReady) return undefined;
+    if (!offlineReady || interacted) return undefined;
+    const events = ['pointerdown', 'keydown', 'scroll'];
+    const onFirst = () => setInteracted(true);
+    events.forEach(type => window.addEventListener(type, onFirst, { once: true, passive: true }));
+    return () => events.forEach(type => window.removeEventListener(type, onFirst));
+  }, [offlineReady, interacted]);
+
+  const visible = offlineReady && interacted;
+  useEffect(() => {
+    if (!visible) return undefined;
     const t = setTimeout(() => setOfflineReady(false), OFFLINE_NOTICE_MS);
     return () => clearTimeout(t);
-  }, [offlineReady, setOfflineReady]);
+  }, [visible, setOfflineReady]);
 
-  if (!offlineReady) return null;
+  if (!visible) return null;
 
   return (
     <div

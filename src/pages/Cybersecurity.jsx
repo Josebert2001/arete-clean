@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
 import CybersecurityLanding, { CYBERSECURITY_TITLE, CYBERSECURITY_DESCRIPTION } from '../components/CybersecurityLanding';
 import { usePageMeta } from '../utils/usePageTitle';
 
@@ -27,15 +26,9 @@ function PhishingSample() {
   );
 }
 
-// Kept out of CybersecurityLanding so the address is not in the prerendered page.
-const TEAM_PILOT_MAILTO = 'mailto:robertsunday333@gmail.com?subject=Aret%C3%A9%20cybersecurity%20training%20pilot&body=Organization%3A%0ALearner%20count%3A%0ASkills%20to%20develop%3A%0APreferred%20timeline%3A';
-
 export default function Cybersecurity() {
   usePageMeta(CYBERSECURITY_TITLE, CYBERSECURITY_DESCRIPTION, '/cybersecurity');
   return (
-    <CybersecurityLanding
-      sample={<PhishingSample />}
-      teamContact={<a className="btn-ghost" href={TEAM_PILOT_MAILTO}>Discuss a team pilot <ArrowRight size={15} /></a>}
-    />
+    <CybersecurityLanding sample={<PhishingSample />} />
   );
 }

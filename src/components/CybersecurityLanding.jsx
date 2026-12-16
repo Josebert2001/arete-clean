@@ -1,4 +1,4 @@
-import { ArrowRight, Shield, Flag, Terminal, Users, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Shield, Flag, Terminal, CheckCircle2 } from 'lucide-react';
 import { SECURITY_SIGN_IN } from '../utils/learningEntry';
 import { PREMIUM_PASS, FREE_CTF_ROOMS, formatNaira } from '../data/plans';
 import { trackMeta } from '../data/trackMeta';
@@ -15,11 +15,10 @@ export const CYBERSECURITY_DESCRIPTION = `Start cybersecurity with ${trackMeta.s
 
 // Also rendered at build time: public content and CTAs work without a Router.
 //
-// `teamContact` is the live page's email link. It is passed in rather than
-// written here so the address never lands in the prerendered HTML, which is
-// what address harvesters read; a visitor with JS (everyone but a crawler —
-// main.jsx replaces this markup on load) always gets the real link.
-export default function CybersecurityLanding({ sample, teamContact }) {
+// No offer to organizations lives here. Areté is the student learning app;
+// training pilots and other services belong to the separate security brand
+// (plan of 14 December 2026), so this page speaks to individual learners only.
+export default function CybersecurityLanding({ sample }) {
   return (
     <div className="max-w-6xl mx-auto px-6">
       <section className="py-14 sm:py-20 grid lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-16 items-center">
@@ -66,22 +65,14 @@ export default function CybersecurityLanding({ sample, teamContact }) {
         <p className="text-sm text-coffee-600 mt-5">These are introductory puzzles using prepared examples and evidence. Completion tracks your personal practice; it is not a professional certification.</p>
       </section>
 
-      <section className="grid md:grid-cols-2 gap-6 pb-14 sm:pb-20">
-        <div className="bg-paper border border-coffee-200 rounded-2xl p-6 sm:p-8">
+      <section className="pb-14 sm:pb-20">
+        <div className="max-w-2xl bg-paper border border-coffee-200 rounded-2xl p-6 sm:p-8">
           <Flag size={23} className="text-rust mb-5" />
           <h2 className="font-display text-2xl font-bold text-ink mb-3">Start as a learner</h2>
           <p className="text-coffee-700 leading-relaxed mb-5">The first {FREE_CTF_ROOMS} challenges are included in the free plan. Every room has theory and practice questions. Premium adds the remaining challenges and lifts personal daily allowances.</p>
           <p className="flex items-center gap-2 text-sm text-coffee-700 mb-5"><CheckCircle2 size={16} className="text-moss shrink-0" /> {formatNaira(PREMIUM_PASS.priceKobo)} for {PREMIUM_PASS.durationDays} days · One-time payment</p>
           <a href={SECURITY_SIGN_IN} className="btn-primary">Create your free account <ArrowRight size={15} /></a>
           <a href="/premium" className="block mt-4 text-sm text-coffee-700 underline underline-offset-4">Check Premium availability and allowances</a>
-        </div>
-        <div id="teams" className="bg-moss/5 border border-moss/30 rounded-2xl p-6 sm:p-8 scroll-mt-24">
-          <Users size={23} className="text-moss mb-5" />
-          <p className="text-xs font-mono uppercase tracking-widest text-moss mb-2">For educators and organizations</p>
-          <h2 className="font-display text-2xl font-bold text-ink mb-3">Shape a training pilot with us</h2>
-          <p className="text-coffee-700 leading-relaxed mb-5">Tell us who you want to train, the skills they need, and your timeline. We can discuss whether the current learning content fits a small pilot and agree its scope together.</p>
-          <p className="text-sm text-coffee-600 mb-6">Team administration and verified assessment reports are planned. They are not included in the current learner plan.</p>
-          {teamContact || <a className="btn-ghost" href="/privacy">Contact us to discuss a team pilot <ArrowRight size={15} /></a>}
         </div>
       </section>
 

@@ -176,7 +176,7 @@ export default function Premium() {
             <tr>
               <th className="px-4 py-3 font-semibold text-ink">Feature</th>
               <th className="px-4 py-3 font-semibold text-ink">Free</th>
-              <th className="px-4 py-3 font-semibold text-ember">Premium</th>
+              <th className="px-4 py-3 font-semibold text-rust">Premium</th>
             </tr>
           </thead>
           <tbody>

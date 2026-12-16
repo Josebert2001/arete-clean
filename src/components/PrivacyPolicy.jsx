@@ -5,7 +5,7 @@
 //
 // `contact` is the live page's email link, passed in rather than written here
 // so the address never appears in the prerendered HTML that address harvesters
-// read (the same rule as CybersecurityLanding's `teamContact`).
+// read.
 function Section({ title, children }) {
   return (
     <section className="mb-8">

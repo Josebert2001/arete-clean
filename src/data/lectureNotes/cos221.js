@@ -904,7 +904,7 @@ export const cos221LectureNotes = [
       },
       {
         type: 'image',
-        src: '/lecture-notes/cos-221/05-for-loop-flow-diagram.png',
+        src: '/lecture-notes/cos-221/05-for-loop-flow-diagram.webp',
         width: 621, height: 660, maxWidth: 340,
         alt: 'Flowchart: Initialization, then Condition — True goes to Loop Statements then Step and back to Condition, False exits the loop',
         caption: 'for-loop flow diagram',

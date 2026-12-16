@@ -24,10 +24,14 @@ export default function AuthButton() {
     return (
       <Link
         to="/signin"
-        className="flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-ink hover:bg-coffee-100 transition-colors"
+        className="flex items-center whitespace-nowrap gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-ink hover:bg-coffee-100 transition-colors"
       >
-        <LogIn size={16} />
-        <span className="hidden lg:inline">Sign in</span>
+        {/* The word shows at every width. On phones it used to be the icon
+            alone, which visitors did not recognise as a way in ("the home page
+            doesn't allow sign-in") and which left the link with no accessible
+            name for screen readers. */}
+        <LogIn size={16} aria-hidden="true" />
+        <span>Sign in</span>
       </Link>
     );
   }
