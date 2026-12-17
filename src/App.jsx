@@ -58,6 +58,7 @@ const Invitations = lazy(() => import('./pages/Invitations'));
 const Premium = lazy(() => import('./pages/Premium'));
 const Classroom = lazy(() => import('./pages/Classroom'));
 const ClassroomTeach = lazy(() => import('./pages/ClassroomTeach'));
+const LinuxLab = lazy(() => import('./pages/LinuxLab'));
 
 export class ErrorBoundary extends Component {
   constructor(props) {
@@ -301,6 +302,7 @@ export default function App() {
             <Route path="/courses" element={<PublicOrGated><Courses /></PublicOrGated>} />
             <Route path="/courses/:slug" element={<PublicOrGated><CourseDetail /></PublicOrGated>} />
             <Route path="/lab" element={<RequireAuth><CodeLab /></RequireAuth>} />
+            <Route path="/lab/linux" element={<RequireAuth><LinuxLab /></RequireAuth>} />
             <Route path="/tracks" element={<Navigate to="/lab" replace />} />
             <Route path="/tracks/:lang" element={<RequireAuth><TrackModules /></RequireAuth>} />
             <Route path="/tracks/:lang/:id" element={<RequireAuth><TrackModuleDetail /></RequireAuth>} />

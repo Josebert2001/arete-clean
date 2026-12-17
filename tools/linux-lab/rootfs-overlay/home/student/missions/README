@@ -1,0 +1,25 @@
+Arete Linux Lab missions
+========================
+Each mission hides one answer. Type the answer into the mission box on the
+page. Answers are case-sensitive.
+
+1  Hidden files   cd missions/01-hidden. The answer is in a file that
+                  plain `ls` does not show. Try `ls -a`.
+2  Find a file    Someone left a backup file (it ends in .bak) somewhere on
+                  this machine. Search the whole system with
+                  find / -name "*.bak" 2>/dev/null
+3  Read the logs  missions/03-logs/auth.log records logins. Which IP address
+                  has the most failed password attempts? Useful: grep, cut,
+                  sort, uniq -c.
+4  Permissions    missions/04-permissions/run-me.sh is yours, but you cannot
+                  read or run it. Check with `ls -l`, fix it with chmod,
+                  then run ./run-me.sh
+5  Encoding       missions/05-encoded/message.txt is not encrypted, only
+                  encoded. Decode it with base64 -d.
+6  Integrity      missions/06-integrity holds three downloads and the
+                  checksums the vendor published. One download was
+                  tampered with. Which file? Use sha256sum.
+
+Commands to know: ls, cd, pwd, cat, less, grep, find, chmod, sha256sum,
+base64, sort, uniq, cut, head, tail, wc, ps, id, whoami, man is not
+installed, but most commands print help with --help.

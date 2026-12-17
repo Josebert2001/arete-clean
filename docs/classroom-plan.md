@@ -9,7 +9,7 @@ Goal: a tutor runs cybersecurity tutorial classes inside Areté. Students do all
 | Phase | What it adds | Gate to the next |
 |---|---|---|
 | 1 · Live class room (built) | Join code, rooms set as tasks, a live board per student and room, "I'm stuck", notes to the class or one student. Supabase functions only: no new Vercel function, no CSP change | One real tutorial run with students |
-| 2 · Linux in the browser | [v86](https://github.com/copy/v86) (BSD-2, Rust core compiled to WebAssembly) boots a small Linux in the tab with a terminal. Commands and output from a class lab reach the board, with a visible "tutor can see this terminal" label. Images served from Areté and cached for offline use. Needs `'wasm-unsafe-eval'` in `script-src` | Boots and stays usable on a mid-range phone over campus WiFi |
+| 2 · Linux in the browser (first slice built: `/lab/linux`, six missions; class reporting next) | [v86](https://github.com/copy/v86) (BSD-2, Rust core compiled to WebAssembly) boots a small Linux in the tab with a terminal. Commands and output from a class lab reach the board, with a visible "tutor can see this terminal" label. Images served from Areté and cached for offline use. Needs `'wasm-unsafe-eval'` in `script-src` and `worker-src 'self' blob:` (v86 keeps time with a small blob worker) | Boots and stays usable on a mid-range phone over campus WiFi |
 | 3 · Desktop and marked work | A light graphical desktop in the same emulator; lab checks report to the tutor; deadlines, write-ups the tutor marks, a class report | A lab the browser cannot run, and a monthly budget |
 | 4 · Cloud labs (only if needed) | Full Kali, attacker and target machines on a private network. Follows `linux-lab-delivery-plan.md` | — |
 
@@ -19,7 +19,6 @@ Only during an open class, and only on that class's tasks: room opened, steps ti
 
 ## Open decisions
 
-- Linux engine for phase 2: in-browser v86 (recommended) or cloud VMs.
-- The CSP change phase 2 needs.
+- Decided 17 Dec 2026: browser first (v86), cloud labs only if a lab needs them.
 - Whether anyone besides lecturers and admins may run a class (for example a tutor flag set by an admin).
-- Whether PR #121's simulated shell labs come to Areté as class tasks before v86 is ready.
+- Whether PR #121's simulated shell labs come to Areté as class tasks alongside the Linux Lab.
