@@ -78,7 +78,7 @@ describe('tutor board', () => {
     mocks.replies.tutor_class_board = { data: { ...BOARD, tasks: [] }, error: null };
     showBoard();
     await screen.findByText('K7QP3M');
-    fireEvent.click(screen.getByLabelText(/Linux Lab: six missions/));
+    fireEvent.click(screen.getByLabelText(/Linux Lab: 25 missions/));
     fireEvent.click(screen.getByLabelText(/The Security Mindset/));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save tasks \(2\)/ })); });
     const save = mocks.calls.find(call => call.name === 'tutor_set_class_tasks');
@@ -92,9 +92,9 @@ describe('tutor board', () => {
     showBoard();
     const board = await screen.findByRole('table');
     expect(within(board).getByText('Linux Lab')).toBeInTheDocument();
-    expect(within(board).getByText('3/6 missions · 2 wrong answers')).toBeInTheDocument();
+    expect(within(board).getByText('3/25 missions · 2 wrong answers')).toBeInTheDocument();
     const help = screen.getByRole('region', { name: 'Students who need help' });
-    expect(within(help).getByText(/Linux Lab: six missions · stuck on the "Permissions" mission/)).toBeInTheDocument();
+    expect(within(help).getByText(/Linux Lab: 25 missions · stuck on the "Permissions" mission/)).toBeInTheDocument();
   });
 
   it('is closed to students', () => {
@@ -124,7 +124,7 @@ describe('student classroom', () => {
       tasks: ['linux-lab'], messages: [], stuck: null }], error: null };
     show();
     expect(screen.getByText(/Never what you type into the Linux machine/)).toBeInTheDocument();
-    const link = await screen.findByRole('link', { name: /Linux Lab: six missions/ });
+    const link = await screen.findByRole('link', { name: /Linux Lab: 25 missions/ });
     expect(link).toHaveAttribute('href', '/lab/linux');
   });
 

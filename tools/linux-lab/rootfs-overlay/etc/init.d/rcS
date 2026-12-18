@@ -7,4 +7,8 @@ mount -t tmpfs -o mode=1777 tmpfs /tmp
 hostname -F /etc/hostname
 ip link set lo up 2>/dev/null
 dmesg -n 1
+# Missions 19 and 21: a service with a token on its command line, and a
+# listener on the loopback-only network (the machine has no network card).
+/opt/svc/syncd --token 'ARETE{ps_shows_arguments}' </dev/null >/dev/null 2>&1 &
+nc -ll -p 4444 -e /bin/true </dev/null >/dev/null 2>&1 &
 exit 0

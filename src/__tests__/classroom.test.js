@@ -112,8 +112,8 @@ describe('class task list', () => {
     }
     expect(new Set(CLASS_TASKS.map((task) => task.id)).size).toBe(CLASS_TASKS.length);
   });
-  it('points the Linux Lab at its page and counts its six missions', () => {
-    expect(classTaskById.get('linux-lab')).toMatchObject({ kind: 'lab', path: '/lab/linux', steps: 6 });
+  it('points the Linux Lab at its page and counts every mission', () => {
+    expect(classTaskById.get('linux-lab')).toMatchObject({ kind: 'lab', path: '/lab/linux', steps: 25 });
   });
   it('names a task, and shows an unknown id as it is', () => {
     expect(classTaskTitle('sec-intro')).toBe('Room 1: The Security Mindset');

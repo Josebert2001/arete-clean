@@ -144,6 +144,98 @@ describe('Linux Lab image', { timeout: 30000 }, () => {
     answers.integrity = failed[0];
   });
 
+  // --- Paths added after the first six --------------------------------------
+  const M = 'missions';
+  const ANSWER = /ARETE\{[a-z_]+\}/;
+
+  it('mission 7: ls -lS puts the largest file first', async () => {
+    answers['largest-file'] = (await run(`ls -S ${M}/07-largest | head -1`));
+  });
+
+  it('mission 8: grep -r finds the one file holding a key', async () => {
+    const hits = await run(`grep -r api_key ${M}/08-haystack`);
+    expect(hits.split('\n')).toHaveLength(1);
+    answers['grep-haystack'] = hits.match(ANSWER)[0];
+  });
+
+  it('mission 9: grep -c counts the admins', async () => {
+    answers['count-admins'] = await run(`grep -c ",admin$" ${M}/09-count/users.csv`);
+  });
+
+  it('mission 10: diff shows exactly one changed line', async () => {
+    const out = await run(`diff ${M}/10-diff/settings.old ${M}/10-diff/settings.new | grep "^+[^+]"`);
+    expect(out.split('\n')).toHaveLength(1);
+    answers['diff-configs'] = out.match(ANSWER)[0];
+  });
+
+  it('mission 11: two layers of tar unpack to the note', async () => {
+    const out = await run(`cd ${M}/11-archive && tar -xzf delivery.tar.gz && cd delivery && tar -xf inner.tar && cat parcel/note.txt; cd`);
+    answers['nested-archive'] = out.match(ANSWER)[0];
+  });
+
+  it('mission 12: one account besides root has user number 0', async () => {
+    const out = await run("awk -F: '$3 == 0 && $1 != \"root\" { print $1 }' /etc/passwd");
+    expect(out.split('\n')).toHaveLength(1);
+    answers['uid-zero'] = out;
+  });
+
+  it('mission 13: exactly one setuid file, and it is owned by root', async () => {
+    const out = await run('find / -perm -4000 -type f 2>/dev/null');
+    expect(out.split('\n')).toHaveLength(1);
+    expect(await run(`stat -c %U ${out}`)).toBe('root');
+    answers.setuid = out;
+  });
+
+  it('mission 14: exactly one world-writable file in the system folders', async () => {
+    const out = await run('find /etc /opt /usr -type f -perm -002 2>/dev/null');
+    expect(out.split('\n')).toHaveLength(1);
+    answers['world-writable'] = out;
+  });
+
+  it('missions 15–17: the web log names one scanner, its find, and a visitor count', async () => {
+    const log = `${M}/15-web/access.log`;
+    const top = await run(`grep " 404 " ${log} | cut -d" " -f1 | sort | uniq -c | sort -rn | head -2`);
+    const [first, second] = top.split('\n').map((l) => l.trim().split(/\s+/));
+    expect(Number(first[0])).toBeGreaterThan(Number(second[0]));
+    answers['web-scanner'] = first[1];
+    const found = await run(`grep "^${first[1]} " ${log} | grep '" 200 ' | cut -d" " -f7`);
+    expect(found.split('\n')).toHaveLength(1);
+    answers['web-found'] = found;
+    answers['unique-ips'] = await run(`cut -d" " -f1 ${log} | sort -u | wc -l`);
+  });
+
+  it('mission 18: one outside address logged in', async () => {
+    const out = await run(`grep Accepted ${M}/03-logs/auth.log | grep -v "from 10.0.0." | grep -o "from [0-9.]*" | sort -u`);
+    expect(out.split('\n')).toHaveLength(1);
+    answers['outside-login'] = out.replace('from ', '');
+  });
+
+  it('mission 19: the token is only readable through ps', async () => {
+    expect(await run('cat /opt/svc/syncd 2>&1')).toMatch(/Permission denied/);
+    answers['process-args'] = (await run('ps | grep syncd | grep -v grep')).match(ANSWER)[0];
+  });
+
+  it("mission 20: one of root's cron jobs runs every minute", async () => {
+    const out = await run("grep '^\\* \\* \\* \\* \\*' /etc/crontabs/root | awk '{ print $6 }'");
+    expect(out.split('\n')).toHaveLength(1);
+    answers['cron-job'] = out;
+  });
+
+  it('mission 21: one TCP port is listening', async () => {
+    const out = await run("netstat -tln | grep LISTEN | awk '{ print $4 }'");
+    expect(out.split('\n')).toHaveLength(1);
+    answers['listening-port'] = out.split(':').pop();
+  });
+
+  it('missions 22–25: hex, ROT13, a cracked hash and strings', async () => {
+    answers.hex = await run(`xxd -r -p ${M}/22-hex/message.hex`);
+    answers.rot13 = await run(`tr "A-Za-z" "N-ZA-Mn-za-m" < ${M}/23-rot13/note.txt`);
+    const cracked = await run(`cd ${M}/24-hash && while read w; do echo "$(echo -n "$w" | sha256sum) $w"; done < wordlist.txt | grep "$(cat hash.txt)"; cd`);
+    expect(cracked.split('\n')).toHaveLength(1);
+    answers['crack-hash'] = cracked.trim().split(/\s+/).pop();
+    answers.strings = (await run(`strings ${M}/25-strings/firmware.bin | grep ARETE`)).match(ANSWER)[0];
+  }, 120000);
+
   it("every answer found on the machine matches the page's hash", () => {
     for (const mission of LINUX_LAB_MISSIONS) {
       expect(answers[mission.id], mission.id).toBeTruthy();
