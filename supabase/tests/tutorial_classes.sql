@@ -96,6 +96,43 @@ DO $$ BEGIN
   ASSERT jsonb_array_length(public.student_my_classes()->0->'messages') = 1, 'Private message leaked';
 END $$;
 
+-- The Linux Lab as a class task: no migration, the id is a task like a room.
+SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000021';
+DO $$ BEGIN
+  ASSERT public.tutor_set_class_tasks((SELECT id FROM ids WHERE label = 'c'), ARRAY['sec-intro', 'linux-lab']) = 2,
+    'Linux Lab not accepted as a task';
+END $$;
+SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000023';
+DO $$ BEGIN
+  ASSERT public.student_report_class_event('linux-lab', 'opened') = 1, 'Lab opened not recorded';
+  ASSERT public.student_report_class_event('linux-lab', 'step', 'permissions') = 1, 'Mission not recorded';
+  PERFORM public.student_report_class_event('linux-lab', 'step', 'permissions');  -- solved twice counts once
+  PERFORM public.student_report_class_event('linux-lab', 'step', 'base64');
+  PERFORM public.student_report_class_event('linux-lab', 'flag_wrong');
+  PERFORM public.student_report_class_event('linux-lab', 'flag_wrong');
+  ASSERT public.student_report_class_event('linux-lab', 'stuck', 'auth-log') = 1, 'Lab stuck not recorded';
+  -- A wrong answer carries no text: the function has nowhere to put one.
+  ASSERT public.student_report_class_event('linux-lab', 'flag_wrong', 'ARETE{guess}') = 1, 'Wrong answer with a step dropped';
+END $$;
+SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000021';
+DO $$ DECLARE b jsonb; c jsonb; BEGIN
+  b := public.tutor_class_board((SELECT id FROM ids WHERE label = 'c'));
+  ASSERT b->'tasks' = '["sec-intro", "linux-lab"]'::jsonb, 'Task order wrong';
+  SELECT x INTO c FROM jsonb_array_elements(b->'cells') x WHERE x->>'module_id' = 'linux-lab';
+  ASSERT (c->>'steps')::int = 2, 'Missions solved should count distinct missions';
+  ASSERT (c->>'flag_wrong')::int = 3, 'Wrong answers should be counted';
+  ASSERT (c->>'solved')::boolean = false, 'Lab marked solved too early';
+  ASSERT (SELECT m->'stuck'->>'step_key' FROM jsonb_array_elements(b->'members') m
+          WHERE m->>'student_id' = '00000000-0000-4000-8000-000000000023') = 'auth-log', 'Stuck mission missing';
+END $$;
+-- Read the table itself (students and tutors cannot) to prove no wrong answer kept any text.
+RESET ROLE;
+DO $$ BEGIN
+  ASSERT NOT EXISTS (SELECT 1 FROM public.class_events WHERE kind = 'flag_wrong' AND step_key IS NOT NULL),
+    'A wrong answer kept text';
+END $$;
+SET LOCAL ROLE authenticated;
+
 -- Ada leaves: her events go with her.
 SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000022';
 DO $$ BEGIN
@@ -106,7 +143,8 @@ SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000021';
 DO $$ DECLARE b jsonb; BEGIN
   b := public.tutor_class_board((SELECT id FROM ids WHERE label = 'c'));
   ASSERT jsonb_array_length(b->'members') = 1, 'Leaver still on the board';
-  ASSERT jsonb_array_length(b->'cells') = 0, 'Leaver events kept';
+  ASSERT NOT EXISTS (SELECT 1 FROM jsonb_array_elements(b->'cells') x
+              WHERE x->>'student_id' = '00000000-0000-4000-8000-000000000022'), 'Leaver events kept';
   PERFORM public.tutor_set_class_closed((SELECT id FROM ids WHERE label = 'c'), true);
 END $$;
 

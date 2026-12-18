@@ -95,3 +95,28 @@ describe('errors and labels', () => {
     expect(timeAgo(null, now)).toBe('—');
   });
 });
+
+import { CLASS_TASKS, LINUX_LAB_TASK_ID, classTaskById, classTaskTitle } from '../utils/classTasks';
+import { trackMeta } from '../data/trackMeta';
+
+describe('class task list', () => {
+  it('offers every security room in path order, then the Linux Lab', () => {
+    const rooms = trackMeta.security.moduleIndex.map((room) => room.id);
+    expect(CLASS_TASKS.map((task) => task.id)).toEqual([...rooms, LINUX_LAB_TASK_ID]);
+  });
+  it('gives every task an id the database accepts, a page and a step count', () => {
+    for (const task of CLASS_TASKS) {
+      expect(task.id).toMatch(/^[a-z0-9-]{1,64}$/);
+      expect(task.path).toMatch(/^\//);
+      expect(task.steps).toBeGreaterThan(0);
+    }
+    expect(new Set(CLASS_TASKS.map((task) => task.id)).size).toBe(CLASS_TASKS.length);
+  });
+  it('points the Linux Lab at its page and counts its six missions', () => {
+    expect(classTaskById.get('linux-lab')).toMatchObject({ kind: 'lab', path: '/lab/linux', steps: 6 });
+  });
+  it('names a task, and shows an unknown id as it is', () => {
+    expect(classTaskTitle('sec-intro')).toBe('Room 1: The Security Mindset');
+    expect(classTaskTitle('gone-room')).toBe('gone-room');
+  });
+});

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LINUX_LAB_MISSIONS, checkMissionAnswer } from '../data/linuxLabMissions';
 
@@ -15,6 +15,31 @@ vi.mock('../components/useProgress', () => ({
 const reporter = vi.hoisted(() => ({ klass: null, report: null }));
 vi.mock('../components/useClassroom', () => ({
   useClassReporter: () => ({ klass: reporter.klass, report: reporter.report, stuck: null, setStuck: vi.fn(), reportFailed: false }),
+}));
+
+// A stand-in for v86: records what the page asks of the emulator.
+const fakeV86 = vi.hoisted(() => ({ instances: [], fail: false }));
+vi.mock('v86', () => ({
+  V86: class {
+    constructor(options) {
+      if (fakeV86.fail) throw new Error('no WebAssembly');
+      this.options = options;
+      this.listeners = {};
+      this.sent = [];
+      this.scancodes = [];
+      this.keyboard = [];
+      this.destroyed = false;
+      this.restarted = 0;
+      fakeV86.instances.push(this);
+    }
+    add_listener(name, fn) { (this.listeners[name] ??= []).push(fn); }
+    emit(name, value) { for (const fn of this.listeners[name] ?? []) fn(value); }
+    keyboard_set_enabled(on) { this.keyboard.push(on); }
+    keyboard_send_text(text) { this.sent.push(text); }
+    keyboard_send_scancodes(codes) { this.scancodes.push(codes); }
+    restart() { this.restarted += 1; }
+    destroy() { this.destroyed = true; }
+  },
 }));
 
 const { default: LinuxLab } = await import('../pages/LinuxLab');
@@ -149,5 +174,90 @@ describe('LinuxLab page', () => {
     fireEvent.submit(input.closest('form'));
     await waitFor(() => expect(markComplete).toHaveBeenCalledWith('base64'));
     expect(reporter.report).not.toHaveBeenCalled();
+  });
+});
+
+describe('LinuxLab machine controls', () => {
+  beforeEach(() => {
+    fakeV86.instances.length = 0;
+    fakeV86.fail = false;
+    reporter.klass = null;
+  });
+
+  const startMachine = async () => {
+    const view = render(<MemoryRouter><LinuxLab /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /start linux/i }));
+    await waitFor(() => expect(fakeV86.instances).toHaveLength(1));
+    return { view, emu: fakeV86.instances[0] };
+  };
+
+  it('boots the committed image from this site, with no network card and the keyboard off', async () => {
+    const { emu } = await startMachine();
+    expect(emu.options.bzimage).toEqual({ url: '/linux-lab/arete-lab.bin' });
+    expect(emu.options.bios).toEqual({ url: '/linux-lab/seabios.bin' });
+    expect(emu.options.vga_bios).toEqual({ url: '/linux-lab/vgabios.bin' });
+    expect(emu.options.wasm_path).toMatch(/v86.*\.wasm/);
+    expect(emu.options.net_device).toBeUndefined();
+    expect(emu.options.network_relay_url).toBeUndefined();
+    expect(emu.options.screen.container).toBeInstanceOf(HTMLElement);
+    expect(emu.keyboard).toEqual([false]);
+  });
+
+  it('shows download progress across all files, then the screen once started', async () => {
+    const { emu } = await startMachine();
+    act(() => emu.emit('download-progress', { file_index: 1, file_count: 4, lengthComputable: true, loaded: 50, total: 100 }));
+    expect(screen.getByRole('status')).toHaveTextContent('downloading 38%');
+    act(() => emu.emit('emulator-started'));
+    expect(screen.getByLabelText(/Linux screen/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /start linux/i })).not.toBeInTheDocument();
+  });
+
+  it('gives the machine the keyboard only while its screen has focus', async () => {
+    const { emu } = await startMachine();
+    act(() => emu.emit('emulator-started'));
+    // Booting focuses the screen, so the student can type at once.
+    const screenEl = screen.getByLabelText(/Linux screen/);
+    expect(document.activeElement).toBe(screenEl);
+    expect(emu.keyboard.at(-1)).toBe(true);
+    fireEvent.blur(screenEl);
+    expect(emu.keyboard.at(-1)).toBe(false);
+    fireEvent.focus(screenEl);
+    expect(emu.keyboard.at(-1)).toBe(true);
+  });
+
+  it('sends a typed command with Enter, and Ctrl+C as key presses, from the phone box', async () => {
+    const { emu } = await startMachine();
+    act(() => emu.emit('emulator-started'));
+    const box = screen.getByLabelText('Command to send to Linux');
+    fireEvent.change(box, { target: { value: 'ls -a' } });
+    fireEvent.submit(box.closest('form'));
+    expect(emu.sent).toEqual(['ls -a\n']);
+    expect(box).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Ctrl+C' }));
+    expect(emu.scancodes).toEqual([[0x1d, 0x2e, 0xae, 0x9d]]);
+    fireEvent.click(screen.getByRole('button', { name: /Restart/ }));
+    expect(emu.restarted).toBe(1);
+  });
+
+  it('says so, and offers a retry, when a file fails to download', async () => {
+    const { emu } = await startMachine();
+    act(() => emu.emit('download-error', { file_name: 'arete-lab.bin' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not start/);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('says so when the browser cannot run the emulator', async () => {
+    fakeV86.fail = true;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<MemoryRouter><LinuxLab /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /start linux/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not start/);
+    errorSpy.mockRestore();
+  });
+
+  it('stops the machine when the student leaves the page', async () => {
+    const { view, emu } = await startMachine();
+    view.unmount();
+    expect(emu.destroyed).toBe(true);
   });
 });
