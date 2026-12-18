@@ -438,6 +438,7 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'admin_set_class_tutor' },
       { kind: 'function', name: 'admin_list_class_tutors' },
       { kind: 'source', name: 'can_run_classes', snippet: 'OR EXISTS (SELECT 1 FROM class_tutors WHERE user_id = auth.uid())' },
+      { kind: 'source', name: 'assert_class_tutor', snippet: 'NOT public.can_run_classes() OR NOT EXISTS' },
     ],
   },
 ];

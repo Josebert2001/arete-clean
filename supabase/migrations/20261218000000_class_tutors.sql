@@ -40,6 +40,63 @@ $$;
 REVOKE ALL ON FUNCTION public.can_run_classes() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_run_classes() TO authenticated;
 
+-- Every tutor_* function on an existing class goes through assert_class_tutor().
+-- In 20261216 it only checked tutor_id = auth.uid(), so a tutor removed above
+-- could still read the board (names and reg numbers), send messages and reopen
+-- their old classes. It now also requires can_run_classes(): removing a tutor,
+-- or a lecturer losing their role, really does shut them out of their classes.
+--
+-- NOTE: 20261216000000 defines can_run_classes(), assert_class_tutor() and
+-- tutor_create_class() too. Re-running that file after this one silently drops
+-- class tutors again, so re-run this file after it whenever 20261216 is re-run.
+CREATE OR REPLACE FUNCTION public.assert_class_tutor(p_class UUID)
+RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER STABLE SET search_path = public, pg_temp AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.can_run_classes() OR NOT EXISTS (
+    SELECT 1 FROM tutorial_classes WHERE id = p_class AND tutor_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'not the tutor of this class' USING ERRCODE = '42501';
+  END IF;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.assert_class_tutor(UUID) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.tutor_create_class(p_title TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_alphabet CONSTANT TEXT := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_code TEXT;
+  v_row  tutorial_classes;
+BEGIN
+  IF NOT public.can_run_classes() THEN
+    RAISE EXCEPTION 'only lecturers, admins and approved class tutors can run a class' USING ERRCODE = '42501';
+  END IF;
+  IF (SELECT count(*) FROM tutorial_classes WHERE tutor_id = auth.uid() AND closed_at IS NULL) >= 20 THEN
+    RAISE EXCEPTION 'close some of your open classes first (20 at most)' USING ERRCODE = '22023';
+  END IF;
+  FOR attempt IN 1..10 LOOP
+    v_code := '';
+    FOR i IN 1..6 LOOP
+      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::INT, 1);
+    END LOOP;
+    BEGIN
+      INSERT INTO tutorial_classes (title, join_code, tutor_id)
+      VALUES (btrim(p_title), v_code, auth.uid())
+      RETURNING * INTO v_row;
+      RETURN jsonb_build_object('id', v_row.id, 'title', v_row.title, 'join_code', v_row.join_code);
+    EXCEPTION WHEN unique_violation THEN
+      NULL;  -- code collision: draw again
+    END;
+  END LOOP;
+  RAISE EXCEPTION 'could not draw a free join code, try again';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.tutor_create_class(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.tutor_create_class(TEXT) TO authenticated;
+
+
 
 -- Approve (p_on = true) or remove (false) a class tutor. Admins only.
 CREATE OR REPLACE FUNCTION public.admin_set_class_tutor(p_user_id UUID, p_on BOOLEAN, p_note TEXT DEFAULT NULL)
