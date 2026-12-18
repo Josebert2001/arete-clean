@@ -35,16 +35,27 @@ function waitFor(predicate, ms, what) {
 
 const PROMPT = 'student@arete-lab:';
 async function run(command) {
-  const marker = `__done_${Math.random().toString(36).slice(2)}__`;
+  const id = Math.random().toString(36).slice(2);
+  // The command is echoed back, sometimes twice (the tty echoes input typed
+  // before the shell reads it, then the shell's line editor redraws it), so
+  // the echo must never contain the marker the shell prints. The quotes are
+  // in the echo only: the shell joins them into the marker.
+  const typed = `__done_${id}""__`;
+  const marker = `__done_${id}__`;
   const from = output.length;
-  emulator.serial0_send(`${command}; echo ${marker}\n`);
-  // The marker appears once in the echoed command; wait for the second, printed copy.
-  await waitFor((o) => o.slice(from).split(marker).length > 2, 30000, command);
-  const chunk = output.slice(from);
-  // Skip the echoed command (however the terminal wrapped it) up to the end
-  // of the line holding its copy of the marker; keep what was printed.
-  const afterEcho = chunk.indexOf('\n', chunk.indexOf(marker));
-  const body = chunk.slice(afterEcho + 1, chunk.lastIndexOf(marker));
+  emulator.serial0_send(`${command}; echo ${typed}\n`);
+  // Wait for the printed marker, then for the next prompt, so the following
+  // command is never typed while this one is still finishing.
+  await waitFor((o) => {
+    const at = o.indexOf(marker, from);
+    return at !== -1 && o.indexOf(PROMPT, at) !== -1;
+  }, 30000, command);
+  const end = output.indexOf(marker, from);
+  const chunk = output.slice(from, end);
+  // Skip every echoed copy of the command (however the terminal wrapped it)
+  // up to the end of the line holding the last one; keep what was printed.
+  const lastEcho = chunk.lastIndexOf(typed);
+  const body = chunk.slice(chunk.indexOf('\n', lastEcho) + 1);
   // eslint-disable-next-line no-control-regex
   return body.replace(/\x1b\[[0-9;]*m/g, '').replace(/\r/g, '').trim();
 }
