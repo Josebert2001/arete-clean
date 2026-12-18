@@ -43,6 +43,22 @@ describe('cellState', () => {
   });
 });
 
+describe('cellState for the Linux Lab', () => {
+  it('counts missions, not steps, and keeps the wrong-answer count beside them', () => {
+    expect(cellState({ steps: 3, flag_wrong: 2 }, 6, 'lab').label).toBe('3/6 missions · 2 wrong answers');
+    expect(cellState({ steps: 1, flag_wrong: 0 }, 6, 'lab')).toEqual({ status: 'reading', label: '1/6 missions' });
+  });
+  it('shows wrong answers before any mission is solved', () => {
+    expect(cellState({ flag_wrong: 1 }, 6, 'lab')).toEqual({ status: 'flag', label: '1 wrong answer' });
+  });
+  it('reads all six solved as done', () => {
+    expect(cellState({ steps: 6, solved: true, flag_wrong: 0 }, 6, 'lab')).toEqual({ status: 'solved', label: 'All solved' });
+  });
+  it('shows an opened lab with no work', () => {
+    expect(cellState({ opened: true }, 6, 'lab').label).toBe('Opened the lab');
+  });
+});
+
 describe('board helpers', () => {
   const cells = [
     { student_id: 'a', module_id: 'sec-intro', solved: true },
@@ -70,6 +86,7 @@ describe('errors and labels', () => {
   it('names mission steps in words', () => {
     expect(stepLabel('learn-2')).toBe('theory part 2');
     expect(stepLabel('flag')).toBe('the flag');
+    expect(stepLabel('auth-log')).toBe('the "Read the logs" mission');
   });
   it('says how long ago', () => {
     const now = Date.parse('2026-12-16T10:00:00Z');

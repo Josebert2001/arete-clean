@@ -74,6 +74,29 @@ describe('tutor board', () => {
     expect(save.args).toEqual({ p_class: 'class-1', p_modules: ['sec-intro', 'sec-encoding'] });
   });
 
+  it('can set the Linux Lab, after the rooms, and shows its missions on the board', async () => {
+    mocks.replies.tutor_class_board = { data: { ...BOARD, tasks: [] }, error: null };
+    showBoard();
+    await screen.findByText('K7QP3M');
+    fireEvent.click(screen.getByLabelText(/Linux Lab: six missions/));
+    fireEvent.click(screen.getByLabelText(/The Security Mindset/));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save tasks \(2\)/ })); });
+    const save = mocks.calls.find(call => call.name === 'tutor_set_class_tasks');
+    expect(save.args.p_modules).toEqual(['sec-intro', 'linux-lab']);
+  });
+
+  it('shows Linux Lab progress in missions', async () => {
+    mocks.replies.tutor_class_board = { data: { ...BOARD, tasks: ['linux-lab'],
+      members: [{ ...BOARD.members[0], stuck: { module_id: 'linux-lab', step_key: 'permissions', at: '2026-12-16T08:20:00Z' } }],
+      cells: [{ student_id: 's-ada', module_id: 'linux-lab', opened: true, steps: 3, flag_wrong: 2, solved: false }] }, error: null };
+    showBoard();
+    const board = await screen.findByRole('table');
+    expect(within(board).getByText('Linux Lab')).toBeInTheDocument();
+    expect(within(board).getByText('3/6 missions · 2 wrong answers')).toBeInTheDocument();
+    const help = screen.getByRole('region', { name: 'Students who need help' });
+    expect(within(help).getByText(/Linux Lab: six missions · stuck on the "Permissions" mission/)).toBeInTheDocument();
+  });
+
   it('is closed to students', () => {
     mocks.lecturer = { status: 'ready', isLecturer: false };
     showBoard();
@@ -93,6 +116,16 @@ describe('student classroom', () => {
     expect(screen.getByText(/not what you typed/)).toBeInTheDocument();
     expect(await screen.findByText('Room 1: The Security Mindset')).toBeInTheDocument();
     expect(screen.getByText('Start with room 1')).toBeInTheDocument();
+  });
+
+  it('links a Linux Lab task to the lab and says keystrokes are never sent', async () => {
+    mocks.lecturer = { status: 'ready', isLecturer: false };
+    mocks.replies.student_my_classes = { data: [{ id: 'class-1', title: 'CYB 100L tutorial', tutor: 'Mr Okon',
+      tasks: ['linux-lab'], messages: [], stuck: null }], error: null };
+    show();
+    expect(screen.getByText(/Never what you type into the Linux machine/)).toBeInTheDocument();
+    const link = await screen.findByRole('link', { name: /Linux Lab: six missions/ });
+    expect(link).toHaveAttribute('href', '/lab/linux');
   });
 
   it('rejects a malformed code without calling the database', async () => {

@@ -3,15 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, HandHelping, Loader2, Lock, Plus, Send, Trash2, Unlock, Users } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLecturer } from '../components/useLecturer';
-import { trackMeta } from '../data/trackMeta';
+import { CLASS_TASKS, classTaskById, classTaskTitle } from '../utils/classTasks';
 import {
   BOARD_POLL_MS, cellState, classErrorMessage, indexCells, isMissingFunction, solvedCounts, stepLabel, timeAgo,
 } from '../utils/classroom';
 import { usePageTitle } from '../utils/usePageTitle';
 
-const security = trackMeta.security;
-const rooms = security.moduleIndex;
-const roomById = new Map(rooms.map(room => [room.id, room]));
 
 const CELL_TONE = {
   solved:  'bg-moss/15 text-moss',
@@ -236,7 +233,7 @@ function ClassBoard({ classId }) {
             {stuck.map(member => (
               <li key={member.student_id}>
                 <span className="font-semibold">{member.name}</span>
-                {' · '}{roomTitle(member.stuck.module_id)}
+                {' · '}{classTaskTitle(member.stuck.module_id)}
                 {member.stuck.step_key ? ` · stuck on ${stepLabel(member.stuck.step_key)}` : ''}
                 <span className="text-coffee-600"> · {timeAgo(member.stuck.at)}</span>
               </li>
@@ -269,7 +266,7 @@ function ClassBoard({ classId }) {
                   <th scope="col" className="sticky left-0 bg-cream px-3 py-2 font-semibold text-ink">Student</th>
                   {tasks.map(id => (
                     <th key={id} scope="col" className="px-3 py-2 font-medium text-coffee-700">
-                      <span className="block whitespace-nowrap">{roomById.get(id) ? `Room ${roomById.get(id).number}` : id}</span>
+                      <span className="block whitespace-nowrap">{classTaskById.get(id)?.short ?? id}</span>
                       <span className="block text-[11px] font-normal text-coffee-600">{solved[id] ?? 0}/{members.length} solved</span>
                     </th>
                   ))}
@@ -285,7 +282,8 @@ function ClassBoard({ classId }) {
                       {member.reg_number && <span className="block font-mono text-[11px] font-normal text-coffee-600">{member.reg_number}</span>}
                     </th>
                     {tasks.map(id => {
-                      const cell = cellState(cells.get(`${member.student_id}#${id}`), roomById.get(id)?.steps);
+                      const task = classTaskById.get(id);
+                      const cell = cellState(cells.get(`${member.student_id}#${id}`), task?.steps, task?.kind);
                       return (
                         <td key={id} className="px-2 py-2">
                           <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs ${CELL_TONE[cell.status]}`}>{cell.label}</span>
@@ -349,11 +347,6 @@ function ClassBoard({ classId }) {
   );
 }
 
-function roomTitle(id) {
-  const room = roomById.get(id);
-  return room ? `Room ${room.number}: ${room.title}` : id;
-}
-
 function ConfirmButton({ label, confirmLabel, onConfirm }) {
   const [armed, setArmed] = useState(false);
   if (!armed) {
@@ -370,7 +363,7 @@ function ConfirmButton({ label, confirmLabel, onConfirm }) {
 function TaskPicker({ initial, onSave }) {
   const [chosen, setChosen] = useState(() => new Set(initial));
   const [busy, setBusy] = useState(false);
-  const ordered = useMemo(() => rooms.filter(room => chosen.has(room.id)).map(room => room.id), [chosen]);
+  const ordered = useMemo(() => CLASS_TASKS.filter(task => chosen.has(task.id)).map(task => task.id), [chosen]);
   const changed = ordered.join(',') !== initial.join(',');
 
   const toggle = (id) => setChosen(prev => {
@@ -383,15 +376,15 @@ function TaskPicker({ initial, onSave }) {
   return (
     <section className="rounded-2xl border border-coffee-200 bg-cream p-4">
       <h2 className="font-display text-lg font-bold text-ink">Today's tasks</h2>
-      <p className="mb-3 text-sm text-coffee-700">Security rooms, in path order. Students see them under Classroom.</p>
+      <p className="mb-3 text-sm text-coffee-700">Security rooms in path order, and the Linux Lab. Students see them under Classroom.</p>
       <fieldset>
-        <legend className="sr-only">Rooms to set</legend>
+        <legend className="sr-only">Tasks to set</legend>
         <ul className="grid gap-1 sm:grid-cols-2">
-          {rooms.map(room => (
-            <li key={room.id}>
+          {CLASS_TASKS.map(task => (
+            <li key={task.id}>
               <label className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-coffee-50">
-                <input type="checkbox" checked={chosen.has(room.id)} onChange={() => toggle(room.id)} className="mt-0.5" />
-                <span><span className="font-mono text-xs text-coffee-600">{String(room.number).padStart(2, '0')}</span> {room.title}</span>
+                <input type="checkbox" checked={chosen.has(task.id)} onChange={() => toggle(task.id)} className="mt-0.5" />
+                <span><span className="font-mono text-xs text-coffee-600">{task.pickerTag}</span> {task.pickerLabel}</span>
               </label>
             </li>
           ))}

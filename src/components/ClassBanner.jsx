@@ -8,9 +8,14 @@ import { Eye, HandHelping, MessageSquare } from 'lucide-react';
  * the tutor's latest note, and carries the "I'm stuck" switch.
  *
  * `steps` is the room's mission steps ({ key, title }), so the tutor learns
- * where the student is stuck, not just that they are.
+ * where the student is stuck, not just that they are. `sees` and `anywhere`
+ * reword it for a task that is not a room (the Linux Lab).
  */
-export default function ClassBanner({ klass, steps, stuck, onStuck, reportFailed }) {
+export default function ClassBanner({
+  klass, steps, stuck, onStuck, reportFailed,
+  sees = 'your steps, quiz score and flag attempts on this room',
+  anywhere = 'Somewhere in this room',
+}) {
   const [stepKey, setStepKey] = useState('');
   const [busy, setBusy] = useState(false);
   const latest = klass.messages?.[0];
@@ -33,7 +38,7 @@ export default function ClassBanner({ klass, steps, stuck, onStuck, reportFailed
           <p className="font-display text-lg font-bold text-ink">{klass.title}</p>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-coffee-700">
             <Eye size={14} className="shrink-0" />
-            {klass.tutor} can see your steps, quiz score and flag attempts on this room while the class is open.
+            {klass.tutor} can see {sees} while the class is open.
           </p>
         </div>
         <Link to="/classroom" className="btn-ghost shrink-0 text-sm">All class tasks</Link>
@@ -70,7 +75,7 @@ export default function ClassBanner({ klass, steps, stuck, onStuck, reportFailed
                 onChange={event => setStepKey(event.target.value)}
                 className="mt-1 max-w-[16rem] rounded-lg border border-coffee-200 bg-paper px-2 py-1.5 text-sm text-ink"
               >
-                <option value="">Somewhere in this room</option>
+                <option value="">{anywhere}</option>
                 {steps.map(step => <option key={step.key} value={step.key}>{step.title}</option>)}
               </select>
             </div>

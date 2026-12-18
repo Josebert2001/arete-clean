@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Power, RotateCcw, Send, Terminal } from 'lucide-react';
 import v86WasmUrl from 'v86/build/v86.wasm?url';
 import { useProgress } from '../components/useProgress';
+import { useClassReporter } from '../components/useClassroom';
+import ClassBanner from '../components/ClassBanner';
+import { LINUX_LAB_TASK_ID } from '../utils/classTasks';
 import { usePageTitle } from '../utils/usePageTitle';
 import { LINUX_LAB_MISSIONS, LINUX_LAB_PROGRESS_KEY, checkMissionAnswer } from '../data/linuxLabMissions';
 
@@ -159,7 +162,7 @@ export function LinuxScreen() {
   );
 }
 
-function Mission({ mission, index, solved, onSolve }) {
+function Mission({ mission, index, solved, onSolve, onWrong }) {
   const [answer, setAnswer] = useState('');
   const [result, setResult] = useState(null); // null | 'right' | 'wrong' | 'unsupported'
   const inputId = `mission-${mission.id}`;
@@ -170,7 +173,7 @@ function Mission({ mission, index, solved, onSolve }) {
     const ok = await checkMissionAnswer(mission, answer);
     if (ok === null) setResult('unsupported');
     else if (ok) { setResult('right'); onSolve(mission.id); }
-    else setResult('wrong');
+    else { setResult('wrong'); onWrong(mission.id); }
   };
 
   return (
@@ -214,6 +217,19 @@ export default function LinuxLab() {
   usePageTitle('Linux Lab');
   const progress = useProgress(LINUX_LAB_PROGRESS_KEY);
   const solvedCount = LINUX_LAB_MISSIONS.filter((m) => progress.isComplete(m.id)).length;
+  // When the Linux Lab is a task in an open class, the tutor's board gets each
+  // mission solved, a count of wrong answers (never the text) and "I'm stuck".
+  // Nothing typed into the machine itself is ever sent.
+  const classroom = useClassReporter(LINUX_LAB_TASK_ID);
+
+  const solve = (id) => {
+    progress.markComplete(id);
+    if (!classroom.klass) return;
+    classroom.report('step', { step: id });
+    const nowSolved = new Set(LINUX_LAB_MISSIONS.filter((m) => progress.isComplete(m.id)).map((m) => m.id)).add(id);
+    if (nowSolved.size === LINUX_LAB_MISSIONS.length) classroom.report('flag_solved');
+  };
+  const wrong = () => { if (classroom.klass) classroom.report('flag_wrong'); };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -227,6 +243,20 @@ export default function LinuxLab() {
         each time you load the page.
       </p>
 
+      {classroom.klass && (
+        <div className="mt-6">
+          <ClassBanner
+            klass={classroom.klass}
+            steps={LINUX_LAB_MISSIONS.map((m) => ({ key: m.id, title: m.title }))}
+            stuck={classroom.stuck}
+            onStuck={classroom.setStuck}
+            reportFailed={classroom.reportFailed}
+            sees="which missions you solve and how many wrong answers you try (not what you typed). Never what you type into the Linux machine"
+            anywhere="Somewhere in the lab"
+          />
+        </div>
+      )}
+
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <LinuxScreen />
         <section aria-labelledby="missions-heading">
@@ -238,7 +268,7 @@ export default function LinuxLab() {
           </p>
           <ol className="mt-3 space-y-3">
             {LINUX_LAB_MISSIONS.map((m, i) => (
-              <Mission key={m.id} mission={m} index={i} solved={progress.isComplete(m.id)} onSolve={progress.markComplete} />
+              <Mission key={m.id} mission={m} index={i} solved={progress.isComplete(m.id)} onSolve={solve} onWrong={wrong} />
             ))}
           </ol>
         </section>

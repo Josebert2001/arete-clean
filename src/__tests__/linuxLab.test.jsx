@@ -12,6 +12,11 @@ vi.mock('../components/useProgress', () => ({
   useProgress: () => ({ isComplete: (id) => solved.has(id), markComplete }),
 }));
 
+const reporter = vi.hoisted(() => ({ klass: null, report: null }));
+vi.mock('../components/useClassroom', () => ({
+  useClassReporter: () => ({ klass: reporter.klass, report: reporter.report, stuck: null, setStuck: vi.fn(), reportFailed: false }),
+}));
+
 const { default: LinuxLab } = await import('../pages/LinuxLab');
 
 const OVERLAY = join(process.cwd(), 'tools/linux-lab/rootfs-overlay');
@@ -80,7 +85,12 @@ describe('Linux Lab missions match the image', () => {
 });
 
 describe('LinuxLab page', () => {
-  beforeEach(() => { solved.clear(); markComplete.mockClear(); });
+  beforeEach(() => {
+    solved.clear();
+    markComplete.mockClear();
+    reporter.klass = null;
+    reporter.report = vi.fn(async () => true);
+  });
 
   const renderPage = () => render(<MemoryRouter><LinuxLab /></MemoryRouter>);
 
@@ -102,5 +112,42 @@ describe('LinuxLab page', () => {
     fireEvent.change(input, { target: { value: realAnswers().answers['auth-log'] } });
     fireEvent.submit(input.closest('form'));
     await waitFor(() => expect(markComplete).toHaveBeenCalledWith('auth-log'));
+  });
+
+  it('reports to an open class: the mission solved, and a wrong answer as a count only', async () => {
+    reporter.klass = { id: 'c1', title: 'Tuesday tutorial', tutor: 'Mr Okon', messages: [] };
+    renderPage();
+    expect(screen.getByText(/Mr Okon can see which missions you solve/)).toBeInTheDocument();
+    expect(screen.getByText(/Never what you type into the Linux machine/)).toBeInTheDocument();
+
+    const input = screen.getByLabelText('Answer for mission 5');
+    fireEvent.change(input, { target: { value: 'not-it' } });
+    fireEvent.submit(input.closest('form'));
+    await waitFor(() => expect(reporter.report).toHaveBeenCalledWith('flag_wrong'));
+    expect(JSON.stringify(reporter.report.mock.calls)).not.toContain('not-it');
+
+    fireEvent.change(input, { target: { value: realAnswers().answers.base64 } });
+    fireEvent.submit(input.closest('form'));
+    await waitFor(() => expect(reporter.report).toHaveBeenCalledWith('step', { step: 'base64' }));
+    expect(reporter.report).not.toHaveBeenCalledWith('flag_solved');
+  });
+
+  it('tells the class when the last mission is solved', async () => {
+    reporter.klass = { id: 'c1', title: 'Tuesday tutorial', tutor: 'Mr Okon', messages: [] };
+    for (const m of LINUX_LAB_MISSIONS) if (m.id !== 'integrity') solved.add(m.id);
+    renderPage();
+    const input = screen.getByLabelText('Answer for mission 6');
+    fireEvent.change(input, { target: { value: realAnswers().answers.integrity } });
+    fireEvent.submit(input.closest('form'));
+    await waitFor(() => expect(reporter.report).toHaveBeenCalledWith('flag_solved'));
+  });
+
+  it('sends nothing when the lab is not a class task', async () => {
+    renderPage();
+    const input = screen.getByLabelText('Answer for mission 5');
+    fireEvent.change(input, { target: { value: realAnswers().answers.base64 } });
+    fireEvent.submit(input.closest('form'));
+    await waitFor(() => expect(markComplete).toHaveBeenCalledWith('base64'));
+    expect(reporter.report).not.toHaveBeenCalled();
   });
 });

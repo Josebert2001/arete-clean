@@ -7,6 +7,8 @@
  * it can be tested and changed without a migration.
  */
 
+import { LINUX_LAB_MISSIONS } from '../data/linuxLabMissions';
+
 /** Codes use A–Z and 2–9 without I, O, 0 and 1, which are read aloud wrongly. */
 export const JOIN_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 
@@ -26,8 +28,9 @@ export const BOARD_POLL_MS = 10_000;
  * Status order is progress order: solved beats a wrong flag beats a quiz
  * beats reading, so a cell never looks like it went backwards.
  */
-export function cellState(cell, totalSteps) {
+export function cellState(cell, totalSteps, kind = 'room') {
   if (!cell) return { status: 'none', label: 'Not started' };
+  if (kind === 'lab') return labCellState(cell, totalSteps);
   const wrong = Number(cell.flag_wrong) || 0;
   if (cell.solved) {
     return { status: 'solved', label: wrong ? `Solved · ${wrong} wrong ${wrong === 1 ? 'try' : 'tries'}` : 'Solved' };
@@ -39,6 +42,22 @@ export function cellState(cell, totalSteps) {
     return { status: 'reading', label: totalSteps ? `${Math.min(steps, totalSteps)}/${totalSteps} steps` : `${steps} steps` };
   }
   if (cell.opened) return { status: 'opened', label: 'Opened' };
+  return { status: 'none', label: 'Not started' };
+}
+
+// The Linux Lab has missions, not a flag: progress is how many missions are
+// solved, and every wrong answer is counted (never the text typed).
+function labCellState(cell, totalMissions) {
+  const wrong = Number(cell.flag_wrong) || 0;
+  const wrongText = `${wrong} wrong ${wrong === 1 ? 'answer' : 'answers'}`;
+  if (cell.solved) return { status: 'solved', label: wrong ? `All solved · ${wrongText}` : 'All solved' };
+  const solved = Number(cell.steps) || 0;
+  if (solved > 0) {
+    const of = totalMissions ? `${Math.min(solved, totalMissions)}/${totalMissions}` : String(solved);
+    return { status: 'reading', label: wrong ? `${of} missions · ${wrongText}` : `${of} missions` };
+  }
+  if (wrong > 0) return { status: 'flag', label: wrongText };
+  if (cell.opened) return { status: 'opened', label: 'Opened the lab' };
   return { status: 'none', label: 'Not started' };
 }
 
@@ -107,5 +126,7 @@ export function stepLabel(key) {
   if (!key) return '';
   const learn = /^learn-(\d+)$/.exec(key);
   if (learn) return `theory part ${learn[1]}`;
-  return STEP_NAMES[key] ?? key;
+  if (STEP_NAMES[key]) return STEP_NAMES[key];
+  const mission = LINUX_LAB_MISSIONS.find((m) => m.id === key);
+  return mission ? `the "${mission.title}" mission` : key;
 }

@@ -5,12 +5,13 @@ import { supabase } from '../lib/supabase';
 import { useMyClasses } from '../components/useClassroom';
 import { useProgress } from '../components/useProgress';
 import { trackMeta } from '../data/trackMeta';
+import { LINUX_LAB_MISSIONS, LINUX_LAB_PROGRESS_KEY } from '../data/linuxLabMissions';
+import { LINUX_LAB_TASK_ID, classTaskById } from '../utils/classTasks';
 import { classErrorMessage, normaliseJoinCode, JOIN_CODE_PATTERN } from '../utils/classroom';
 import { usePageTitle } from '../utils/usePageTitle';
 import { useLecturer } from '../components/useLecturer';
 
 const security = trackMeta.security;
-const roomById = new Map(security.moduleIndex.map(room => [room.id, room]));
 
 /**
  * /classroom — a student's tutorial classes: join with the tutor's code, see
@@ -22,6 +23,8 @@ export default function Classroom() {
   usePageTitle('Classroom');
   const { status, classes, reload } = useMyClasses();
   const { isComplete } = useProgress(security.storageKey);
+  const linuxLab = useProgress(LINUX_LAB_PROGRESS_KEY);
+  const labDone = LINUX_LAB_MISSIONS.every(m => linuxLab.isComplete(m.id));
   // Lecturers and admins, the same rule as can_run_classes() in the database.
   const { isLecturer: canTeach } = useLecturer();
   const [code, setCode] = useState('');
@@ -81,8 +84,9 @@ export default function Classroom() {
           <label htmlFor="join-code" className="block font-display text-lg font-bold text-ink">Join a class</label>
           <p className="mt-1 flex gap-1.5 text-sm text-coffee-700">
             <Eye size={15} className="mt-0.5 shrink-0" />
-            While a class is open, your tutor sees which of its rooms you opened, the steps you ticked, your quiz score,
-            how many wrong flags you tried (not what you typed) and when you say you're stuck. Nothing else.
+            While a class is open, your tutor sees which of its tasks you opened, the steps you ticked, your quiz score,
+            the Linux Lab missions you solved, how many wrong flags or answers you tried (not what you typed) and when
+            you say you're stuck. Never what you type into the Linux machine. Nothing else.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <input
@@ -144,14 +148,14 @@ export default function Classroom() {
             ) : (
               <ol className="divide-y divide-coffee-200">
                 {klass.tasks.map((id, index) => {
-                  const room = roomById.get(id);
-                  const done = isComplete(id);
+                  const task = classTaskById.get(id);
+                  const done = id === LINUX_LAB_TASK_ID ? labDone : isComplete(id);
                   return (
                     <li key={id}>
-                      <Link to={security.detailPath(id)} className="flex items-center gap-3 px-4 py-3 hover:bg-coffee-50">
+                      <Link to={task?.path ?? security.detailPath(id)} className="flex items-center gap-3 px-4 py-3 hover:bg-coffee-50">
                         <span className="w-6 font-mono text-xs text-coffee-600">{index + 1}</span>
                         <span className="flex-1 text-sm font-medium text-ink">
-                          {room ? `Room ${room.number}: ${room.title}` : id}
+                          {task?.title ?? id}
                         </span>
                         {done && <CheckCircle2 size={16} className="text-moss" aria-label="Completed" />}
                       </Link>
