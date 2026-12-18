@@ -27,15 +27,15 @@ const CELL_TONE = {
  */
 export default function ClassroomTeach() {
   const { classId } = useParams();
-  const { status, isLecturer } = useLecturer();
+  const { status, canRunClasses } = useLecturer();
   usePageTitle(classId ? 'Class board' : 'Run a class');
 
   if (status === 'loading') return <Centered><Loader2 className="h-5 w-5 animate-spin text-coffee-500" /></Centered>;
   if (status === 'error') return <Centered>Could not check your access. Reload the page.</Centered>;
-  if (!isLecturer) {
+  if (!canRunClasses) {
     return (
       <Centered>
-        Running a class is for lecturers and admins. <Link to="/classroom" className="underline">Join a class instead</Link>.
+        Running a class is for lecturers, admins and tutors an admin has approved. <Link to="/classroom" className="underline">Join a class instead</Link>.
       </Centered>
     );
   }

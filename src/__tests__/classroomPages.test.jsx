@@ -39,7 +39,7 @@ const BOARD = {
 beforeEach(() => {
   mocks.calls.length = 0;
   mocks.replies = {};
-  mocks.lecturer = { status: 'ready', isLecturer: true };
+  mocks.lecturer = { status: 'ready', isLecturer: true, canRunClasses: true };
   resetClassroomCache();
 });
 
@@ -98,10 +98,17 @@ describe('tutor board', () => {
   });
 
   it('is closed to students', () => {
-    mocks.lecturer = { status: 'ready', isLecturer: false };
+    mocks.lecturer = { status: 'ready', isLecturer: false, canRunClasses: false };
     showBoard();
-    expect(screen.getByText(/for lecturers and admins/)).toBeInTheDocument();
+    expect(screen.getByText(/for lecturers, admins and tutors an admin has approved/)).toBeInTheDocument();
     expect(mocks.calls).toHaveLength(0);
+  });
+
+  it('opens for a class tutor an admin approved, who is not staff', async () => {
+    mocks.lecturer = { status: 'ready', isLecturer: false, isClassTutor: true, canRunClasses: true };
+    mocks.replies.tutor_class_board = { data: BOARD, error: null };
+    showBoard();
+    expect(await screen.findByText('K7QP3M')).toBeInTheDocument();
   });
 });
 
@@ -109,7 +116,7 @@ describe('student classroom', () => {
   const show = () => render(<MemoryRouter><Classroom /></MemoryRouter>);
 
   it('says what the tutor sees before joining, and lists tasks', async () => {
-    mocks.lecturer = { status: 'ready', isLecturer: false };
+    mocks.lecturer = { status: 'ready', isLecturer: false, canRunClasses: false };
     mocks.replies.student_my_classes = { data: [{ id: 'class-1', title: 'CYB 100L tutorial', tutor: 'Mr Okon',
       tasks: ['sec-intro'], messages: [{ id: 'm1', body: 'Start with room 1', to_me: false }], stuck: null }], error: null };
     show();
@@ -119,7 +126,7 @@ describe('student classroom', () => {
   });
 
   it('links a Linux Lab task to the lab and says keystrokes are never sent', async () => {
-    mocks.lecturer = { status: 'ready', isLecturer: false };
+    mocks.lecturer = { status: 'ready', isLecturer: false, canRunClasses: false };
     mocks.replies.student_my_classes = { data: [{ id: 'class-1', title: 'CYB 100L tutorial', tutor: 'Mr Okon',
       tasks: ['linux-lab'], messages: [], stuck: null }], error: null };
     show();
@@ -129,7 +136,7 @@ describe('student classroom', () => {
   });
 
   it('rejects a malformed code without calling the database', async () => {
-    mocks.lecturer = { status: 'ready', isLecturer: false };
+    mocks.lecturer = { status: 'ready', isLecturer: false, canRunClasses: false };
     mocks.replies.student_my_classes = { data: [], error: null };
     show();
     fireEvent.change(screen.getByLabelText('Join a class'), { target: { value: 'abc' } });
@@ -139,7 +146,7 @@ describe('student classroom', () => {
   });
 
   it('reports a wrong code the database answered without an error', async () => {
-    mocks.lecturer = { status: 'ready', isLecturer: false };
+    mocks.lecturer = { status: 'ready', isLecturer: false, canRunClasses: false };
     mocks.replies.student_my_classes = { data: [], error: null };
     mocks.replies.student_join_class = { data: { error: 'not_found' }, error: null };
     show();
@@ -149,7 +156,7 @@ describe('student classroom', () => {
   });
 
   it('says so when the database has no classroom yet', async () => {
-    mocks.lecturer = { status: 'ready', isLecturer: false };
+    mocks.lecturer = { status: 'ready', isLecturer: false, canRunClasses: false };
     mocks.replies.student_my_classes = { data: null, error: { code: 'PGRST202' } };
     show();
     expect(await screen.findByText(/not set up on this site yet/)).toBeInTheDocument();

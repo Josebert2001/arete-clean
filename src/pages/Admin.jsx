@@ -32,13 +32,16 @@ export default function Admin() {
   const [reps, setReps]           = useState([]);
   const [aides, setAides]         = useState([]);
   const [aidesReady, setAidesReady] = useState(false);
+  const [tutors, setTutors]       = useState([]);
+  const [tutorsReady, setTutorsReady] = useState(false);
   const [staffError, setStaffError] = useState('');
 
   const loadStaff = useCallback(async () => {
-    const [staffRes, repRes, aideRes] = await Promise.all([
+    const [staffRes, repRes, aideRes, tutorRes] = await Promise.all([
       supabase.rpc('admin_list_staff'),
       supabase.rpc('admin_list_course_reps'),
       supabase.rpc('admin_list_academic_aides'),
+      supabase.rpc('admin_list_class_tutors'),
     ]);
     // Handled separately: the staff list feeds the lecturer picker, and must
     // not go blank just because the course-reps function is missing (the
@@ -50,11 +53,16 @@ export default function Admin() {
     const aidesMissing = missingFn(aideRes.error);
     if (!aideRes.error) setAides(aideRes.data ?? []);
     setAidesReady(!aideRes.error);
+    // Class tutors arrive in 20261218000000_class_tutors.sql; same rule.
+    const tutorsMissing = missingFn(tutorRes.error);
+    if (!tutorRes.error) setTutors(tutorRes.data ?? []);
+    setTutorsReady(!tutorRes.error);
     setStaffError(
       staffRes.error ? 'Could not load the staff list. Please reload.'
         : repRes.error ? 'Could not load course reps. Please reload.'
           : aideRes.error && !aidesMissing ? 'Could not load academic aides. Please reload.'
-            : '',
+            : tutorRes.error && !tutorsMissing ? 'Could not load class tutors. Please reload.'
+              : '',
     );
   }, []);
 
@@ -104,9 +112,10 @@ export default function Admin() {
       {staffError && <Alert>{staffError}</Alert>}
 
       <SchemaHealth />
-      <StaffPanel staff={staff} reps={reps} aides={aidesReady ? aides : null} onChange={changed} />
+      <StaffPanel staff={staff} reps={reps} aides={aidesReady ? aides : null} tutors={tutorsReady ? tutors : null} onChange={changed} />
       <RepsPanel reps={reps} onChange={changed} />
       <AidesPanel aides={aides} ready={aidesReady} onChange={changed} />
+      <ClassTutorsPanel tutors={tutors} ready={tutorsReady} onChange={changed} />
       <OfferingsPanel staff={staff} version={version} />
       <RemovalRequests version={version} onChange={changed} />
       <InviteLog version={version} onChange={changed} />
@@ -309,7 +318,7 @@ function RemovalRequests({ version, onChange }) {
 }
 
 // ── Lecturers ──────────────────────────────────────────────────────────────
-function StaffPanel({ staff, reps, aides, onChange }) {
+function StaffPanel({ staff, reps, aides, tutors, onChange }) {
   const { user } = useAuth();
   const [query, setQuery]     = useState('');
   const [results, setResults] = useState(null);
@@ -366,6 +375,30 @@ function StaffPanel({ staff, reps, aides, onChange }) {
     if (res.ok) onChange();
   }
 
+  async function makeTutor(person) {
+    setMessage(null);
+    setBusy(true);
+    const res = await rpcAction('admin_set_class_tutor', {
+      p_user_id: person.id, p_on: true, p_note: null,
+    }, 'Could not approve the class tutor. Please try again.');
+    setBusy(false);
+    setMessage(res);
+    if (res.ok) onChange();
+  }
+
+  // null until the class-tutors migration is applied: no button then.
+  // Lecturers and admins can already run classes, so they get none.
+  const tutorIds = tutors ? new Set(tutors.map(t => t.id)) : null;
+  function tutorButton(person) {
+    if (!tutorIds || person.role) return null;
+    if (tutorIds.has(person.id)) return <span className="text-xs text-coffee-500">Class tutor</span>;
+    return (
+      <button type="button" disabled={busy} onClick={() => makeTutor(person)} className="btn-ghost text-xs">
+        Make class tutor
+      </button>
+    );
+  }
+
   const repIds = new Set(reps.map(r => r.id));
   // null until the aides migration is applied: no button then.
   const aideIds = aides ? new Set(aides.map(a => a.id)) : null;
@@ -389,6 +422,7 @@ function StaffPanel({ staff, reps, aides, onChange }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-coffee-500">Course rep</span>
           {aideButton(person)}
+          {tutorButton(person)}
         </div>
       );
     }
@@ -417,6 +451,7 @@ function StaffPanel({ staff, reps, aides, onChange }) {
           </button>
         )}
         {aideButton(person)}
+        {tutorButton(person)}
         {person.role && (
           <button type="button" disabled={busy} onClick={() => setConfirmRemove(person.id)} className="btn-ghost text-xs text-rust">Remove role</button>
         )}
@@ -990,5 +1025,76 @@ function Centered({ children }) {
     <div className="mx-auto flex max-w-2xl flex-col items-center px-6 py-24 text-center">
       {children}
     </div>
+  );
+}
+
+// ── Class tutors ───────────────────────────────────────────────────────────
+// People approved to run tutorial classes without being staff: an independent
+// tutor, or a senior student running a revision class. It grants only
+// /classroom/teach (can_run_classes() in the database), never attendance or
+// any lecturer screen. Removing one keeps their classes, but they cannot open
+// them until approved again.
+function ClassTutorsPanel({ tutors, ready, onChange }) {
+  const [busy, setBusy]       = useState(false);
+  const [message, setMessage] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+
+  async function remove(tutor) {
+    setBusy(true);
+    setMessage(null);
+    setConfirmId(null);
+    const res = await rpcAction('admin_set_class_tutor', {
+      p_user_id: tutor.id, p_on: false, p_note: null,
+    }, 'Could not remove the class tutor.');
+    setBusy(false);
+    setMessage(res);
+    if (res.ok) onChange();
+  }
+
+  return (
+    <section aria-labelledby="tutors-heading" className="mb-10 rounded-2xl border border-coffee-200 bg-cream p-5 sm:p-6">
+      <h2 id="tutors-heading" className="font-display text-xl font-bold text-ink">Class tutors ({tutors.length})</h2>
+      <p className="mb-4 text-sm text-coffee-700">
+        A class tutor can run tutorial classes and watch their own class board, and nothing else: no attendance,
+        no lecturer screens. Students see what the tutor can see before they join.
+      </p>
+      {!ready && (
+        <p className="text-sm text-coffee-700">
+          Apply <code>20261218000000_class_tutors.sql</code> in the Supabase SQL editor to approve class tutors.
+        </p>
+      )}
+      {message && (
+        <p role="status" className={`mb-4 text-sm ${message.ok ? 'text-moss' : 'text-rust'}`}>{message.text}</p>
+      )}
+      {ready && (tutors.length === 0 ? (
+        <p className="text-sm text-coffee-700">No class tutors yet. Search for someone above and choose Make class tutor.</p>
+      ) : (
+        <ul className="divide-y divide-coffee-200 rounded-xl border border-coffee-200 bg-paper">
+          {tutors.map(t => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-ink">{t.full_name || t.email}</p>
+                <p className="truncate text-xs text-coffee-500">
+                  {t.email} · {t.open_classes === 1 ? '1 open class' : `${t.open_classes ?? 0} open classes`}
+                </p>
+              </div>
+              {confirmId === t.id ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-coffee-700">Their classes stay, but they cannot open them.</span>
+                  <button type="button" disabled={busy} className="btn-primary text-xs" onClick={() => remove(t)}>
+                    Confirm remove
+                  </button>
+                  <button type="button" onClick={() => setConfirmId(null)} className="btn-ghost text-xs">Cancel</button>
+                </div>
+              ) : (
+                <button type="button" disabled={busy} onClick={() => setConfirmId(t.id)} className="btn-ghost text-xs text-rust">
+                  Remove as tutor
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ))}
+    </section>
   );
 }

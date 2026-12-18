@@ -72,6 +72,12 @@ vi.mock('../lib/supabase', () => ({
           ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
           : { data: mocks.state.aides, error: null };
       }
+      if (name === 'admin_list_class_tutors') {
+        return mocks.state.tutorsMissing
+          ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
+          : { data: mocks.state.tutors, error: null };
+      }
+      if (name === 'admin_set_class_tutor') return { data: [{ ok: true, message: args.p_on ? 'Now a class tutor. They will see Run a Class under More.' : 'No longer a class tutor.' }], error: null };
       if (name === 'admin_set_academic_aide') return { data: [{ ok: true, message: args.p_level ? 'Now an academic aide.' : 'No longer an academic aide. Notes they published stay up.' }], error: null };
       if (name === 'admin_renew_academic_aide') return { data: [{ ok: true, message: 'Now an academic aide.' }], error: null };
       if (name === 'admin_class_note_reviewers') return { data: mocks.state.reviewers, error: null };
@@ -111,6 +117,8 @@ beforeEach(() => {
   mocks.state.reps = [];
   mocks.state.aides = [];
   mocks.state.aidesMissing = false;
+  mocks.state.tutors = [];
+  mocks.state.tutorsMissing = false;
   mocks.state.reviewers = [];
   mocks.state.classReports = [];
   mocks.state.classNotesMissing = false;
@@ -404,6 +412,46 @@ describe('Admin page', () => {
       expect(await screen.findByText('20261203020000_class_notes_editing.sql')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Publish/ })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('Admin page — class tutors', () => {
+  async function search(text) {
+    render(<Admin />);
+    fireEvent.change(screen.getByLabelText('Email, name or reg number'), { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: /Search/ }));
+    await screen.findByText('Ini Rep');
+  }
+
+  it('approves a non-staff account as a class tutor, never a lecturer or admin', async () => {
+    await search('ini');
+    const buttons = screen.getAllByRole('button', { name: 'Make class tutor' });
+    // Staff can already run classes, so only accounts with no role get one.
+    for (const b of buttons) expect(within(b.closest('li')).queryByText(/lecturer|admin/i, { selector: 'span' })).toBeNull();
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(screen.getByText(/Now a class tutor/)).toBeInTheDocument());
+    expect(mocks.state.rpcCalls.find((c) => c.name === 'admin_set_class_tutor').args).toMatchObject({ p_on: true });
+  });
+
+  it('lists tutors with their open classes and removes one after confirming', async () => {
+    mocks.state.tutors = [{ id: 't1', email: 'tutor@example.com', full_name: 'Eno Tutor', open_classes: 2 }];
+    render(<Admin />);
+    const panel = await screen.findByRole('region', { name: /Class tutors \(1\)/ });
+    expect(within(panel).getByText(/2 open classes/)).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove as tutor' }));
+    expect(within(panel).getByText(/Their classes stay/)).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Confirm remove' }));
+    await waitFor(() => expect(mocks.state.rpcCalls).toContainEqual({
+      name: 'admin_set_class_tutor', args: { p_user_id: 't1', p_on: false, p_note: null },
+    }));
+  });
+
+  it('asks for the migration, and offers no approval, until it is applied', async () => {
+    mocks.state.tutorsMissing = true;
+    await search('ini');
+    expect(screen.getByText('20261218000000_class_tutors.sql')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make class tutor' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Could not load class tutors/)).not.toBeInTheDocument();
   });
 });
 
