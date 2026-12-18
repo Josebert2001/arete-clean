@@ -25,8 +25,8 @@ export default function Classroom() {
   const { isComplete } = useProgress(security.storageKey);
   const linuxLab = useProgress(LINUX_LAB_PROGRESS_KEY);
   const labDone = LINUX_LAB_MISSIONS.every(m => linuxLab.isComplete(m.id));
-  // Lecturers and admins, the same rule as can_run_classes() in the database.
-  const { isLecturer: canTeach } = useLecturer();
+  // Lecturers, admins and approved class tutors: can_run_classes() in the database.
+  const { canRunClasses: canTeach } = useLecturer();
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [message, setMessage] = useState(null); // { tone: 'error' | 'ok', text }

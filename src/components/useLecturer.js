@@ -28,6 +28,7 @@ export function useLecturer() {
   const [repError, setRepError]   = useState(false);
   const [aideScope, setAideScope] = useState(null);
   const [aideError, setAideError] = useState(false);
+  const [isClassTutor, setIsClassTutor] = useState(false);
 
   // Guards against a stale response landing after a newer call started —
   // e.g. one user signs out and another signs in on a shared/kiosk browser
@@ -47,6 +48,7 @@ export function useLecturer() {
       setRepError(false);
       setAideScope(null);
       setAideError(false);
+      setIsClassTutor(false);
       setStatus('ready');
       return;
     }
@@ -56,7 +58,7 @@ export function useLecturer() {
     // (joined to the offering details the console needs to show), and whether
     // they are a course rep or an academic aide. Reps and aides live in their
     // own tables, not user_roles — see migration 20260925000000 for why.
-    const [roleRes, offerRes, repRes, aideRes] = await Promise.all([
+    const [roleRes, offerRes, repRes, aideRes, tutorRes] = await Promise.all([
       supabase.from('user_roles').select('role').eq('user_id', user.id).maybeSingle(),
       supabase
         .from('offering_lecturers')
@@ -64,6 +66,9 @@ export function useLecturer() {
         .eq('lecturer_id', user.id),
       supabase.from('course_reps').select('department, level, academic_session').eq('user_id', user.id).maybeSingle(),
       supabase.from('academic_aides').select('department, level, academic_session').eq('user_id', user.id).maybeSingle(),
+      // An approved class tutor (migration 20261218000000) may run tutorial
+      // classes without being staff. Read-own only.
+      supabase.from('class_tutors').select('user_id').eq('user_id', user.id).maybeSingle(),
     ]);
 
     if (token !== loadToken.current) return;
@@ -104,6 +109,13 @@ export function useLecturer() {
     const aide = aideRes?.error ? null : aideRes?.data ?? null;
     setAideScope(aide && { ...aide, active: aide.academic_session === currentAcademicSession() });
     setAideError(!!aideRes?.error && !aideTableMissing);
+    // Optional for everyone: a missing table or a failed read just hides
+    // "Run a Class" from a tutor until the next load. The database decides
+    // anyway — every tutor_* function checks can_run_classes() itself.
+    if (tutorRes?.error && !['42P01', 'PGRST205'].includes(tutorRes.error.code)) {
+      console.error('Class tutor lookup failed', tutorRes.error);
+    }
+    setIsClassTutor(!tutorRes?.error && !!tutorRes?.data);
     setStatus('ready');
   }, [user]);
 
@@ -117,6 +129,9 @@ export function useLecturer() {
     role,
     offerings,
     isLecturer: role === 'lecturer' || role === 'admin',
+    isClassTutor,      // approved by an admin to run classes; not staff
+    // Who may open /classroom/teach: same rule as can_run_classes().
+    canRunClasses: role === 'lecturer' || role === 'admin' || isClassTutor,
     repScope,          // { department, level, academic_session?, active } or null
     repError,          // the rep lookup itself failed (not "not a rep")
     aideScope,         // { department, level, academic_session, active } or null
