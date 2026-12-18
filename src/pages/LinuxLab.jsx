@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Power, RotateCcw, Send, Terminal } from 'lucide-react';
 import v86WasmUrl from 'v86/build/v86.wasm?url';
+import { isLinuxLabSaved } from '../utils/linuxLabCache';
 import { useProgress } from '../components/useProgress';
 import { useClassReporter } from '../components/useClassroom';
 import ClassBanner from '../components/ClassBanner';
@@ -30,6 +31,13 @@ export function LinuxScreen() {
   const [status, setStatus] = useState('idle'); // idle | loading | running | error
   const [loaded, setLoaded] = useState(0);
   const [command, setCommand] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    isLinuxLabSaved().then((yes) => { if (live) setSaved(yes); });
+    return () => { live = false; };
+  }, [status]);
 
   useEffect(() => () => {
     emulatorRef.current?.destroy();
@@ -93,8 +101,9 @@ export function LinuxScreen() {
               <>
                 <Terminal size={28} aria-hidden="true" />
                 <p className="max-w-sm text-sm leading-relaxed">
-                  Starting downloads about 5 MB once. After that the machine runs on your device,
-                  with no internet connection of its own.
+                  {saved
+                    ? 'Saved on this device: starting uses no data and works offline.'
+                    : 'Starting downloads about 5 MB once. After that it is saved on this device, and the machine runs with no internet connection of its own.'}
                 </p>
                 <button type="button" className="btn-primary" onClick={start}>
                   <Power size={16} aria-hidden="true" /> Start Linux
