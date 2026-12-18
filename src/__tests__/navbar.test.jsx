@@ -3,13 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 
-const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null, aideScope: null, queue: null, rpcCalls: [] }));
+const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null, aideScope: null, classTutor: false, queue: null, rpcCalls: [] }));
 vi.mock('../context/PlanContext', () => ({ usePlan: () => mocks.plan }));
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, profile: mocks.profile, authEnabled: false }),
 }));
 vi.mock('../components/useLecturer', () => ({
-  useLecturer: () => ({ isLecturer: false, role: null, repScope: null, aideScope: mocks.aideScope }),
+  useLecturer: () => ({ isLecturer: false, isClassTutor: mocks.classTutor, role: null, repScope: null, aideScope: mocks.aideScope }),
 }));
 vi.mock('../components/ThemeToggle', () => ({ default: () => null }));
 vi.mock('../lib/supabase', () => ({
@@ -26,6 +26,7 @@ beforeEach(() => {
   mocks.user = { id: 'student' };
   mocks.profile = null;
   mocks.aideScope = null;
+  mocks.classTutor = false;
   mocks.queue = null;
   mocks.rpcCalls.length = 0;
 });
@@ -133,6 +134,16 @@ describe('Navbar layout', () => {
     const link = screen.queryByRole('link', { name: 'Academic Aide' });
     if (shown) expect(link).toHaveAttribute('href', '/aide');
     else expect(link).not.toBeInTheDocument();
+  });
+
+  it.each([[true], [false]])('gives an approved class tutor Run a Class beside Classroom (tutor: %s)', (tutor) => {
+    mocks.classTutor = tutor;
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    expect(screen.getByRole('link', { name: 'Classroom' })).toHaveAttribute('href', '/classroom');
+    const run = screen.queryByRole('link', { name: 'Run a Class' });
+    if (tutor) expect(run).toHaveAttribute('href', '/classroom/teach');
+    else expect(run).not.toBeInTheDocument();
   });
 
   it('keeps occasional links out of the main row, under More', () => {
