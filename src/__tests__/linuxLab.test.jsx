@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { LINUX_LAB_MISSIONS, checkMissionAnswer } from '../data/linuxLabMissions';
+import { LINUX_LAB_MISSIONS, LINUX_LAB_PATHS, checkMissionAnswer } from '../data/linuxLabMissions';
 
 const solved = new Set();
 const markComplete = vi.fn((id) => solved.add(id));
@@ -63,10 +64,70 @@ function realAnswers() {
   const tampered = sums.filter(([hash, file]) =>
     sha(readFileSync(join(MISSIONS, '06-integrity', file))) !== hash).map(([, file]) => file);
 
+  // Missions 7–25, worked out from the same files.
+  const dir = (d) => join(MISSIONS, d);
+  const largest = readdirSync(dir('07-largest'))
+    .map((f) => [f, statSync(join(dir('07-largest'), f)).size]).sort((a, b) => b[1] - a[1]);
+  const keyFiles = readdirSync(dir('08-haystack')).filter((f) => read(join(dir('08-haystack'), f)).includes('api_key'));
+  const oldLines = new Set(read(join(dir('10-diff'), 'settings.old')).split('\n'));
+  const changed = read(join(dir('10-diff'), 'settings.new')).split('\n').filter((l) => !oldLines.has(l));
+  // A tar member's data starts 512 bytes after its header; names sit at offset 0.
+  const tarFile = (buf, name) => {
+    for (let at = 0; at + 512 <= buf.length;) {
+      const n = buf.toString('latin1', at, at + 100).replace(/\0.*$/s, '');
+      const size = parseInt(buf.toString('latin1', at + 124, at + 136).replace(/\0.*$/s, '').trim() || '0', 8);
+      if (n === name) return buf.subarray(at + 512, at + 512 + size);
+      at += 512 + Math.ceil(size / 512) * 512;
+    }
+    return null;
+  };
+  const outer = gunzipSync(readFileSync(join(dir('11-archive'), 'delivery.tar.gz')));
+  const note = tarFile(tarFile(outer, 'delivery/inner.tar'), 'parcel/note.txt').toString();
+  const passwd = read(join(OVERLAY, 'etc/passwd')).trim().split('\n').map((l) => l.split(':'));
+  const uid0 = passwd.filter((f) => f[2] === '0' && f[0] !== 'root').map((f) => f[0]);
+  const web = read(join(dir('15-web'), 'access.log')).trim().split('\n').map((l) => l.split(' '));
+  const notFound = {};
+  for (const f of web) if (f[8] === '404') notFound[f[0]] = (notFound[f[0]] || 0) + 1;
+  const scanners = Object.entries(notFound).sort((a, b) => b[1] - a[1]);
+  const scannerHits = web.filter((f) => f[0] === scanners[0][0] && f[8] === '200').map((f) => f[6]);
+  const outside = [...new Set(read(join(MISSIONS, '03-logs/auth.log')).split('\n')
+    .filter((l) => l.includes('Accepted') && !l.includes('from 10.0.0.'))
+    .map((l) => l.match(/from ([0-9.]+)/)[1]))];
+  const rcS = read(join(OVERLAY, 'etc/init.d/rcS'));
+  const everyMinute = read(join(OVERLAY, 'etc/crontabs/root')).split('\n')
+    .filter((l) => l.startsWith('* * * * *')).map((l) => l.split(/\s+/)[5]);
+  const rot13 = (t) => t.replace(/[A-Za-z]/g, (c) => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+  });
+  const target = read(join(dir('24-hash'), 'hash.txt')).trim();
+  const cracked = read(join(dir('24-hash'), 'wordlist.txt')).trim().split('\n').filter((w) => sha(w) === target);
+  const firmware = readFileSync(join(dir('25-strings'), 'firmware.bin')).toString('latin1');
+
   return {
     ranked,
     tampered,
+    unique: { largest, keyFiles, changed, uid0, scanners, scannerHits, outside, everyMinute, cracked },
     answers: {
+      'largest-file': largest[0][0],
+      'grep-haystack': answerIn(read(join(dir('08-haystack'), keyFiles[0]))),
+      'count-admins': String(read(join(dir('09-count'), 'users.csv')).split('\n').filter((l) => l.endsWith(',admin')).length),
+      'diff-configs': answerIn(changed.join('\n')),
+      'nested-archive': answerIn(note),
+      'uid-zero': uid0[0],
+      setuid: '/opt/tools/netcheck',
+      'world-writable': '/opt/backup/nightly.sh',
+      'web-scanner': scanners[0][0],
+      'web-found': scannerHits[0],
+      'unique-ips': String(new Set(web.map((f) => f[0])).size),
+      'outside-login': outside[0],
+      'process-args': answerIn(rcS),
+      'cron-job': everyMinute[0],
+      'listening-port': rcS.match(/nc -ll -p (\d+)/)[1],
+      hex: Buffer.from(read(join(dir('22-hex'), 'message.hex')).trim(), 'hex').toString(),
+      rot13: rot13(read(join(dir('23-rot13'), 'note.txt')).trim()),
+      'crack-hash': cracked[0],
+      strings: answerIn(firmware),
       'hidden-files': answerIn(read(join(MISSIONS, '01-hidden/.answer'))),
       'find-backup': answerIn(read(join(OVERLAY, 'opt/backup/payroll-2026.bak'))),
       'auth-log': ranked[0][0],
@@ -89,6 +150,22 @@ describe('Linux Lab missions match the image', () => {
   it('has exactly one answer per puzzle, so the question is fair', () => {
     expect(ranked[0][1]).toBeGreaterThan(ranked[1][1]);
     expect(tampered).toHaveLength(1);
+    const { largest, keyFiles, changed, uid0, scanners, scannerHits, outside, everyMinute, cracked } = realAnswers().unique;
+    expect(largest[0][1]).toBeGreaterThan(largest[1][1]);
+    expect(keyFiles).toHaveLength(1);
+    expect(changed.filter(Boolean)).toHaveLength(1);
+    expect(uid0).toHaveLength(1);
+    expect(scanners[0][1]).toBeGreaterThan(scanners[1][1]);
+    expect(scannerHits).toHaveLength(1);
+    expect(outside).toHaveLength(1);
+    expect(everyMinute).toHaveLength(1);
+    expect(cracked).toHaveLength(1);
+  });
+
+  it('puts every mission on a known path, and every path has missions', () => {
+    const ids = new Set(LINUX_LAB_PATHS.map((p) => p.id));
+    for (const m of LINUX_LAB_MISSIONS) expect(ids.has(m.path), m.id).toBe(true);
+    for (const p of LINUX_LAB_PATHS) expect(LINUX_LAB_MISSIONS.some((m) => m.path === p.id), p.id).toBe(true);
   });
 
   it('mission ids are unique', () => {
@@ -97,7 +174,8 @@ describe('Linux Lab missions match the image', () => {
 
   it('every mission folder named in the README exists in the image', () => {
     const dirs = readdirSync(MISSIONS);
-    for (const d of ['01-hidden', '03-logs', '04-permissions', '05-encoded', '06-integrity']) {
+    for (const d of ['01-hidden', '03-logs', '04-permissions', '05-encoded', '06-integrity', '07-largest',
+      '08-haystack', '09-count', '10-diff', '11-archive', '15-web', '22-hex', '23-rot13', '24-hash', '25-strings']) {
       expect(dirs).toContain(d);
     }
   });
@@ -123,7 +201,7 @@ describe('LinuxLab page', () => {
     renderPage();
     expect(screen.getByRole('button', { name: /start linux/i })).toBeInTheDocument();
     expect(screen.getByText(/about 5 MB/)).toBeInTheDocument();
-    expect(screen.getByText('0 of 6 solved')).toBeInTheDocument();
+    expect(screen.getByText('0 of 25 solved')).toBeInTheDocument();
   });
 
   it('marks a mission solved on the right answer and says so on a wrong one', async () => {

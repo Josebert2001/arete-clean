@@ -38,11 +38,12 @@ BUSYBOX="$WORK/busybox/busybox"
 O="$HERE/rootfs-overlay"
 L="$WORK/linux/initramfs.list"
 {
-  for d in /bin /sbin /usr /usr/bin /usr/sbin /etc /etc/init.d /proc /sys /dev /run /var /var/log /opt /home; do
+  for d in /bin /sbin /usr /usr/bin /usr/sbin /etc /etc/init.d /proc /sys /dev /run /var /var/log /opt /home /etc/crontabs; do
     echo "dir $d 0755 0 0"
   done
   echo "dir /root 0700 0 0"
   echo "dir /tmp 1777 0 0"
+  echo "dir /var/tmp 1777 0 0"
   echo "nod /dev/console 0600 0 0 c 5 1"
   echo "nod /dev/null 0666 0 0 c 1 3"
   echo "file /bin/busybox $BUSYBOX 0755 0 0"
@@ -59,12 +60,25 @@ L="$WORK/linux/initramfs.list"
   # Mission 2: the backup belongs to another account but is world-readable.
   echo "dir /opt/backup 0755 1001 1001"
   echo "file /opt/backup/payroll-2026.bak $O/opt/backup/payroll-2026.bak 0644 1001 1001"
+  # Missions 13, 14, 19, 20: system files the permission and process
+  # missions look at. netcheck is setuid root; nightly.sh is root's but
+  # world-writable; syncd is root-only, so only ps shows its token.
+  echo "dir /opt/tools 0755 0 0"
+  echo "file /opt/tools/netcheck $O/opt/tools/netcheck 4755 0 0"
+  echo "file /opt/backup/nightly.sh $O/opt/backup/nightly.sh 0777 0 0"
+  echo "dir /opt/svc 0755 0 0"
+  echo "file /opt/svc/syncd $O/opt/svc/syncd 0700 0 0"
+  echo "file /etc/crontabs/root $O/etc/crontabs/root 0644 0 0"
+  echo "dir /var/tmp/.x 0755 0 0"
+  echo "file /var/tmp/.x/beacon.sh $O/var/tmp/.x/beacon.sh 0755 0 0"
   # The student's home and missions.
   M=/home/student/missions
   echo "dir /home/student 0755 1000 1000"
   echo "dir $M 0755 1000 1000"
   echo "file $M/README $O$M/README 0644 1000 1000"
-  for d in 01-hidden 03-logs 04-permissions 05-encoded 06-integrity; do
+  for d in 01-hidden 03-logs 04-permissions 05-encoded 06-integrity \
+           07-largest 08-haystack 09-count 10-diff 11-archive 15-web \
+           22-hex 23-rot13 24-hash 25-strings; do
     echo "dir $M/$d 0755 1000 1000"
   done
   echo "file $M/01-hidden/notes.txt $O$M/01-hidden/notes.txt 0644 1000 1000"
@@ -75,6 +89,12 @@ L="$WORK/linux/initramfs.list"
   echo "file $M/05-encoded/message.txt $O$M/05-encoded/message.txt 0644 1000 1000"
   for f in SHA256SUMS scanner-1.2.tar logview-0.9.tar vault-3.0.tar; do
     echo "file $M/06-integrity/$f $O$M/06-integrity/$f 0644 1000 1000"
+  done
+  # Missions 7 onward: plain files the student owns, every one listed.
+  for d in 07-largest 08-haystack 09-count 10-diff 11-archive 15-web 22-hex 23-rot13 24-hash 25-strings; do
+    for f in "$O$M/$d"/*; do
+      echo "file $M/$d/$(basename "$f") $f 0644 1000 1000"
+    done
   done
 } > "$L"
 
