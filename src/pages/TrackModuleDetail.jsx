@@ -16,6 +16,8 @@ import Diagram from '../components/Diagram';
 import ExplainSelection from '../components/ExplainSelection';
 import Breadcrumbs from '../components/Breadcrumbs';
 import UpgradePrompt from '../components/UpgradePrompt';
+import ClassBanner from '../components/ClassBanner';
+import { useClassReporter } from '../components/useClassroom';
 import { usePlan } from '../context/PlanContext';
 import { FREE_CTF_ROOMS } from '../data/plans';
 import { hasSolvedFlag } from '../utils/solvedFlags';
@@ -102,6 +104,8 @@ export default function TrackModuleDetail() {
   const { gatesActive } = usePlan();
 
   const allSteps = useMemo(() => buildMissionSteps(mod), [mod]);
+  // Only does anything when this room is a task in an open tutorial class.
+  const classroom = useClassReporter(mod?.id);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -159,7 +163,10 @@ export default function TrackModuleDetail() {
   const toggleStep = (key) => {
     const fullId = stepId(mod.id, key);
     if (stepProgress.isComplete(fullId)) stepProgress.markIncomplete(fullId);
-    else stepProgress.markComplete(fullId);
+    else {
+      stepProgress.markComplete(fullId);
+      classroom.report('step', { step: key });
+    }
   };
   const completeModule = () => {
     if (done) return;
@@ -268,6 +275,7 @@ export default function TrackModuleDetail() {
             onComplete={(score, total) => {
               setQuizScore(mod.id, score, total);
               stepProgress.markComplete(stepId(mod.id, 'check'));
+              classroom.report('quiz', { score, total });
             }}
           />
         );
@@ -283,7 +291,9 @@ export default function TrackModuleDetail() {
             challenge={mod.challenge}
             moduleId={mod.id}
             alreadySolved={flagSolved}
+            onWrong={() => classroom.report('flag_wrong')}
             onSolve={() => {
+              classroom.report('flag_solved');
               stepProgress.markComplete(stepId(mod.id, 'flag'));
               completeModule();
             }}
@@ -402,6 +412,16 @@ export default function TrackModuleDetail() {
             <h1 className="display-heading mb-2 text-4xl text-ink sm:text-5xl">{mod.title}</h1>
             <p className="text-lg text-coffee-700">{mod.subtitle}</p>
           </div>
+
+          {classroom.klass && (
+            <ClassBanner
+              klass={classroom.klass}
+              steps={allSteps}
+              stuck={classroom.stuck}
+              onStuck={classroom.setStuck}
+              reportFailed={classroom.reportFailed}
+            />
+          )}
 
           {/* Facts */}
           <dl className="mb-8 grid grid-cols-2 gap-3 border-y border-coffee-200 py-5 sm:grid-cols-4">

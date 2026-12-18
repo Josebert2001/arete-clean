@@ -80,7 +80,7 @@ function MaterialBlock({ block }) {
 // `alreadySolved` is the page's answer to "has this account captured this
 // flag?" — it can turn true after mount, when synced progress arrives. Without
 // the prop the component falls back to this browser's own record.
-export default function FlagChallenge({ challenge, moduleId, onSolve, alreadySolved }) {
+export default function FlagChallenge({ challenge, moduleId, onSolve, onWrong, alreadySolved }) {
   const [solvedHere, setSolved] = useState(() => alreadySolved === undefined && hasSolvedFlag(moduleId));
   const solved = solvedHere || Boolean(alreadySolved);
   const [value, setValue] = useState('');
@@ -116,6 +116,8 @@ export default function FlagChallenge({ challenge, moduleId, onSolve, alreadySol
       if (onSolve) onSolve();
     } else {
       setStatus('wrong');
+      // A tutorial class counts wrong tries; the guess itself is never sent.
+      if (onWrong) onWrong();
     }
   };
 

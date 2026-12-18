@@ -417,6 +417,17 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'class_material_reports' },
     ],
   },
+  {
+    file: '20261216000000_tutorial_classes.sql', risk: 'feature',
+    what: 'Tutorial classes: join codes, class tasks and the tutor\'s live board',
+    missing: 'Classroom and Run a Class say classes are not set up; room pages show no class banner.',
+    checks: [
+      { kind: 'relation', name: 'public.tutorial_classes' },
+      { kind: 'relation', name: 'public.class_events' },
+      { kind: 'function', name: 'tutor_class_board' },
+      { kind: 'function', name: 'student_report_class_event' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

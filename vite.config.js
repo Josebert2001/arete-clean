@@ -49,6 +49,11 @@ export default defineConfig({
           'assets/modules-*.js', 'assets/pythonModules-*.js', 'assets/cModules-*.js', 'assets/securityModules-*.js',
           'assets/katex-*.js',
           'assets/*.explained-*.js',
+          // The Linux Lab's emulator (~350 kB) is fetched when a student
+          // presses Start, and cached by the /assets rule after that. The
+          // browser-external stub stands in for v86's Node-only `fs` import;
+          // only libv86 imports it, and only when run under Node.
+          'assets/libv86-*.js', 'assets/__vite-browser-external-*.js',
         ],
         /*
          * Precache the shell, not the syllabus. Every build artefact under this
@@ -120,6 +125,23 @@ export default defineConfig({
               // rather than through the precache — plus the chunks of the
               // previous release until they age out. A build has ~160 chunks.
               expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 180 },
+            },
+          },
+          {
+            /*
+             * The Linux Lab: v86's WebAssembly core (hashed, under /assets/)
+             * and the BIOS + Linux image in /linux-lab/ (not hashed, so they
+             * revalidate). Cached on first Start, so the lab then boots
+             * offline. Never precached: ~5 MB a student may never use.
+             */
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && (url.pathname.startsWith('/linux-lab/') ||
+                (url.pathname.startsWith('/assets/') && url.pathname.endsWith('.wasm'))),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'linux-lab',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 12, maxAgeSeconds: 60 * 60 * 24 * 180 },
             },
           },
           {
