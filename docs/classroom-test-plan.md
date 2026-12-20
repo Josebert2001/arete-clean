@@ -9,7 +9,7 @@ Covers PR #133 (tutorial classes, the Linux Lab, the Linux Lab on the class boar
 | The real Linux image boots in v86, logs in as `student` (not root), has no network card, keeps `/etc/shadow` closed, and every mission is solvable from the shell with the answer matching the page's hash | `src/__tests__/linuxLabBoot.test.js` | `npx vitest run src/__tests__/linuxLabBoot.test.js` (about 7 s) |
 | Every mission answer re-derived from the image's source files; one answer per puzzle; answers trimmed and case-sensitive | `src/__tests__/linuxLab.test.jsx` | part of `npm test` |
 | Linux Lab page: nothing downloads before Start; the image, BIOS and WASM come from this site; no network device is configured; download progress; keyboard only while the screen has focus; phone command box sends the command with Enter; Ctrl+C; Restart; a failed download and an unsupported browser both say so; the machine stops when the student leaves | `src/__tests__/linuxLab.test.jsx` | part of `npm test` |
-| Linux Lab in a class: banner and privacy wording; a solved mission is reported; a wrong answer is reported as a count with no text; all six solved is reported once; nothing is sent when the lab is not a class task | `src/__tests__/linuxLab.test.jsx` | part of `npm test` |
+| Linux Lab in a class: banner and privacy wording; a solved mission is reported; a wrong answer is reported as a count with no text; all missions solved is reported once; nothing is sent when the lab is not a class task | `src/__tests__/linuxLab.test.jsx` | part of `npm test` |
 | Board wording (rooms and lab), join-code tidying, error messages, step and mission names, the task list | `src/__tests__/classroom.test.js` | part of `npm test` |
 | Tutor board shows code, who is stuck and each cell; task picker order (rooms, then the lab); students blocked from the tutor page; student page privacy text, tasks and links; wrong and malformed codes; missing migration; stuck banner; a dropped event is not shown as delivered | `src/__tests__/classroomPages.test.jsx` | part of `npm test` |
 | Every tutor and student button: open a class (name check, trimmed, refusal), class list, notes to all or one student, close, reopen, delete and remove behind a confirm, refusals shown, board refresh every 10 s only while the tab is visible, last good board kept when a refresh fails, join (code tidied, rate limited), leave | `src/__tests__/classroomActions.test.jsx` | part of `npm test` |
@@ -29,7 +29,7 @@ Covers PR #133 (tutorial classes, the Linux Lab, the Linux Lab on the class boar
 | L2 | Press Start | A progress line, then Linux boots in under about 15 s on campus Wi-Fi, ending at `student@arete-lab:~$` |
 | L3 | Click the black screen and type `cat missions/README`, Enter | The README prints. Shift, `|`, `-` and `.` all type correctly |
 | L4 | Click outside the screen, press Space | The page scrolls; nothing is typed into Linux |
-| L5 | Solve all six missions, typing each answer into its box | Each shows "Correct." and a tick; the counter reaches 6 of 6. A wrong answer says "Not that one" |
+| L5 | Solve every mission (25, in five folds), typing each answer into its box | Each shows "Correct." and a tick; the counter reaches 25 of 25. A wrong answer says "Not that one" |
 | L6 | Reload the page and press Start | Linux starts fresh (your `chmod` is gone), but the six ticks remain |
 | L7 | Sign in as A on another device | The six ticks are there too |
 | L8 | Turn Wi-Fi off after one successful Start, reload, press Start | The lab still boots (it is cached) |

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Power, RotateCcw, Send, Terminal } from 'lucide-react';
 import v86WasmUrl from 'v86/build/v86.wasm?url';
+import { isLinuxLabSaved } from '../utils/linuxLabCache';
 import { useProgress } from '../components/useProgress';
 import { useClassReporter } from '../components/useClassroom';
 import ClassBanner from '../components/ClassBanner';
 import { LINUX_LAB_TASK_ID } from '../utils/classTasks';
 import { usePageTitle } from '../utils/usePageTitle';
-import { LINUX_LAB_MISSIONS, LINUX_LAB_PROGRESS_KEY, checkMissionAnswer } from '../data/linuxLabMissions';
+import { LINUX_LAB_MISSIONS, LINUX_LAB_PATHS, LINUX_LAB_PROGRESS_KEY, checkMissionAnswer } from '../data/linuxLabMissions';
 
 // A real Linux machine (an i386 kernel + busybox, tools/linux-lab/) booted by
 // v86, an x86 emulator compiled to WebAssembly, entirely in the student's
@@ -30,6 +31,13 @@ export function LinuxScreen() {
   const [status, setStatus] = useState('idle'); // idle | loading | running | error
   const [loaded, setLoaded] = useState(0);
   const [command, setCommand] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    isLinuxLabSaved().then((yes) => { if (live) setSaved(yes); });
+    return () => { live = false; };
+  }, [status]);
 
   useEffect(() => () => {
     emulatorRef.current?.destroy();
@@ -93,8 +101,9 @@ export function LinuxScreen() {
               <>
                 <Terminal size={28} aria-hidden="true" />
                 <p className="max-w-sm text-sm leading-relaxed">
-                  Starting downloads about 5 MB once. After that the machine runs on your device,
-                  with no internet connection of its own.
+                  {saved
+                    ? 'Saved on this device: starting uses no data and works offline.'
+                    : 'Starting downloads about 5 MB once. After that it is saved on this device, and the machine runs with no internet connection of its own.'}
                 </p>
                 <button type="button" className="btn-primary" onClick={start}>
                   <Power size={16} aria-hidden="true" /> Start Linux
@@ -217,6 +226,9 @@ export default function LinuxLab() {
   usePageTitle('Linux Lab');
   const progress = useProgress(LINUX_LAB_PROGRESS_KEY);
   const solvedCount = LINUX_LAB_MISSIONS.filter((m) => progress.isComplete(m.id)).length;
+  // Chosen once, so solving a mission never folds away the path in use.
+  const [openPath] = useState(() =>
+    (LINUX_LAB_MISSIONS.find((m) => !progress.isComplete(m.id)) ?? LINUX_LAB_MISSIONS[0]).path);
   // When the Linux Lab is a task in an open class, the tutor's board gets each
   // mission solved, a count of wrong answers (never the text) and "I'm stuck".
   // Nothing typed into the machine itself is ever sent.
@@ -257,7 +269,7 @@ export default function LinuxLab() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <LinuxScreen />
         <section aria-labelledby="missions-heading">
           <h2 id="missions-heading" className="font-display text-xl font-bold text-ink">
@@ -266,11 +278,30 @@ export default function LinuxLab() {
           <p className="mt-1 text-sm text-coffee-700">
             Each one hides an answer on the machine. Start with <code className="font-mono">cat missions/README</code>.
           </p>
-          <ol className="mt-3 space-y-3">
-            {LINUX_LAB_MISSIONS.map((m, i) => (
-              <Mission key={m.id} mission={m} index={i} solved={progress.isComplete(m.id)} onSolve={solve} onWrong={wrong} />
-            ))}
-          </ol>
+          {/* One fold per path, so 25 missions are not one long list on a phone.
+              Only the path holding the next unsolved mission starts open;
+              numbers stay global because missions/README uses them. */}
+          <div className="mt-3 space-y-3">
+            {LINUX_LAB_PATHS.map((path) => {
+              const missions = LINUX_LAB_MISSIONS
+                .map((m, index) => ({ m, index }))
+                .filter(({ m }) => m.path === path.id);
+              const done = missions.filter(({ m }) => progress.isComplete(m.id)).length;
+              return (
+                <details key={path.id} open={path.id === openPath} className="rounded-xl border border-coffee-200">
+                  <summary className="cursor-pointer px-4 py-3 font-display font-bold text-ink">
+                    {path.title}
+                    <span className="ml-2 text-sm font-normal text-coffee-600">{done} of {missions.length}</span>
+                  </summary>
+                  <ol className="space-y-3 px-2 pb-2">
+                    {missions.map(({ m, index }) => (
+                      <Mission key={m.id} mission={m} index={index} solved={progress.isComplete(m.id)} onSolve={solve} onWrong={wrong} />
+                    ))}
+                  </ol>
+                </details>
+              );
+            })}
+          </div>
         </section>
       </div>
     </div>
