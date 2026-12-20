@@ -269,7 +269,7 @@ export default function LinuxLab() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <LinuxScreen />
         <section aria-labelledby="missions-heading">
           <h2 id="missions-heading" className="font-display text-xl font-bold text-ink">
