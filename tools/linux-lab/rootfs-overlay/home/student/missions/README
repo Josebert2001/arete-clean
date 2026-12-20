@@ -1,0 +1,55 @@
+Arete Linux Lab missions
+========================
+Each mission hides one answer. Type the answer into the mission box on the
+page. Answers are case-sensitive.
+
+1  Hidden files   cd missions/01-hidden. The answer is in a file that
+                  plain `ls` does not show. Try `ls -a`.
+2  Find a file    Someone left a backup file (it ends in .bak) somewhere on
+                  this machine. Search the whole system with
+                  find / -name "*.bak" 2>/dev/null
+3  Read the logs  missions/03-logs/auth.log records logins. Which IP address
+                  has the most failed password attempts? Useful: grep, cut,
+                  sort, uniq -c.
+4  Permissions    missions/04-permissions/run-me.sh is yours, but you cannot
+                  read or run it. Check with `ls -l`, fix it with chmod,
+                  then run ./run-me.sh
+5  Encoding       missions/05-encoded/message.txt is not encrypted, only
+                  encoded. Decode it with base64 -d.
+6  Integrity      missions/06-integrity holds three downloads and the
+                  checksums the vendor published. One download was
+                  tampered with. Which file? Use sha256sum.
+
+7  Biggest file   missions/07-largest: which file is the largest? ls -lS
+8  Haystack       One of the 40 files in missions/08-haystack holds an API
+                  key. grep -r searches a whole folder.
+9  Count          missions/09-count/users.csv: how many admins? grep -c
+10 What changed   missions/10-diff: one line differs between settings.old
+                  and settings.new. diff shows it.
+11 Archive        missions/11-archive/delivery.tar.gz holds another
+                  archive. Unpack both with tar.
+12 Second root    Which account other than root has user number 0 in
+                  /etc/passwd?
+13 Setuid         One program runs with its owner's power whoever starts
+                  it. find / -perm -4000 -type f 2>/dev/null
+14 Writable       A script root runs every night can be edited by anyone.
+                  find /etc /opt /usr -type f -perm -002
+15 Scanner        missions/15-web/access.log: which IP got the most 404s?
+16 Found          Which page answered 200 to that scanner?
+17 Visitors       How many different IPs are in access.log?
+18 Outside login  In 03-logs/auth.log, which address outside 10.0.0.x
+                  logged in successfully?
+19 Processes      A service called syncd has a token on its command line.
+                  ps shows it.
+20 Cron           Which script does /etc/crontabs/root run every minute?
+21 Listening      Which TCP port is something listening on? netstat -tln
+22 Hex            missions/22-hex/message.hex: xxd -r -p turns hex back.
+23 ROT13          missions/23-rot13/note.txt: tr can rotate letters back.
+24 Weak password  missions/24-hash: which word in wordlist.txt has the
+                  SHA-256 in hash.txt?
+25 Strings        missions/25-strings/firmware.bin: strings finds the text.
+
+Commands to know: ls, cd, pwd, cat, less, grep, find, chmod, sha256sum,
+base64, sort, uniq, cut, head, tail, wc, ps, id, whoami, diff, tar,
+awk, tr, xxd, strings, netstat. man is not
+installed, but most commands print help with --help.

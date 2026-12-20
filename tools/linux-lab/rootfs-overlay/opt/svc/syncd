@@ -1,0 +1,3 @@
+#!/bin/sh
+# A long-running service. Its token is on its command line.
+while :; do sleep 3600; done

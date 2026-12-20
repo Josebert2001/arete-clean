@@ -1,0 +1,3 @@
+#!/bin/sh
+# Checks the network. Installed setuid by mistake.
+echo "network ok"

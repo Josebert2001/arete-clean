@@ -417,6 +417,30 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'class_material_reports' },
     ],
   },
+  {
+    file: '20261216000000_tutorial_classes.sql', risk: 'feature',
+    what: 'Tutorial classes: join codes, class tasks and the tutor\'s live board',
+    missing: 'Classroom and Run a Class say classes are not set up; room pages show no class banner.',
+    checks: [
+      { kind: 'relation', name: 'public.tutorial_classes' },
+      { kind: 'relation', name: 'public.class_events' },
+      { kind: 'function', name: 'tutor_class_board' },
+      { kind: 'function', name: 'student_report_class_event' },
+    ],
+  },
+  {
+    file: '20261218000000_class_tutors.sql', risk: 'feature',
+    what: 'Class tutors: people an admin approves to run tutorial classes without being staff',
+    missing: 'Only lecturers and admins can run classes; the Class tutors panel asks for this file.',
+    checks: [
+      { kind: 'relation', name: 'public.class_tutors' },
+      { kind: 'policy', table: 'public.class_tutors', name: 'class_tutors_read_own' },
+      { kind: 'function', name: 'admin_set_class_tutor' },
+      { kind: 'function', name: 'admin_list_class_tutors' },
+      { kind: 'source', name: 'can_run_classes', snippet: 'OR EXISTS (SELECT 1 FROM class_tutors WHERE user_id = auth.uid())' },
+      { kind: 'source', name: 'assert_class_tutor', snippet: 'NOT public.can_run_classes() OR NOT EXISTS' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */
