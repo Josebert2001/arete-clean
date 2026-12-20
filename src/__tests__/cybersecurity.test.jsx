@@ -20,13 +20,14 @@ describe('public cybersecurity entry', () => {
     fireEvent.click(check);
     expect(screen.getByRole('status')).toHaveTextContent('Good call');
     expect(screen.getByRole('link', { name: /Start learning/ })).toHaveAttribute('href', '/signin?learn=cybersecurity');
-    expect(screen.getByRole('link', { name: /Discuss a team pilot/ })).toHaveAttribute('href', expect.stringContaining('mailto:'));
+    // Areté makes no offer to organizations: services belong to the separate security brand.
+    expect(screen.queryByText(/training pilot/i)).not.toBeInTheDocument();
   });
 
-  it('renders a readable sample, honest team availability, and working destinations without browser state', () => {
+  it('renders a readable sample and working destinations without browser state', () => {
     const html = renderToStaticMarkup(<CybersecurityLanding />);
     expect(html).toContain('Reveal the reasoning');
-    expect(html).toContain('not included in the current learner plan');
+    expect(html).not.toMatch(/pilot|for educators and organizations/i);
     expect(html).toContain('href="/signin?learn=cybersecurity"');
     expect(html).toContain('href="/courses"');
     // The prerendered page is what address harvesters read.

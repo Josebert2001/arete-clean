@@ -66,9 +66,12 @@ describe('PWAUpdatePrompt', () => {
     state.reload = null;
   });
 
-  it('still tells the student once that the app works offline', () => {
+  it('still tells the student once that the app works offline, after their first interaction', () => {
     state.offlineReady = true;
     render(<MemoryRouter><PWAUpdatePrompt /></MemoryRouter>);
+    // Not over the page a visitor has only just started reading.
+    expect(screen.queryByText(/ready to work offline/i)).not.toBeInTheDocument();
+    fireEvent.pointerDown(window);
     expect(screen.getByText(/ready to work offline/i)).toBeInTheDocument();
   });
 });

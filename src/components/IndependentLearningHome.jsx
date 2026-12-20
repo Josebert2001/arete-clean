@@ -27,7 +27,7 @@ export default function IndependentLearningHome({ profile, welcome = false }) {
         <section className="bg-paper border border-coffee-200 rounded-xl p-6"><Code2 size={21} className="text-moss mb-3" /><h2 className="font-display text-xl font-bold text-ink mb-2">Build your coding foundations</h2><p className="text-sm text-coffee-700 mb-4">Java, Python, and C tracks include examples, quizzes, and mini projects.</p><Link to="/lab" className="inline-flex items-center gap-2 text-sm font-semibold text-ink underline underline-offset-4">Explore Code Lab <ArrowRight size={14} /></Link></section>
         <section className="bg-paper border border-coffee-200 rounded-xl p-6"><User size={21} className="text-rust mb-3" /><h2 className="font-display text-xl font-bold text-ink mb-2">Make this your learning space</h2><p className="text-sm text-coffee-700 mb-4">Change your details or switch to a UniUyo curriculum whenever it suits you.</p><Link to="/profile" className="inline-flex items-center gap-2 text-sm font-semibold text-ink underline underline-offset-4">Profile settings <ArrowRight size={14} /></Link></section>
       </div>
-      <Link to="/cybersecurity" className="inline-block mt-8 text-sm text-coffee-700 underline underline-offset-4">About cybersecurity learning and team pilots</Link>
+      <Link to="/cybersecurity" className="inline-block mt-8 text-sm text-coffee-700 underline underline-offset-4">About cybersecurity learning on Areté</Link>
     </div>
   );
 }
