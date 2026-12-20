@@ -22,9 +22,9 @@ export default function Footer({ LinkAs = Link }) {
           </div>
 
           <div>
-            <h4 className="font-display font-bold text-ink mb-3">What's inside</h4>
+            <h2 className="font-display text-base font-bold text-ink mb-3">What's inside</h2>
             <ul className="space-y-2 text-sm text-coffee-700">
-              <li><AnyLink as={LinkAs} to="/cybersecurity" className="underline underline-offset-4 hover:text-ink">Cybersecurity learning · Team pilot inquiries</AnyLink></li>
+              <li><AnyLink as={LinkAs} to="/cybersecurity" className="underline underline-offset-4 hover:text-ink">Cybersecurity learning</AnyLink></li>
               <li>Foundation courses + Cybersecurity &amp; Data Science · 100L to 400L</li>
               <li>Java · Python · C interactive tracks</li>
               <li>{totalModules} modules · quizzes · playgrounds</li>
@@ -33,7 +33,7 @@ export default function Footer({ LinkAs = Link }) {
           </div>
 
           <div>
-            <h4 className="font-display font-bold text-ink mb-3">Built by</h4>
+            <h2 className="font-display text-base font-bold text-ink mb-3">Built by</h2>
             <div className="space-y-3 text-sm text-coffee-700 leading-relaxed">
               <p>
                 <span className="font-medium text-ink">Josebert</span><br/>
