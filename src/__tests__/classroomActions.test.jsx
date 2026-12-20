@@ -40,7 +40,7 @@ const callsTo = (name) => mocks.calls.filter((call) => call.name === name);
 beforeEach(() => {
   mocks.calls.length = 0;
   mocks.replies = {};
-  mocks.lecturer = { status: 'ready', isLecturer: true };
+  mocks.lecturer = { status: 'ready', isLecturer: true, canRunClasses: true };
   resetClassroomCache();
 });
 
@@ -236,7 +236,7 @@ describe('tutor: board refresh', () => {
 describe('student: join and leave', () => {
   const show = () => render(<MemoryRouter><Classroom /></MemoryRouter>);
 
-  beforeEach(() => { mocks.lecturer = { status: 'ready', isLecturer: false }; });
+  beforeEach(() => { mocks.lecturer = { status: 'ready', isLecturer: false, canRunClasses: false }; });
 
   it('tidies a typed code before sending it, then lists the class it joined', async () => {
     let joined = false;

@@ -204,6 +204,30 @@ describe('LinuxLab page', () => {
     expect(screen.getByText('0 of 25 solved')).toBeInTheDocument();
   });
 
+  it('says Start costs no data once every lab file is cached', async () => {
+    const cached = new Set();
+    vi.stubGlobal('caches', { match: async (url) => (cached.has(url) ? {} : undefined) });
+    try {
+      const first = renderPage();
+      await waitFor(() => expect(screen.getByText(/about 5 MB/)).toBeInTheDocument());
+      first.unmount();
+
+      // One file short is not saved: Start would still download it.
+      const { LINUX_LAB_FILES } = await import('../utils/linuxLabCache');
+      LINUX_LAB_FILES.slice(1).forEach((u) => cached.add(u));
+      const second = renderPage();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.queryByText(/Saved on this device/)).not.toBeInTheDocument();
+      second.unmount();
+
+      cached.add(LINUX_LAB_FILES[0]);
+      renderPage();
+      expect(await screen.findByText(/Saved on this device: starting uses no data/)).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('marks a mission solved on the right answer and says so on a wrong one', async () => {
     renderPage();
     const input = screen.getByLabelText('Answer for mission 3');

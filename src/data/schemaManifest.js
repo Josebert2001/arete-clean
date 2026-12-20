@@ -428,6 +428,19 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'student_report_class_event' },
     ],
   },
+  {
+    file: '20261218000000_class_tutors.sql', risk: 'feature',
+    what: 'Class tutors: people an admin approves to run tutorial classes without being staff',
+    missing: 'Only lecturers and admins can run classes; the Class tutors panel asks for this file.',
+    checks: [
+      { kind: 'relation', name: 'public.class_tutors' },
+      { kind: 'policy', table: 'public.class_tutors', name: 'class_tutors_read_own' },
+      { kind: 'function', name: 'admin_set_class_tutor' },
+      { kind: 'function', name: 'admin_list_class_tutors' },
+      { kind: 'source', name: 'can_run_classes', snippet: 'OR EXISTS (SELECT 1 FROM class_tutors WHERE user_id = auth.uid())' },
+      { kind: 'source', name: 'assert_class_tutor', snippet: 'NOT public.can_run_classes() OR NOT EXISTS' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

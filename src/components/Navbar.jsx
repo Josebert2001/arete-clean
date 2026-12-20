@@ -128,7 +128,7 @@ export default function Navbar() {
   // lecturer data.
   const { user, profile } = useAuth();
   const independent = profile?.learning_mode === 'independent';
-  const { isLecturer, role, repScope, aideScope } = useLecturer();
+  const { isLecturer, isClassTutor, role, repScope, aideScope } = useLecturer();
   const aideQueue = useAideQueue(Boolean(aideScope?.active) && !isLecturer);
   const aideTodo = (aideQueue?.waiting ?? 0) + (aideQueue?.reported ?? 0);
   const plan = usePlan();
@@ -191,10 +191,10 @@ export default function Navbar() {
     ...roleLinks,
     ...(user && !isLecturer && canSeeTimetable(profile) ? [{ to: '/timetable', label: 'Timetable' }] : []),
     ...(user && !isLecturer && canSeeSiwes(profile) ? [{ to: '/siwes', label: 'SIWES Checklist' }] : []),
-    // Tutorial classes: students join with a code, lecturers and admins run them.
-    ...(user ? [isLecturer
-      ? { to: '/classroom/teach', label: 'Run a Class' }
-      : { to: '/classroom', label: 'Classroom' }] : []),
+    // Tutorial classes: students join with a code, lecturers and admins run
+    // them. An approved class tutor is still a student, so gets both.
+    ...(user && !isLecturer ? [{ to: '/classroom', label: 'Classroom' }] : []),
+    ...(user && (isLecturer || isClassTutor) ? [{ to: '/classroom/teach', label: 'Run a Class' }] : []),
     ...(user ? [{ to: '/planner', label: 'Study Planner' }] : []),
     ...(!independent ? [{ to: '/campus-map', label: 'Campus Places' }] : []),
     // Careers sits here, not in the main row, while career saving is switched
