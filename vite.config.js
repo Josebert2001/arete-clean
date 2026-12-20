@@ -49,6 +49,13 @@ export default defineConfig({
           'assets/modules-*.js', 'assets/pythonModules-*.js', 'assets/cModules-*.js', 'assets/securityModules-*.js',
           'assets/katex-*.js',
           'assets/*.explained-*.js',
+          // Staff-only screens (admin, lecturers, course reps, academic aides):
+          // ~115 kB raw / ~33 kB gzipped that every student's phone downloaded
+          // on install and never opened. They need the network to do anything,
+          // and the /assets rule caches each one the first time it is opened.
+          'assets/Admin-*.js', 'assets/TeachSession-*.js', 'assets/Register-*.js',
+          'assets/CourseRep-*.js', 'assets/AcademicAide-*.js', 'assets/Invitations-*.js',
+          'assets/ClassNoteReview-*.js',
         ],
         /*
          * Precache the shell, not the syllabus. Every build artefact under this
