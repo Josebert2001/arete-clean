@@ -14,6 +14,7 @@ import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, den
 import { captureApiError } from './_lib/sentry.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { denyIfOverDailyQuota } from './_lib/plan.js';
+import { spendAiBudget, sendAiBudgetSpent } from './_lib/budget.js';
 import { buildModelChain, hasAnyProvider, generateTextWithFallback } from './_lib/model.js';
 
 // Exported so scripts/pregenerate-simplify.mjs rewrites with the exact prompt
@@ -101,8 +102,8 @@ export default async function handler(req, res) {
     message: 'You have used your Simplify allowance for now. Please wait a few minutes and try again.',
   })) return;
 
-  // Free-tier daily allowance — lifted by Premium, inert until billing is on.
-  // See api/_lib/plan.js.
+  // Per-student daily allowance: the plan's once billing is on, a fair-use cap
+  // before that. See api/_lib/plan.js.
   if (await denyIfOverDailyQuota(req, res, student, 'simplify')) return;
 
   // Light tier (flash-lite) — cheaper and faster. This endpoint briefly moved
@@ -131,6 +132,10 @@ export default async function handler(req, res) {
   const courseCode = typeof context?.courseCode === 'string' ? context.courseCode.slice(0, 40) : '';
   const topicTitle = typeof context?.topicTitle === 'string' ? context.topicTitle.slice(0, 120) : '';
   const setting = [courseCode, topicTitle].filter(Boolean).join(' — ');
+
+  // Charged last, so a refused or invalid request never uses the shared limit.
+  const budget = await spendAiBudget();
+  if (!budget.allowed) return sendAiBudgetSpent(req, res, 'simplify');
 
   try {
     const outcome = await generateTextWithFallback({

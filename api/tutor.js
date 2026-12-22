@@ -20,6 +20,7 @@ import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, den
 import { captureApiError } from './_lib/sentry.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { denyIfOverDailyQuota } from './_lib/plan.js';
+import { spendAiBudget, sendAiBudgetSpent } from './_lib/budget.js';
 import { getCourseIndexForDepartment, MODULE_INDEX } from './_lib/courseData.js';
 import { buildTutorTools } from './_lib/tutorTools.js';
 import { buildModelChain, hasAnyProvider, streamTextWithFallback } from './_lib/model.js';
@@ -296,8 +297,8 @@ export default async function handler(req, res) {
     message: 'You have used your tutor allowance for now. Please wait a few minutes and try again.',
   })) return;
 
-  // Free-tier daily allowance — lifted by Premium, inert until billing is on.
-  // See api/_lib/plan.js.
+  // Per-student daily allowance: the plan's once billing is on, a fair-use cap
+  // before that. See api/_lib/plan.js.
   if (await denyIfOverDailyQuota(req, res, student, 'tutor')) return;
 
   if (!hasAnyProvider()) {
@@ -332,7 +333,10 @@ export default async function handler(req, res) {
   // model; bare greetings and acknowledgements use the fast light tier. Both are
   // Gemini (see buildModelChain); Groq/OpenRouter remain as automatic fallback.
   const tier = classifyTaskTier(messages);
-  const chain = buildModelChain(tier);
+  // Charged last, so a refused or invalid request never uses the shared limit.
+  const budget = await spendAiBudget();
+  if (!budget.allowed) return sendAiBudgetSpent(req, res, 'tutor');
+  const chain = buildModelChain(budget.economy ? 'light' : tier);
 
   try {
     // `student` is guaranteed by the auth gate above. A profile lookup failure

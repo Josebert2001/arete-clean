@@ -6,6 +6,7 @@ import { useLecturer } from '../components/useLecturer';
 import { getDepartment } from '../data/departments';
 import NewOfferingForm from '../components/NewOfferingForm';
 import SchemaHealth from '../components/SchemaHealth';
+import CapacityPanel from '../components/CapacityPanel';
 import ClassNoteReview from '../components/ClassNoteReview';
 import { rpcAction } from '../utils/rpcAction';
 import { FEATURE_LABELS, formatNaira } from '../data/plans';
@@ -112,6 +113,7 @@ export default function Admin() {
       {staffError && <Alert>{staffError}</Alert>}
 
       <SchemaHealth />
+      <CapacityPanel />
       <StaffPanel staff={staff} reps={reps} aides={aidesReady ? aides : null} tutors={tutorsReady ? tutors : null} onChange={changed} />
       <RepsPanel reps={reps} onChange={changed} />
       <AidesPanel aides={aides} ready={aidesReady} onChange={changed} />
@@ -193,7 +195,7 @@ function BillingSummary() {
           </tr>)}</tbody>
         </table>
         <h3 className="mt-5 font-medium text-ink">Students who used each tool today</h3>
-        <p className="mt-1 text-xs text-coffee-600">Counted per open 24-hour window. These counters only run while payments are switched on.</p>
+        <p className="mt-1 text-xs text-coffee-600">Counted per open 24-hour window. While payments are off, all AI tools count together as AI requests.</p>
         <ul className="mt-2 text-sm text-coffee-700">
           {Object.entries(summary.usage.daily_students).map(([bucket, count]) =>
             <li key={bucket}>{FEATURE_LABELS[bucket.replace(/^daily:/, '')] ?? bucket}: {count}</li>)}

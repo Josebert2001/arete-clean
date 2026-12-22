@@ -8,6 +8,7 @@ import FloatingHelp from './components/FloatingHelp';
 import FeedbackPrompt from './components/FeedbackPrompt';
 import PWAUpdatePrompt from './components/PWAUpdatePrompt';
 import UpgradeToast from './components/UpgradeToast';
+import AccountOfflineNotice from './components/AccountOfflineNotice';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { StudyDaysProvider, useStudyDays } from './context/StudyDaysContext';
@@ -269,6 +270,7 @@ export default function App() {
       <LastLocationTracker />
       <AuthStateWatcher />
       <Navbar />
+      <AccountOfflineNotice />
       <main id="main" className="flex-1 relative z-10">
         <ErrorBoundary locationKey={locationKey}>
         <Suspense fallback={<RouteLoading />}>

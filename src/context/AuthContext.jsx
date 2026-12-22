@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { supabase, isConfigured } from '../lib/supabase';
+import { supabase, isConfigured, storedUser, userDuringOutage } from '../lib/supabase';
 import { signInEntryQuery } from '../utils/learningEntry';
 import {
   BASE_PROFILE_COLUMNS, PROFILE_COLUMNS, LEARNING_MODE_COLUMN, isMissingColumnError,
@@ -18,6 +18,7 @@ const AuthContext = createContext({
   profileComplete: false,
   learningModeAvailable: true,
   authEnabled: false,
+  accountOffline: false,
   signInWithEmail: async () => {},
   signInWithGoogle: async () => {},
   signOut: async () => {},
@@ -45,6 +46,8 @@ function cacheProfile(userId, profile) {
   } catch { /* private mode — skip cache */ }
 }
 
+const OUTAGE_PATIENCE_MS = 4000;
+
 export function AuthProvider({ children }) {
   const [user, setUser]                   = useState(null);
   const [profile, setProfile]             = useState(null);
@@ -60,6 +63,11 @@ export function AuthProvider({ children }) {
   // event so a re-announcement of the same student is ignored — see the
   // applySession comment below.
   const appliedUserId = useRef(null);
+  // True while the app shows a student whose session could not be refreshed
+  // because the account server is unreachable. Mirrored in a ref for the auth
+  // listener, which is created once.
+  const [accountOffline, setAccountOffline] = useState(false);
+  const offlineRef = useRef(false);
 
   const loadProfile = useCallback(async (u) => {
     if (!u || !supabase) { setProfile(null); setProfileLoading(false); return; }
@@ -119,13 +127,49 @@ export function AuthProvider({ children }) {
       return true;
     };
 
-    supabase.auth.getSession().then(({ data }) => {
-      applySession(data.session?.user ?? null);
+    const setOffline = (value) => { offlineRef.current = value; setAccountOffline(value); };
+
+    // Notes and practice ship with the app, so an unreachable account server must
+    // not stop a student reading. The profile is not fetched: without a token the
+    // database would answer "no row", which reads as a student who never finished
+    // signing up. For the same reason this needs the cached profile.
+    const showDuringOutage = (kept) => {
+      const cached = kept && readCachedProfile(kept.id);
+      if (!cached || appliedUserId.current !== null) return;
+      appliedUserId.current = kept.id;
+      setOffline(true);
+      setUser(kept);
+      setProfile(cached);
+      setAuthLoading(false);
+    };
+    // Back online, or signed out for good: start again from this session.
+    const leaveOutage = (u) => {
+      setOffline(false);
+      appliedUserId.current = null;
+      setUser(null);
+      if (u) applySession(u); else setProfile(null);
+    };
+
+    // supabase-js retries a failed refresh for about 25 seconds before it gives
+    // up. Nobody should watch a blank page that long.
+    const patience = setTimeout(() => showDuringOutage(storedUser()), OUTAGE_PATIENCE_MS);
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      clearTimeout(patience);
+      const u = data.session?.user ?? null;
+      const kept = u ? null : userDuringOutage(error);
+      if (kept) showDuringOutage(kept);
+      else if (offlineRef.current) leaveOutage(u);
+      else applySession(u);
       setAuthLoading(false);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user ?? null;
+      // A failed refresh is announced as an empty INITIAL_SESSION, the same as
+      // being signed out. getSession() above has the error and decides.
+      if (event === 'INITIAL_SESSION' && !u) return;
+      if (offlineRef.current) { leaveOutage(u); return; }
       const changed = applySession(u);
       // Mark a genuine sign-in (not a session restore on reload, which fires
       // INITIAL_SESSION) so AuthStateWatcher can resume the user one time.
@@ -135,7 +179,7 @@ export function AuthProvider({ children }) {
       }
     });
 
-    return () => sub.subscription.unsubscribe();
+    return () => { clearTimeout(patience); sub.subscription.unsubscribe(); };
   }, [loadProfile]);
 
   // Passwordless sign-in via a magic link emailed to the student. Supabase's
@@ -165,7 +209,12 @@ export function AuthProvider({ children }) {
       options: { redirectTo: `${window.location.origin}/signin${signInEntryQuery(securityEntry)}` },
     });
 
-  const signOut = () => supabase.auth.signOut();
+  // Signing out everywhere needs the server. If that fails, still sign out of
+  // this device, so a shared phone is never stuck on someone's account.
+  const signOut = async () => {
+    const result = await supabase.auth.signOut();
+    return result?.error ? supabase.auth.signOut({ scope: 'local' }) : result;
+  };
 
   const refreshProfile = () => loadProfile(user);
 
@@ -178,6 +227,7 @@ export function AuthProvider({ children }) {
       profileComplete: !!profile,
       learningModeAvailable,
       authEnabled: isConfigured,
+      accountOffline,
       signInWithEmail,
       signInWithGoogle,
       signOut,

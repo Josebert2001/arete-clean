@@ -17,7 +17,7 @@ Every external service this project calls. Check here before adding any new API 
 
 ## Groq (AI Tutor fallback + Code Explainer + Explain-this + Simplify)
 
-- **What it does:** LLM inference via `openai/gpt-oss-120b` (tutor conversations — now the *fallback* tier behind Gemini, see chain above; plus one-shot code explanations and plain-English lecture-note rewrites) and `groq/compound-mini` (web-search-backed "Explain-this" over a highlighted passage)
+- **What it does:** LLM inference via `openai/gpt-oss-120b` (tutor conversations — now the *fallback* tier behind Gemini, see chain above; plus one-shot code explanations and plain-English lecture-note rewrites); Explain-this also runs on the shared chain since `groq/compound-mini` was shut down on 21 September 2026
 - **When to use:** User asks AI Tutor (`/tutor`), Code Explainer (`/explainer`), Explain-this (`api/research.js`), or Simplify-this (`api/simplify.js`, buttons in lecture notes) features; adding new AI-driven endpoints. The tutor calls Groq **through the model chain**, not directly.
 - **How to call it:**
   ```js
@@ -34,13 +34,8 @@ Every external service this project calls. Check here before adding any new API 
   // tutor.js pumps result.textStream manually (to append an error sentinel);
   // for simple cases result.toDataStreamResponse() also works.
   ```
-  ```js
-  // api/research.js pattern (web search, non-streaming — compound-mini)
-  const result = await generateText({ model: groq('groq/compound-mini'), system, prompt });
-  // cited URLs come back on result.sources
-  ```
-- **What NOT to do:** Never call Groq directly from the browser; never expose `GROQ_API_KEY` in `VITE_*` env vars; don't use a different model without confirming it's available on the free Groq plan; don't attach custom AI SDK `tools` to `groq/compound-mini` — it runs its own tools server-side
-- **Rate limits:** In-memory IP rate limiting applied in each API function — tutor: 8 req/10min/IP; explainer: 8 req/10min/IP; research: 4 req/10min/IP (signed-in only); simplify: 8 req/10min/IP (results cached client-side in localStorage keyed by content hash, so repeat views cost nothing). compound-mini itself: 200 RPM, 8K max output
+- **What NOT to do:** Never call Groq directly from the browser; never expose `GROQ_API_KEY` in `VITE_*` env vars; don't use a different model without confirming it's available on the free Groq plan
+- **Rate limits:** In-memory IP rate limiting applied in each API function — tutor: 8 req/10min/IP; explainer: 8 req/10min/IP; research: 4 req/10min/IP (signed-in only); simplify: 8 req/10min/IP (results cached client-side in localStorage keyed by content hash, so repeat views cost nothing).
 
 ---
 

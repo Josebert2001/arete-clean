@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
-import { Sparkles, X, ExternalLink, Globe } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useApiAvailability } from '../utils/apiClient';
 import { explainSelection } from '../utils/researchSelection';
@@ -9,8 +9,8 @@ const MIN_CHARS = 15;   // ignore stray clicks / single-word taps
 const CARD_WIDTH = 420;
 
 // Wraps a block of readable content. When a signed-in student highlights a
-// passage, a floating "Explain this" button appears; clicking it researches the
-// passage online and expands a plain-language explanation inline, just below the
+// passage, a floating "Explain this" button appears; clicking it asks the
+// AI for a plain-language explanation of it and shows that inline, just below the
 // selection. Falls back to rendering children untouched when the feature is
 // unavailable or the student isn't signed in.
 export default function ExplainSelection({ context, children }) {
@@ -21,7 +21,7 @@ export default function ExplainSelection({ context, children }) {
   const wrapRef = useRef(null);
   const abortRef = useRef(null);
   const [button, setButton] = useState(null); // { top, left, text }
-  const [panel, setPanel] = useState(null);    // { top, left, status, explanation, sources, error }
+  const [panel, setPanel] = useState(null);    // { top, left, status, explanation, error }
 
   // Where to anchor an overlay, in coordinates relative to the wrapper's box.
   const anchorFor = useCallback((rect) => {
@@ -88,7 +88,6 @@ export default function ExplainSelection({ context, children }) {
       left,
       status: 'done',
       explanation: data.explanation || '',
-      sources: Array.isArray(data.sources) ? data.sources : [],
     });
   };
 
@@ -110,7 +109,7 @@ export default function ExplainSelection({ context, children }) {
           onClick={runLookup}
           style={{ top: button.top, left: button.left }}
           className="absolute z-20 inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-xs font-medium text-cream shadow-lg ring-1 ring-ink/10 transition-transform hover:scale-[1.03]"
-          aria-label="Explain the selected text with web research"
+          aria-label="Explain the selected text"
         >
           <Sparkles size={13} className="text-ember-400" />
           Explain this
@@ -142,8 +141,8 @@ export default function ExplainSelection({ context, children }) {
           <div className="max-h-[60vh] overflow-y-auto px-4 py-3.5">
             {panel.status === 'loading' && (
               <div className="flex items-center gap-2.5 py-2 text-sm text-coffee-500">
-                <Globe size={15} className="animate-pulse text-coffee-400" />
-                <span className="italic">Searching the web…</span>
+                <Sparkles size={15} className="animate-pulse text-coffee-400" />
+                <span className="italic">Reading the passage…</span>
                 <span className="flex gap-1">
                   <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-coffee-400" style={{ animationDelay: '0ms' }} />
                   <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-coffee-400" style={{ animationDelay: '150ms' }} />
@@ -161,29 +160,6 @@ export default function ExplainSelection({ context, children }) {
             {panel.status === 'done' && (
               <div className="text-sm text-ink">
                 <RichText text={panel.explanation} />
-
-                {panel.sources.length > 0 && (
-                  <div className="mt-4 border-t border-coffee-100 pt-3">
-                    <p className="mb-2 text-xs font-mono font-bold uppercase tracking-wider text-coffee-500">
-                      Sources
-                    </p>
-                    <ul className="space-y-1.5">
-                      {panel.sources.map((s, i) => (
-                        <li key={i} className="flex gap-2 text-xs">
-                          <ExternalLink size={12} className="mt-0.5 shrink-0 text-coffee-400" />
-                          <a
-                            href={s.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-coffee-700 underline decoration-coffee-300 underline-offset-2 hover:text-ink"
-                          >
-                            {s.title}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
               </div>
             )}
           </div>
