@@ -6,6 +6,7 @@ import { useLecturer } from '../components/useLecturer';
 import { getDepartment } from '../data/departments';
 import NewOfferingForm from '../components/NewOfferingForm';
 import SchemaHealth from '../components/SchemaHealth';
+import RegNumbers from '../components/RegNumbers';
 import ClassNoteReview from '../components/ClassNoteReview';
 import { rpcAction } from '../utils/rpcAction';
 import { FEATURE_LABELS, formatNaira } from '../data/plans';
@@ -119,6 +120,7 @@ export default function Admin() {
       <OfferingsPanel staff={staff} version={version} />
       <RemovalRequests version={version} onChange={changed} />
       <InviteLog version={version} onChange={changed} />
+      <RegNumbers />
       <AttendanceChanges />
       <ReportedMaterials />
       <ClassNoteReview asAdmin />
