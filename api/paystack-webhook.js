@@ -82,14 +82,28 @@ export default async function handler(req, res) {
   }
 
   const event = parsedBodyOf(raw);
-  const refund = event?.event === 'refund.processed';
-  const reference = refund
+  // A dispute (chargeback) settled for the student gives the money back, like a refund.
+  const dispute = typeof event?.event === 'string' && event.event.startsWith('charge.dispute.');
+  const disputeLost = event?.event === 'charge.dispute.resolve' && event?.data?.resolution === 'merchant-accepted';
+  const refund = event?.event === 'refund.processed' || disputeLost;
+  const reference = refund || dispute
     ? (event?.data?.transaction_reference ?? event?.data?.transaction?.reference ?? event?.data?.reference)
     : event?.data?.reference;
 
   // Acknowledge everything we do not act on, or Paystack keeps retrying it.
-  if ((event?.event !== 'charge.success' && !refund) || typeof reference !== 'string' || !REFERENCE_PATTERN.test(reference)) {
+  if ((event?.event !== 'charge.success' && !refund && !dispute) || typeof reference !== 'string' || !REFERENCE_PATTERN.test(reference)) {
     return res.status(200).json({ received: true, ignored: true });
+  }
+
+  // Opened, or closed in our favour: nothing to change, but a person should
+  // look, because Paystack gives only hours to answer an open one.
+  if (dispute && !disputeLost) {
+    if (event.event === 'charge.dispute.create') {
+      const err = new Error('billing: a payment was disputed; answer it in the Paystack dashboard');
+      console.error(err.message, { reference });
+      await captureApiError(err, { route: 'billing-dispute', reference });
+    }
+    return res.status(200).json({ received: true, status: 'noted' });
   }
 
   try {

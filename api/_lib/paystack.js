@@ -22,8 +22,15 @@ function secretKey() {
   return process.env.PAYSTACK_SECRET_KEY || '';
 }
 
+// Paystack's test cards "pay" without any money moving, so on the live site a
+// test key would hand out Premium free. There it counts as billing off. Test
+// keys work on preview deployments and with `vercel dev`.
+function testKeyOnLiveSite() {
+  return process.env.VERCEL_ENV === 'production' && !secretKey().startsWith('sk_live_');
+}
+
 export function paystackConfigured() {
-  return Boolean(secretKey());
+  return Boolean(secretKey()) && !testKeyOnLiveSite();
 }
 
 async function paystackFetch(path, { method = 'GET', body } = {}) {
@@ -86,6 +93,8 @@ export async function verifyTransaction(reference) {
     amountKobo: Number(data?.amount),
     currency: String(data?.currency || ''),
     transactionId: data?.id != null ? String(data.id) : null,
+    // True for a payment made with a test card: no money moved.
+    test: data?.domain === 'test',
   };
 }
 

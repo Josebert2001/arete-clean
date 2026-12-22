@@ -24,7 +24,7 @@ vi.mock('../../api/_lib/sentry.js', () => ({ captureApiError: mocks.capture }));
 import { isValidWebhookSignature, verifyTransaction } from '../../api/_lib/paystack.js';
 import { settlePayment, revokePayment, createCheckout, newReference, REFERENCE_PATTERN } from '../../api/_lib/billing.js';
 import { PREMIUM_DAILY_LIMITS } from '../data/plans';
-import { denyIfOverDailyQuota, getPlan, quotaMessage, fairUseMessage } from '../../api/_lib/plan.js';
+import { billingEnabled, denyIfOverDailyQuota, getPlan, quotaMessage, fairUseMessage } from '../../api/_lib/plan.js';
 import billingHandler from '../../api/billing.js';
 import webhookHandler from '../../api/paystack-webhook.js';
 
@@ -86,6 +86,7 @@ afterEach(() => {
   vi.clearAllMocks();
   delete process.env.PAYSTACK_SECRET_KEY;
   delete process.env.PAYSTACK_CALLBACK_URL;
+  vi.unstubAllEnvs();
   mocks.serviceClient = null;
 });
 
@@ -104,7 +105,7 @@ describe('paystack adapter', () => {
   it('normalises a verify response and sends the secret key', async () => {
     fetch.mockResolvedValueOnce(paystackOk({ status: 'success', reference: REF, amount: 250000, currency: 'NGN', id: 99 }));
     const tx = await verifyTransaction(REF);
-    expect(tx).toEqual({ status: 'success', reference: REF, amountKobo: 250000, currency: 'NGN', transactionId: '99' });
+    expect(tx).toEqual({ status: 'success', reference: REF, amountKobo: 250000, currency: 'NGN', transactionId: '99', test: false });
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe(`https://api.paystack.co/transaction/verify/${REF}`);
     expect(init.headers.Authorization).toBe(`Bearer ${SECRET}`);
@@ -203,6 +204,27 @@ describe('settlePayment', () => {
     mocks.serviceClient = serviceDb({ billing_payments: [{ data: pending, error: null }] });
     fetch.mockResolvedValueOnce(paystackOk({ status: 'ongoing', reference: REF }));
     expect(await settlePayment(REF)).toEqual({ status: 'pending' });
+  });
+});
+
+describe('test payments', () => {
+  it('counts a test key as billing off on the live site only', () => {
+    expect(billingEnabled()).toBe(true); // local and previews
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    expect(billingEnabled()).toBe(true);
+    vi.stubEnv('VERCEL_ENV', 'production');
+    expect(billingEnabled()).toBe(false);
+    process.env.PAYSTACK_SECRET_KEY = 'sk_live_x';
+    expect(billingEnabled()).toBe(true);
+  });
+
+  it('grants nothing on the live site for a test-card payment', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    process.env.PAYSTACK_SECRET_KEY = 'sk_live_x';
+    mocks.serviceClient = serviceDb({ billing_payments: [{ data: { reference: REF, user_id: 'u1', amount_kobo: 250000, currency: 'NGN', status: 'pending' }, error: null }] });
+    fetch.mockResolvedValueOnce(paystackOk({ status: 'success', reference: REF, amount: 250000, currency: 'NGN', id: 7, domain: 'test' }));
+    expect(await settlePayment(REF)).toEqual({ status: 'mismatch' });
+    expect(mocks.serviceClient.rpc).not.toHaveBeenCalled();
   });
 });
 
@@ -329,6 +351,24 @@ describe('api/paystack-webhook', () => {
     expect(res.body.status).toBe('not_reversed');
     expect(mocks.serviceClient.rpc).not.toHaveBeenCalled();
     expect(mocks.capture).toHaveBeenCalled();
+  });
+
+  it('takes back the pass when a dispute was accepted and Paystack confirms the reversal', async () => {
+    mocks.serviceClient = serviceDb({ billing_payments: [{ data: { reference: REF }, error: null }] }, { data: 'revoked', error: null });
+    fetch.mockResolvedValueOnce(paystackOk({ status: 'reversed', reference: REF }));
+    const res = await call({ event: 'charge.dispute.resolve', data: { resolution: 'merchant-accepted', transaction: { reference: REF } } });
+    expect(res.body.status).toBe('revoked');
+  });
+
+  it.each([
+    ['charge.dispute.create', {}, 1],
+    ['charge.dispute.remind', {}, 0],
+    ['charge.dispute.resolve', { resolution: 'declined' }, 0],
+  ])('changes nothing on %s, and alerts a person when one opens', async (name, extra, alerts) => {
+    const res = await call({ event: name, data: { ...extra, transaction: { reference: REF } } });
+    expect(res.body.status).toBe('noted');
+    expect(mocks.capture).toHaveBeenCalledTimes(alerts);
+    expect(mocks.serviceClient.rpc).not.toHaveBeenCalled();
   });
 
   it('rejects forged refunds', async () => {
@@ -472,11 +512,11 @@ describe('daily quota', () => {
     expect(res.body.error).toMatch(/5 free code explanations/);
   });
 
-  it('fails open when the plan cannot be read', async () => {
-    const student = { user: { id: 'u1' }, db: { from: () => query({ data: null, error: { message: 'relation does not exist' } }), rpc: vi.fn() } };
+  it('uses the Premium allowance, never the free one or none, when the plan cannot be read', async () => {
+    const student = { user: { id: 'u1' }, db: { from: () => query({ data: null, error: { message: 'relation does not exist' } }), rpc: vi.fn(async () => ({ data: [{ allowed: true, remaining: 1, reset_at: later() }], error: null })) } };
     expect((await getPlan(student)).unknown).toBe(true);
     expect(await denyIfOverDailyQuota({ headers: {} }, response(), student, 'tutor')).toBe(false);
-    expect(student.db.rpc).not.toHaveBeenCalled();
+    expect(student.db.rpc).toHaveBeenCalledWith('consume_rate_limit', { p_namespace: 'daily:tutor', p_limit: PREMIUM_DAILY_LIMITS.tutor, p_window_seconds: 86400 });
   });
 
   it('leaves unmetered features alone', async () => {

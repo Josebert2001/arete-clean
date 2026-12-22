@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 // Shared handle so the test can drive the mocked Supabase auth client: fire
 // arbitrary auth events and count how many times the profile row was fetched.
 const mocks = vi.hoisted(() => ({
-  state: { listener: null, profileSelects: 0, session: { user: { id: 'u1' } }, profileError: null, missingColumn: null },
+  state: { listener: null, profileSelects: 0, session: { user: { id: 'u1' } }, profileError: null, missingColumn: null, signOut: null },
 }));
 
 vi.mock('../lib/supabase', () => ({
@@ -13,6 +13,7 @@ vi.mock('../lib/supabase', () => ({
   getAccessToken: async () => null,
   supabase: {
     auth: {
+      signOut: (...args) => mocks.state.signOut(...args),
       getSession: async () => ({ data: { session: mocks.state.session } }),
       onAuthStateChange: (cb) => {
         mocks.state.listener = cb;
@@ -42,10 +43,11 @@ vi.mock('../lib/supabase', () => ({
 const renders = [];
 
 function Probe() {
-  const { user, profile, authLoading, profileLoading, learningModeAvailable } = useAuth();
+  const { user, profile, authLoading, profileLoading, learningModeAvailable, signOut } = useAuth();
   renders.push({ user, profile, authLoading, profileLoading });
   return (
     <div>
+      <button onClick={signOut}>Sign out</button>
       <span data-testid="mode">{learningModeAvailable ? 'available' : 'unavailable'}</span>
       <span data-testid="uid">{user?.id ?? 'none'}</span>
       <span data-testid="name">{profile?.full_name ?? 'none'}</span>
@@ -157,5 +159,28 @@ describe('AuthContext session handling', () => {
     await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('Ada'));
     expect(screen.getByTestId('mode')).toHaveTextContent('available');
     expect(mocks.state.profileSelects).toBe(1);
+  });
+});
+
+describe('signing out', () => {
+  const signOutWith = async (reply) => {
+    mocks.state.signOut = vi.fn(async () => reply);
+    renderProvider();
+    await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('Ada'));
+    sessionStorage.setItem('arete-tutor-chat-v1', '[]');
+    expect(localStorage.getItem('arete-profile-cache')).not.toBeNull();
+    await act(async () => { fireEvent.click(screen.getByText('Sign out')); });
+  };
+
+  it('signs out everywhere and clears what this device kept', async () => {
+    await signOutWith({ error: null });
+    expect(mocks.state.signOut.mock.calls).toEqual([[]]);
+    expect(localStorage.getItem('arete-profile-cache')).toBeNull();
+    expect(sessionStorage.getItem('arete-tutor-chat-v1')).toBeNull();
+  });
+
+  it('still removes the session from this device when the server is unreachable', async () => {
+    await signOutWith({ error: { message: 'offline' } });
+    expect(mocks.state.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
   });
 });
