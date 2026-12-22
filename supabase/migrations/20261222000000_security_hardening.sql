@@ -1,7 +1,7 @@
 -- Security hardening from the 22 December 2026 audit.
 -- Run manually in the Supabase SQL editor. Needs the files up to
 -- 20261203050000_academic_aides.sql; the two tutorial-class files can come
--- before or after it. Idempotent: safe to re-run. All or nothing: if an
+-- before or after it. All or nothing: if an
 -- earlier file is missing it stops with that file's name and changes nothing.
 -- Works with the frontend from before or after this change, in either order.
 --
@@ -15,6 +15,15 @@
 --   4. reset_student_device(): refuses a reg number shared by two accounts.
 --   5. Size limits on the text and JSON students write directly.
 --   6. Privileges and helper functions the app does not use are taken away.
+
+-- Not for re-running: 20261223000000_admin_second_step.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+             AND proname = 'is_admin' AND prosrc LIKE '%aal2%') THEN
+    RAISE EXCEPTION 'This file was replaced by 20261223000000_admin_second_step.sql. Nothing was changed.';
+  END IF;
+END $$;
 
 -- check_in() below hashes device IDs. On a database whose stored IDs were never
 -- hashed that would turn every student away, so stop before touching anything.

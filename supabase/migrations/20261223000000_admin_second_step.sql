@@ -24,8 +24,7 @@
 --
 -- TO TURN THE SECOND STEP OFF: see docs/admin-second-step.md.
 --
--- Needs 20260923050000, 20260924000000 and 20261110000000. If you ever re-run
--- 20261110000000 or 20261222000000, run this one again after it.
+-- Needs every earlier file up to 20261222000000_security_hardening.sql.
 
 BEGIN;
 
