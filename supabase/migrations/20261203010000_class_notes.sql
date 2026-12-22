@@ -29,6 +29,14 @@
 -- WRITES: only through the admin functions below. `authenticated` gets no
 -- table grant at all; students read the view.
 
+-- Not for re-running: 20261203050000_academic_aides.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regclass('public.academic_aides') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261203050000_academic_aides.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS public.class_notes (
   id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   material_id  UUID        NOT NULL UNIQUE REFERENCES public.course_materials(id) ON DELETE CASCADE,

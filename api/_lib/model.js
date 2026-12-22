@@ -1,147 +1,71 @@
 // ============================================================================
-//  Arete — multi-provider model chain with automatic fallback
+//  Arete — model chain with automatic fallback, Groq only
 //  Shared by the AI endpoints so provider selection lives in ONE place.
 //
-//  Order (strong tier, which the agentic tutor needs for tool calling; the
-//  light tier is the same list minus step 1 — see buildModelChain):
-//    1. Gemini strong (GEMINI_STRONG_MODEL) — leads only when tier is 'strong'.
-//    2. Gemini flash-lite (GEMINI_LIGHT_MODEL) — leads the light tier and is the
-//       second Gemini step of BOTH tiers. On Google's free tier (15 RPM,
-//       1,500 req/day), supports tools, and is the cheapest Gemini if you ever
-//       exceed the free tier. Its generous limits mean the requests that 413
-//       Groq's 8K/req cap fit here.
-//    3. Groq gpt-oss-120b — fast fallback.
-//    4. OpenRouter's free router — best-effort last resort (no SLA; free models
-//       can be slow/removed). `openrouter/free` auto-selects a free model that
-//       supports the requested features, including tool calling.
+//  GROQ ONLY, ON PURPOSE (22 December 2026). Areté may have students under 18, and
+//  Google's Gemini API terms do not allow an app that under-18s are likely to
+//  use. OpenRouter's free models came with no fixed provider or data terms. So
+//  neither is used, even when an old GEMINI_API_KEY or OPENROUTER_API_KEY is
+//  still set. Adding a provider means checking its age and data terms first,
+//  then updating the privacy policy and docs/privacy-records.md with it.
 //
-//  NOTE: Gemini 3.x is a reasoning model tuned for its defaults — Google
-//  recommends NOT sending temperature/top_p/top_k. So temperature is set
-//  per-provider (Groq/OpenRouter) via `options`, and omitted for Gemini.
+//  Both tiers hold the same two models and differ in which one leads. Groq
+//  counts its limits per model, so the second is a real fallback when the first
+//  is rate limited, not only when it is down.
 //
-//  Gemini 3.x is NOT thinking-capped by default: hidden reasoning spends from
-//  the same maxOutputTokens as the visible reply, which truncates answers on
-//  endpoints with a tight budget. That cap therefore lives on the Gemini chain
-//  entries below (`thinkingBudget: 0`), NOT at each call site. It used to be
-//  copied into every caller, which is exactly how /api/summarize ended up
-//  without it and made a model swap look broken (see the block above the model
-//  ids). Callers pass only provider-agnostic options.
+//  Those limits are per Groq ORGANISATION, not per student. The free plan
+//  allows 100 requests a day per model and 8K tokens a minute, which one busy
+//  hour uses up. Production needs a pay-as-you-go Groq plan.
 //
-//  Each provider is included only when its key is set, so the app degrades
-//  gracefully and you can run locally with just one key.
+//  With no GROQ_API_KEY the chain is empty and each feature reports itself as
+//  not connected.
 // ============================================================================
 
 import { streamText, generateText } from 'ai';
 import { createGroq } from '@ai-sdk/groq';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 
-// Two Gemini tiers, both env-overridable. STRONG handles hard reasoning and
-// coding; LIGHT (flash-lite) is fast/cheap for simple turns AND doubles as the
-// proven fallback if the strong model id is ever unavailable. The task router
-// (api/_lib/taskRouter.js) picks the tier per tutor turn.
-// gemini-3.5-flash is GA/stable — strong at the tutor's agentic tool loop and
-// coding, while staying fast and affordable.
-//
-// ─── BEFORE MOVING THIS TO gemini-3.7-flash, READ THIS ──────────────────────
-// 3.7 was tried on 2026-08-29 and reverted the same day: /api/summarize came
-// back 331 characters long, cut off mid-sentence at "* **Collection** requires",
-// with the "Terms to know:" line that the prompt ends by asking for never
-// emitted. 3.5-flash answered the same prompt in full.
-//
-// That test was INVALID, and the note it first produced here claimed 3.7
-// ignores `thinkingBudget: 0`. Nothing measured supports that: back when each
-// call site carried its own copy of the option, summarize.js was the one
-// strong-tier caller that never sent it. The truncation is fully explained by
-// an uncapped thinking pass against a 1400-token budget — 3.7 defaults to
-// medium thinking and, unlike 3.5, has no "minimal" level. The cap now lives on
-// the chain entries below, where a caller cannot skip it.
-//
-// So whether 3.7 honours thinkingBudget: 0 is UNKNOWN, not disproved. It is
-// cheaper ($0.75/$3.75 per 1M in/out vs $1.50/$9.00) and better at agentic
-// work, so it is worth retrying now the cap is applied everywhere. If a retry
-// still truncates, do NOT compensate by raising maxOutputTokens: tutor.js caps
-// at 1200 to hold Groq's request under its free-tier 8K limit, and
-// `stopWhen: stepCountIs(4)` spends that budget per step, so the headroom an
-// uncapped thinking pass needs is ~4x — which makes the Groq fallback 413, the
-// exact failure this chain exists to absorb. Set an explicit low thinking level
-// through whatever option @ai-sdk/google exposes for it instead.
-//
-// To verify a retry: /api/summarize is a valid probe again (it now gets the cap
-// from the chain like every other caller) and is still the most sensitive one,
-// with the largest input against the tightest budget. Ask it for a recap and
-// check the "Terms to know:" line is present — it is the last thing the prompt
-// asks for, so its absence is the truncation tell.
-//
-// Note also that a Google console banner announcing 3.5 Flash "will be taken
-// down soon" was checked against the official deprecation page, which lists
-// gemini-3.5-flash with "No shutdown date announced". There is no deadline
-// forcing this migration.
-// ────────────────────────────────────────────────────────────────────────────
-//
-// Both are env-overridable, and the env var WINS — a GEMINI_MODEL_STRONG set in
-// the Vercel dashboard shadows this default silently, and whoever sets it there
-// never sees the block above. Check it before concluding which model is live.
-const GEMINI_STRONG_MODEL = process.env.GEMINI_MODEL_STRONG || 'gemini-3.5-flash';
-// flash-lite is both the cheapest tier and the second Gemini step of BOTH
-// tiers, so this has to stay a model id that actually exists: point it at a
-// wrong or unreleased id and Gemini drops out of the strong chain as well as
-// the light one, sending every request to Groq's 8K-capped free tier.
-const GEMINI_LIGHT_MODEL = process.env.GEMINI_MODEL_LIGHT || 'gemini-3.5-flash-lite';
+const GROQ_STRONG_MODEL = 'openai/gpt-oss-120b';
+const GROQ_LIGHT_MODEL = 'openai/gpt-oss-20b';
+// The Groq model that reads images. It does not read PDFs.
+const GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
 
-// Hidden reasoning otherwise spends from the same maxOutputTokens as the
-// visible reply — measured at ~900 tokens on a single code listing — which
-// truncates answers mid-sentence and occasionally leaks reasoning-style
-// phrasing into the last line. Nothing this app asks Gemini for (explain a
-// listing, rewrite a paragraph, recap a topic, answer from a tool lookup) needs
-// a multi-step reasoning pass. It rides on the chain entries rather than being
-// passed by each caller because the copy-per-caller version was forgotten at
-// /api/summarize and cost a wrongly-diagnosed model revert; a new endpoint now
-// gets it by construction.
-const GEMINI_THINKING_OFF = { google: { thinkingConfig: { thinkingBudget: 0, includeThoughts: false } } };
+// Reasoning tokens spend from the same maxOutputTokens as the visible reply, so
+// an uncapped pass truncates answers mid-sentence. The cap rides on the chain
+// entries, not on each caller: the copy-per-caller version was once forgotten
+// at /api/summarize and cut its recaps short.
+const textModel = (groq, name, modelId) => ({
+  name,
+  model: groq(modelId),
+  options: { temperature: 0.65 },
+  providerOptions: { groq: { reasoningEffort: 'low' } },
+});
 
 /**
- * Build the ordered provider chain from whatever keys are configured.
+ * Build the ordered model chain, or an empty one when Groq is not configured.
  *
- * @param {'strong'|'light'} [tier='strong'] which Gemini model leads the chain.
- *   'strong' prepends the strong Gemini model; BOTH tiers then keep flash-lite
- *   as the next Gemini step, so an unavailable strong-model id degrades to
- *   flash-lite (still Gemini) rather than dropping to Groq's tighter free tier.
+ * @param {'strong'|'light'} [tier='strong'] which model leads the chain.
  */
 export function buildModelChain(tier = 'strong') {
-  const chain = [];
-
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  if (geminiKey) {
-    const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-    // No temperature/top_p/top_k — Gemini 3.x is optimized for its defaults.
-    if (tier === 'strong') {
-      chain.push({ name: 'gemini-strong', model: google(GEMINI_STRONG_MODEL), providerOptions: GEMINI_THINKING_OFF });
-    }
-    chain.push({ name: 'gemini-lite', model: google(GEMINI_LIGHT_MODEL), providerOptions: GEMINI_THINKING_OFF });
-  }
-
-  if (process.env.GROQ_API_KEY) {
-    const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
-    chain.push({
-      name: 'groq',
-      model: groq('openai/gpt-oss-120b'),
-      options: { temperature: 0.65 },
-      // gpt-oss-120b is a reasoning model; keep effort low so reasoning tokens
-      // don't eat the answer budget or stall the stream.
-      providerOptions: { groq: { reasoningEffort: 'low' } },
-    });
-  }
-
-  if (process.env.OPENROUTER_API_KEY) {
-    const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
-    chain.push({ name: 'openrouter', model: openrouter('openrouter/free'), options: { temperature: 0.65 } });
-  }
-
-  return chain;
+  if (!process.env.GROQ_API_KEY) return [];
+  const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+  const strong = textModel(groq, 'groq-strong', GROQ_STRONG_MODEL);
+  const light = textModel(groq, 'groq-light', GROQ_LIGHT_MODEL);
+  return tier === 'light' ? [light, strong] : [strong, light];
 }
 
-// True when at least one provider key is configured.
+/** The chain for reading images (api/_lib/ocr.js). Transcription needs no reasoning. */
+export function buildVisionChain() {
+  if (!process.env.GROQ_API_KEY) return [];
+  const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+  return [{
+    name: 'groq-vision',
+    model: groq(GROQ_VISION_MODEL),
+    options: { temperature: 0 },
+    providerOptions: { groq: { reasoningEffort: 'none' } },
+  }];
+}
+
+// True when the AI features can run at all.
 export function hasAnyProvider() {
   return buildModelChain().length > 0;
 }
@@ -218,21 +142,16 @@ export async function streamTextWithFallback({ chain, ...options }, onText, onTo
 /**
  * One-shot (non-streaming) text generation with the same provider fallback as
  * streamTextWithFallback — for the non-agentic endpoints (explainer, simplify)
- * that were previously hardwired to Groq and had no recovery from its free-tier
- * 413 / 429s. Tries each provider in chain order until one returns text.
+ * Tries each chain entry in order until one returns text.
  *
- * The reasoning caps — reasoningEffort for Groq, thinkingBudget for Gemini —
- * come from the per-provider entries in buildModelChain(), so callers pass only
- * provider-agnostic options (system, prompt, maxOutputTokens).
+ * The reasoning cap comes from the entries in buildModelChain(), so callers
+ * pass only system, prompt, maxOutputTokens and the like.
  * The `result` is returned too, so a caller that needs provider extras (e.g.
- * `.sources`) can reach them — though web-search endpoints stay Groq-only
- * (compound-mini).
+ * `.sources`) can reach them.
  *
- * An optional `temperature` is applied ONLY to providers whose chain entry
- * already carries a temperature (Groq/OpenRouter) — never to Gemini 3.x, whose
- * entry deliberately omits it (Google tunes it for its defaults). This lets a
- * faithfulness-sensitive caller (e.g. simplify) pin a low temperature without
- * violating the Gemini rule.
+ * An optional `temperature` replaces the one on the chain entry, so a caller
+ * that must stay faithful to its input (e.g. simplify) can pin a low one. An
+ * entry with no temperature is left alone.
  *
  * @param {Object} opts  { chain, temperature?, ...any generateText options }
  * @returns {Promise<{ text: string, provider: string|null, result: unknown, error: unknown }>}
@@ -242,8 +161,7 @@ export async function generateTextWithFallback({ chain, temperature, ...options 
 
   for (const provider of chain) {
     // Start from the provider's own overrides, then let the caller's temperature
-    // replace it — but only when this provider already opts into a temperature,
-    // so Gemini (no temperature key) is left untouched.
+    // replace it — but only when this entry already carries a temperature.
     const perProvider = { ...(provider.options || {}) };
     if (temperature != null && Object.prototype.hasOwnProperty.call(perProvider, 'temperature')) {
       perProvider.temperature = temperature;

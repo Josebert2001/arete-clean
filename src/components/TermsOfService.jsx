@@ -72,8 +72,7 @@ export default function TermsOfService({ LinkAs = 'a', contact = null }) {
 
       <Section title="6. Third-party services">
         <p>
-          Some features rely on external services — code execution (JDoodle), AI providers (Groq, Google Gemini,
-          OpenRouter), payments (Paystack), and, if you connect it, Google Calendar. Your use of those features is also subject to
+          Some features rely on external services — code execution (JDoodle), the AI provider (Groq), payments (Paystack), and, if you connect it, Google Calendar. Your use of those features is also subject to
           those providers' own terms. See our <AnyLink as={LinkAs} to="/privacy" className="font-medium text-ink underline hover:text-ember">Privacy Policy</AnyLink> for the full list.
         </p>
       </Section>

@@ -3,14 +3,14 @@
 //  Sends pasted code (Java, Python, C, or C++) to the model chain and returns
 //  a plain-English breakdown.
 //
-//  Uses the shared multi-provider chain (Gemini → Groq → OpenRouter, see
-//  _lib/model.js) so a provider that rejects the request (e.g. Groq's free-tier
-//  413/429) is transparently retried on the next one.
+//  Uses the shared model chain (_lib/model.js), so a model that rejects the
+//  request is transparently retried on the next one.
 // ============================================================================
 
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, PROBE_RATE_LIMIT } from './_lib/request-policy.js';
 import { captureApiError } from './_lib/sentry.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
+import { redactorFor } from './_lib/redact.js';
 import { denyIfOverDailyQuota } from './_lib/plan.js';
 import { buildModelChain, hasAnyProvider, generateTextWithFallback } from './_lib/model.js';
 
@@ -153,7 +153,7 @@ export default async function handler(req, res) {
   if (chain.length === 0) {
     return res.status(200).json({
       notConfigured: true,
-      explanation: "The Code Explainer isn't connected yet — no model provider key is set. Add GEMINI_API_KEY (or GROQ_API_KEY / OPENROUTER_API_KEY) in your Vercel project settings and redeploy.",
+      explanation: "The Code Explainer isn't connected yet — GROQ_API_KEY is not set. Add it in your Vercel project settings and redeploy.",
     });
   }
 
@@ -175,17 +175,16 @@ export default async function handler(req, res) {
   const study = mode === 'study';
 
   try {
+    // Pasted code often opens with a "Name / Reg No" comment.
+    const redact = await redactorFor(student);
     const outcome = await generateTextWithFallback({
       chain,
       system: study ? STUDY_SYSTEM_PROMPT : SYSTEM_PROMPT,
-      prompt: buildExplainPrompt(code, language, mode),
-      // Reasoning tokens share this budget. Both caps that keep them from eating
-      // it live on the chain entries in model.js — reasoningEffort for Groq,
-      // thinkingBudget: 0 for Gemini, the latter measured spending up to ~900 of
-      // this budget on one listing and cutting walkthroughs off mid-sentence.
+      prompt: buildExplainPrompt(redact(code), language, mode),
+      // Reasoning tokens share this budget; the cap that keeps them from eating
+      // it lives on the chain entries in model.js.
       maxOutputTokens: 6000,
-      // Lower temperature for accurate, deterministic explanations; applied to
-      // Groq/OpenRouter only, never to Gemini (see model.js).
+      // Lower temperature for accurate, deterministic explanations.
       temperature: 0.5,
     });
 

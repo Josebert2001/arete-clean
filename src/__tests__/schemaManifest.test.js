@@ -26,7 +26,7 @@ function createdIn(sql, check) {
     case 'constraint':
       return new RegExp(`ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?${q(check.table)}[^;]*ADD\\s+CONSTRAINT\\s+${esc(check.name)}\\b`, 'i').test(sql);
     case 'no_privilege':
-      return new RegExp(`REVOKE\\s+[^;]*\\b(?:${esc(check.privilege)}|ALL)\\b[^;]*\\bON\\s+(?:TABLE\\s+)?${q(check.table)}\\s+FROM\\s+[^;]*\\b${esc(check.role)}\\b`, 'i').test(sql);
+      return new RegExp(`REVOKE\\s+[^;]*\\b(?:${esc(check.privilege)}|ALL)\\b[^;]*\\bON\\s+(?:(?:TABLE\\s+)?${q(check.table)}|ALL\\s+TABLES\\s+IN\\s+SCHEMA\\s+public)\\s+FROM\\s+[^;]*\\b${esc(check.role)}\\b`, 'i').test(sql);
     case 'bucket_private':
       return new RegExp(`UPDATE\\s+storage\\.buckets\\s+SET\\s+public\\s*=\\s*false\\s+WHERE\\s+id\\s*=\\s*'${esc(check.bucket)}'`, 'i').test(sql);
     case 'source':
@@ -83,8 +83,8 @@ describe('schemaManifest', () => {
   it('only checks a removed privilege that nothing grants back afterwards', () => {
     for (const e of SCHEMA_MANIFEST) {
       for (const check of e.checks.filter((c) => c.kind === 'no_privilege')) {
-        const regrant = new RegExp(`GRANT\\s+[^;]*\\b(?:${esc(check.privilege)}|ALL)\\b[^;]*\\bON\\s+(?:TABLE\\s+)?${q(check.table)}\\s+TO\\s+[^;]*\\b${esc(check.role)}\\b`, 'i');
-        const revoke = new RegExp(`REVOKE\\s+[^;]*\\b(?:${esc(check.privilege)}|ALL)\\b[^;]*\\bON\\s+(?:TABLE\\s+)?${q(check.table)}\\s+FROM`, 'gi');
+        const regrant = new RegExp(`GRANT\\s+[^;]*\\b(?:${esc(check.privilege)}|ALL)\\b[^;]*\\bON\\s+(?:(?:TABLE\\s+)?${q(check.table)}|ALL\\s+TABLES\\s+IN\\s+SCHEMA\\s+public)\\s+TO\\s+[^;]*\\b${esc(check.role)}\\b`, 'i');
+        const revoke = new RegExp(`REVOKE\\s+[^;]*\\b(?:${esc(check.privilege)}|ALL)\\b[^;]*\\bON\\s+(?:(?:TABLE\\s+)?${q(check.table)}|ALL\\s+TABLES\\s+IN\\s+SCHEMA\\s+public)\\s+FROM`, 'gi');
         // In its own file, after the last revoke; and in every later file.
         const own = SQL[e.file];
         const lastRevoke = [...own.matchAll(revoke)].at(-1).index;

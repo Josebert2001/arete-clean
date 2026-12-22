@@ -67,7 +67,7 @@ The **Security track** is 18 CTF-style rooms — CIA triad, encoding vs. encrypt
 
 ### AI features
 
-All AI endpoints run on a **multi-provider fallback chain** (Gemini → Groq → OpenRouter) — each request tries providers in order and keeps text once one succeeds, so a single provider's rate limit or outage doesn't take a feature down. Only providers with a configured API key are included in the chain, so the app degrades gracefully with just one key set.
+All AI endpoints run on **Groq only**, through a two-model fallback chain (`api/_lib/model.js`): if the first model is rate limited or down, the second answers. Other providers were removed because Areté may have students under 18 and Gemini's API terms do not allow that. Groq's free plan allows about 100 requests a day per model for the whole app, so production needs its pay-as-you-go plan.
 
 | Feature | Where | What it does | Rate limit |
 | ------- | ----- | ------------- | ---------- |
@@ -160,13 +160,8 @@ Output goes to `dist/`. Deploy anywhere that serves static files; `/api/*` requi
 Copy `.env.example` to `.env.local` for local dev (never commit `.env.local`).
 
 ```bash
-# --- AI providers (at least one; chain tries them in this order) ---
-GEMINI_API_KEY=              # Google AI Studio — free tier, leads the chain (tools support)
-# or GOOGLE_GENERATIVE_AI_API_KEY as an alias
-GEMINI_MODEL_STRONG=         # optional override, default gemini-3.5-flash
-GEMINI_MODEL_LIGHT=          # optional override, default gemini-3.5-flash-lite
-GROQ_API_KEY=                 # console.groq.com — fast fallback, powers Explain This (compound-mini)
-OPENROUTER_API_KEY=           # optional — best-effort last resort via openrouter/free
+# --- AI provider ---
+GROQ_API_KEY=                 # console.groq.com — every AI feature
 
 # --- Code playground ---
 JDOODLE_CLIENT_ID=
@@ -191,7 +186,7 @@ VITE_SENTRY_DSN=               # frontend
 SENTRY_DSN=                    # /api/* functions
 ```
 
-Server-side-only secrets (`JDOODLE_*`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `SENTRY_DSN`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `JUDGE0_AUTH_TOKEN`, `PAYSTACK_SECRET_KEY`) never reach the browser bundle. `VITE_`-prefixed vars are intentionally public (Supabase anon key is safe to expose — access is enforced by Row Level Security).
+Server-side-only secrets (`JDOODLE_*`, `GROQ_API_KEY`, `SENTRY_DSN`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `JUDGE0_AUTH_TOKEN`, `PAYSTACK_SECRET_KEY`) never reach the browser bundle. `VITE_`-prefixed vars are intentionally public (Supabase anon key is safe to expose — access is enforced by Row Level Security).
 
 For the one-time Supabase setup script (`setup-supabase.mjs`) you additionally need `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_PAT` in a separate `.env.setup` file — never commit it, never use the service role key in frontend code.
 
@@ -212,7 +207,7 @@ Fine for development; not enough for a full department. To use a self-hosted Jud
 
 ## Wiring up the AI features
 
-`api/_lib/model.js` builds the provider chain from whatever keys are set (see [Environment variables](#environment-variables)). Order for the agentic tutor: Gemini (strong, then flash-lite) → Groq `openai/gpt-oss-120b` → OpenRouter `openrouter/free`. Explain This is the one exception — it always uses Groq's `compound-mini` web-search system directly, since it manages its own tools server-side.
+`api/_lib/model.js` builds the chain: Groq `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`, in the other order for bare greetings. Explain This is the one exception — it always uses Groq's `compound-mini` web-search system directly, since it manages its own tools server-side.
 
 Without any key configured, AI pages show a "not connected" screen instead of erroring. Each AI/code endpoint is rate-limited per IP (in-memory, resets on cold start) to protect API quota — see the table in [AI features](#ai-features) above.
 
@@ -231,7 +226,7 @@ Server-side functions forward the user's Bearer token so Row Level Security appl
 
 ## Tech stack
 
-React 18 · React Router v7 · Vite · Tailwind CSS (custom theme, dark mode) · Vercel serverless functions (Node ESM) · Vercel AI SDK (Gemini / Groq / OpenRouter fallback chain) · Supabase (auth, Postgres, storage) · JDoodle · Sentry · Lucide Icons
+React 18 · React Router v7 · Vite · Tailwind CSS (custom theme, dark mode) · Vercel serverless functions (Node ESM) · Vercel AI SDK (Groq) · Supabase (auth, Postgres, storage) · JDoodle · Sentry · Lucide Icons
 
 ---
 

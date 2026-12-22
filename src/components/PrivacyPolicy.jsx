@@ -17,9 +17,7 @@ function Section({ title, children }) {
 
 const THIRD_PARTIES = [
   { name: 'Supabase', role: 'authentication, database, and file storage', url: 'https://supabase.com/privacy' },
-  { name: 'Groq', role: 'AI Tutor, Code Explainer, and Explain-this', url: 'https://groq.com/privacy-policy/' },
-  { name: 'Google Gemini API', role: 'AI Tutor, and reading the text in photos and scanned PDFs you upload as course materials — Google’s free tier may use submitted content to improve their models', url: 'https://ai.google.dev/gemini-api/terms' },
-  { name: 'OpenRouter', role: 'AI Tutor fallback provider', url: 'https://openrouter.ai/privacy' },
+  { name: 'Groq', role: 'our only AI provider: AI Tutor, Code Explainer, Explain-this, Simplify-this and Key points, and reading the text in photos you upload as course materials', url: 'https://groq.com/privacy-policy/' },
   { name: 'JDoodle', role: 'runs code submitted in the Code Playground', url: 'https://www.jdoodle.com/privacy-policy' },
   { name: 'Brevo', role: 'delivers sign-in emails', url: 'https://www.brevo.com/legal/privacypolicy/' },
   { name: 'Paystack', role: 'processes Premium payments — card, bank and USSD details go to Paystack, never to Areté', url: 'https://paystack.com/privacy' },
@@ -36,7 +34,7 @@ export default function PrivacyPolicy({ contact = null }) {
         Legal
       </span>
       <h1 className="display-heading text-3xl sm:text-4xl text-ink mb-2">Privacy Policy</h1>
-      <p className="text-xs text-coffee-500 mb-10">Last updated: 3 December 2026</p>
+      <p className="text-xs text-coffee-500 mb-10">Last updated: 22 December 2026</p>
 
       <p className="text-sm text-coffee-700 leading-relaxed mb-8">
         Areté is a student-built learning platform for independent cybersecurity and coding learners, and University of Uyo students.
@@ -53,8 +51,8 @@ export default function PrivacyPolicy({ contact = null }) {
           <li><span className="font-medium text-ink">Device binding</span> — the browser keeps a randomly generated device identifier in local storage and sends it at check-in. The database stores only a one-way SHA-256 hash of that identifier in device bindings, successful check-ins, and attendance audit snapshots, so later check-ins require the same identifier and one identifier cannot check in twice for the same class. A lecturer for your course can reset your account's device binding if you change devices.</li>
           <li><span className="font-medium text-ink">Course reps, lecturers, and invitations</span> — the system records staff roles, course-rep appointments, course assignments, and invitation email addresses, senders, recipients, decisions, and dates. Reps can manage offerings and lecturer invitations for their own department and level; they cannot see or mark attendance as lecturers. Invitees can see invitations addressed to their email. Admins can search accounts, appoint reps and staff, review invitations, and approve a first-time lecturer before that person gets lecturer access. Admins can also review a log of manual attendance additions, changes, and deletions, including the affected student's name, registration number, and attendance details.</li>
           <li><span className="font-medium text-ink">In-app feedback</span> — if you send a rating, we store its value, your optional message, the page you were on, your account ID, and the submission time. Feedback is reviewed by people with Supabase dashboard access; other students, lecturers, and course reps cannot read submissions through the app. The prompt also keeps per-account visit and dismissal state in your browser.</li>
-          <li><span className="font-medium text-ink">Uploaded course materials and reports</span> — files you add to a course page. The list of files is shown to signed-in students viewing that course, but anyone with a file's link can download it without signing in. Do not upload anything you would not want shared. Extracted text from these files may be used to give the AI Tutor context. To read the text in a photo or a scanned PDF, the file is sent to the Google Gemini API. Students can report a file; we store the reporter's account ID, reason, optional details, and review outcome. Admins can hide or remove reported files. A hidden file's public link may remain usable until it is removed from storage.</li>
-          <li><span className="font-medium text-ink">AI Tutor / Code Explainer / Explain-this / Simplify-this content</span> — messages, code, and text you submit to these features are sent to our AI providers to generate a response. We don't use this content to train our own models; our AI providers' own policies govern what they do with it (see below).</li>
+          <li><span className="font-medium text-ink">Uploaded course materials and reports</span> — files you add to a course page. The list of files is shown to signed-in students viewing that course, but anyone with a file's link can download it without signing in. Do not upload anything you would not want shared. Extracted text from these files may be used to give the AI Tutor context. To read the text in a photo, the photo is sent to Groq, our AI provider. Students can report a file; we store the reporter's account ID, reason, optional details, and review outcome. Admins can hide or remove reported files. A hidden file's public link may remain usable until it is removed from storage.</li>
+          <li><span className="font-medium text-ink">AI Tutor / Code Explainer / Explain-this / Simplify-this content</span> — messages, code, and text you submit to these features are sent to Groq, our AI provider, to generate a response. The AI Tutor is told your level and department, and can look up your module progress and quiz scores to advise you; it is not told your name, email or registration number. If you type your own full name, email, registration number or a Nigerian mobile number into the AI Tutor or Code Explainer, we replace it with a label before sending. This cannot catch everything, so leave personal details out, including other people's. We don't use this content to train our own models; Groq's own policy governs what it does with it (see below).</li>
           <li><span className="font-medium text-ink">Career discovery and starter practice (optional)</span> — when enabled, quiz submission stores your answers, rule version, recommendation and selected direction in your account. Retakes preserve earlier submitted results. Starter reflections are saved only when you choose Save. These records are private to your account, are included in your data export, and remain until you delete your account. They are not sent to an employer or AI provider by this feature. The discovery quiz is guidance, not a verified skills result.</li>
           <li><span className="font-medium text-ink">Independent investigations (pilot)</span> — when enabled, we store your assigned case, saved report drafts, simulated actions, final submission, and human review. Your work is accessible to you and explicitly assigned reviewers; academic admin status alone does not grant access. Submitted reports and published reviews are frozen. Your owner-linked case records are included in your export and removed on account deletion. This feature does not send reports to an AI provider or automatically share them with employers.</li>
           <li><span className="font-medium text-ink">Code Playground submissions</span> — code you run is sent to JDoodle to execute and return output.</li>
@@ -87,14 +85,23 @@ export default function PrivacyPolicy({ contact = null }) {
       </Section>
 
       <Section title="4. How long we keep your data">
+        <p>We keep your account and progress until you delete your account. Other records are deleted automatically, by a daily cleanup:</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>Attendance, class sessions, course rosters and the log of attendance changes: 6 months after the academic session ends. We count a session as ending on 31 December of its second year.</li>
+          <li>Precise check-in location: cleared 30 days after the check-in. Your attendance mark stays.</li>
+          <li>Tutorial classes, with their activity and messages: 6 months after the class closes, or after 1 year without use.</li>
+          <li>Feedback: 1 year.</li>
+          <li>Resolved reports about files, and lecturer invitations that were never used: 6 months.</li>
+          <li>Usage counters: 7 days after they expire.</li>
+        </ul>
         <p>
-          Our proposed retention defaults are: rate-limit counters for 7 days; feedback for 2 years;
-          attendance and course rosters for the academic session plus 2 years; and resolved material
-          reports for 1 year. The automatic cleanup is not active until the owner approves and schedules it.
-          For accounts inactive for 3 years, we plan to notify the owner before deletion; inactivity-based
-          deletion is not automatic. You can download your readable data or request deletion from Profile
-          settings. Staff, lecturers, and course reps must contact an admin first. A student account deletion
-          also removes its attendance records and related audit snapshots.
+          Backup copies can hold deleted records for a while longer, until the backup itself is removed.
+          If an account is unused for 3 years, we plan to contact its owner before deleting it; that is not automatic.
+        </p>
+        <p>
+          You can download your readable data or request deletion from Profile settings. Staff, lecturers,
+          course reps and academic aides must contact an admin first. Deleting a student account also removes its attendance records
+          and related log entries.
         </p>
       </Section>
 

@@ -5,9 +5,8 @@
 //  caches results in localStorage, so each heading costs one model call per
 //  device.
 //
-//  Uses the shared multi-provider chain (Gemini → Groq → OpenRouter, see
-//  _lib/model.js) so a provider that rejects the request (e.g. Groq's free-tier
-//  413/429) is transparently retried on the next one.
+//  Uses the shared model chain (_lib/model.js), so a model that rejects the
+//  request is transparently retried on the next one.
 // ============================================================================
 
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, PROBE_RATE_LIMIT } from './_lib/request-policy.js';
@@ -105,17 +104,13 @@ export default async function handler(req, res) {
   // See api/_lib/plan.js.
   if (await denyIfOverDailyQuota(req, res, student, 'simplify')) return;
 
-  // Light tier (flash-lite) — cheaper and faster. This endpoint briefly moved
-  // to the strong model because gemini-3.1-flash-lite dropped points from the
-  // back of a whole heading group; the move to gemini-3.5-flash-lite plus the
-  // zeroed thinking budget below is meant to fix both the cost and that
-  // failure at once. Re-check output completeness against a long heading group
-  // if this ever regresses.
-  const chain = buildModelChain('light');
+  // Strong tier: a small model has dropped points from the back of a long
+  // heading group here before.
+  const chain = buildModelChain('strong');
   if (chain.length === 0) {
     return res.status(200).json({
       notConfigured: true,
-      error: "Simplify isn't connected yet — no model provider key is set (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).",
+      error: "Simplify isn't connected yet — GROQ_API_KEY is not set.",
     });
   }
 
@@ -141,8 +136,7 @@ export default async function handler(req, res) {
       // rewrite isn't cut off. Raised with the longer input — the rewrite itself
       // grew, and sifting a whole heading group takes more reasoning.
       maxOutputTokens: 1400,
-      // Low temperature keeps the rewrite faithful ("simplify, don't expand");
-      // applied to Groq/OpenRouter only, never to Gemini (see model.js).
+      // Low temperature keeps the rewrite faithful ("simplify, don't expand").
       temperature: 0.4,
     });
 

@@ -52,8 +52,8 @@ export default function AcademicAide() {
         <p className="mb-2 font-mono text-xs uppercase tracking-widest text-coffee-500">Academic aide</p>
         <h1 className="display-heading text-3xl text-ink sm:text-4xl">{department.name} · {aideScope.level}</h1>
         <p className="mt-2 text-coffee-700">
-          Share a photo, scan or file of a lecture on one of your class&apos;s course pages, under <em>About this
-          course</em>. Its text is read automatically and waits below, where you correct it and publish it as class
+          Share photos or a file of a lecture on one of your class&apos;s course pages, under <em>About this
+          course</em>. Its text is read automatically (except in a scanned PDF, so share photos of those pages) and waits below, where you correct it and publish it as class
           notes. Students see that the class shared them and an aide checked them, not that a lecturer did. The admin
           can review and undo anything published here.
         </p>

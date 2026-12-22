@@ -24,8 +24,7 @@
 //    node scripts/pregenerate-explanations.mjs --force       # redo entries that exist
 //    node scripts/pregenerate-explanations.mjs --dry         # count the work, call nothing
 //
-//  Needs GEMINI_API_KEY (or GROQ_API_KEY / OPENROUTER_API_KEY) in the
-//  environment; buildModelChain puts Gemini first. Resumable: existing entries
+//  Needs GROQ_API_KEY in the environment. Resumable: existing entries
 //  are kept unless --force, so an interrupted run picks up where it stopped.
 // ============================================================================
 
@@ -44,8 +43,8 @@ import { buildModelChain, generateTextWithFallback } from '../api/_lib/model.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'src', 'data', 'lectureNotes', 'generated');
 
-// Just under Gemini's free-tier 15 requests/minute, with headroom for retries.
-const DELAY_MS = 4500;
+// Under 10 requests/minute, Groq's free limit, with headroom for retries.
+const DELAY_MS = 6500;
 
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
@@ -114,8 +113,7 @@ async function explain(chain, listing) {
     system: study ? STUDY_SYSTEM_PROMPT : SYSTEM_PROMPT,
     prompt: buildExplainPrompt(listing.code, listing.language, listing.mode),
     // Must match api/explainer.js's call exactly — bundled text has to be the
-    // same answer the endpoint would give. The Gemini thinking cap and Groq's
-    // reasoningEffort both come from the chain entries in model.js, so this
+    // same answer the endpoint would give. The reasoning cap comes from the chain entries in model.js, so this
     // stays in step with the endpoint automatically.
     maxOutputTokens: 6000,
     temperature: 0.5,
@@ -127,7 +125,7 @@ async function explain(chain, listing) {
 async function main() {
   const chain = dry ? [] : buildModelChain('strong');
   if (!dry && chain.length === 0) {
-    console.error('No model provider key set (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).');
+    console.error('GROQ_API_KEY is not set.');
     process.exit(1);
   }
 

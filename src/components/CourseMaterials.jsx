@@ -68,11 +68,12 @@ function sharedFirst(list) {
 // time the database says a column is missing.
 const BADGE_COLUMN_SETS = ['uploaded_as_rep, uploaded_as_aide', 'uploaded_as_rep', ''];
 
-// What the uploader is told about a photo or scan after registration
+// What the uploader is told about a photo or scanned PDF after registration
 // (api/extract.js reports `ocr` / `ocrSkipped`). Nothing for an ordinary file.
 function ocrNote(payload) {
-  if (payload?.ocr) return 'We read the text in your photo or scan, so the AI Tutor can use it for this course.';
-  if (payload?.ocrSkipped === 'daily_limit') return 'You have reached today’s limit for reading photos and scans, so the AI Tutor will not see this file’s text.';
+  if (payload?.ocr) return 'We read the text in your photo, so the AI Tutor can use it for this course.';
+  if (payload?.ocrSkipped === 'daily_limit') return 'You have reached today’s limit for reading photos, so the AI Tutor will not see this file’s text.';
+  if (payload?.ocrSkipped === 'scanned_pdf') return 'This PDF is a scan, so the AI Tutor cannot read it. Upload photos of the pages if you want it to.';
   return '';
 }
 

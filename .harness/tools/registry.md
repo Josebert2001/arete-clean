@@ -6,18 +6,17 @@ Every external service this project calls. Check here before adding any new API 
 
 ## Model Provider Chain (`api/_lib/model.js`) — used by the AI Tutor
 
-- **What it does:** Multi-provider fallback for the agentic tutor. `buildModelChain(tier)` returns the providers whose keys are set: the `'strong'` tier (real questions, routed by `api/_lib/taskRouter.js`) runs **Gemini 3.5 Flash → Gemini 3.5 Flash-Lite → Groq gpt-oss-120b → OpenRouter `openrouter/free`**; the `'light'` tier (bare greetings/acks) skips straight to Flash-Lite. Both model ids are env-overridable (`GEMINI_MODEL_STRONG` / `GEMINI_MODEL_LIGHT`), and the Gemini entries carry `thinkingConfig.thinkingBudget: 0` so no caller can forget it. `streamTextWithFallback({ chain, ...streamTextOpts }, onText)` streams text and, if a provider rejects a request *before the first byte*, transparently retries on the next one.
-- **Why:** Groq's free tier caps at 8K tokens/request → `413` on big/agentic requests. Gemini's free tier (supports tools) has far more per-request headroom, so those big requests fit; Groq stays a fast fallback; OpenRouter free is a best-effort last resort (no SLA, models can vanish). NOTE: `gemini-3.5-flash` is a paid model ($1.50/$9.00 per 1M) — its cost was reviewed and **accepted 2026-07-19** for the strong tier; don't swap it out for cost reasons without asking. `gemini-3.7-flash` is cheaper ($0.75/$3.75) and was tried on 2026-08-29, but truncated /api/summarize mid-sentence in production and was reverted the same day. That test turned out to be invalid — summarize.js was the one strong-tier caller not sending `thinkingBudget: 0` at the time — so 3.7 is worth retrying now the cap sits on the chain. Read the comment in `api/_lib/model.js` first.
+- **What it does:** Model fallback for every AI endpoint, **Groq only**. `buildModelChain('strong')` runs gpt-oss-120b then gpt-oss-20b; `'light'` (bare greetings, routed by `api/_lib/taskRouter.js`) runs them the other way round. `buildVisionChain()` is the one image-reading model, for photo OCR. The reasoning cap sits on the chain entries so no caller can forget it. `streamTextWithFallback({ chain, ...streamTextOpts }, onText)` streams text and, if a model rejects a request *before the first byte*, transparently retries on the next one.
+- **Why Groq only:** Areté may have students under 18, and the Gemini API terms do not allow an app likely to be used by them (decided 22 December 2026). Do not add a provider without checking its age and data terms. Groq's free plan is 100 requests a day and 8K tokens a minute **per model for the whole organisation**, so production needs the pay-as-you-go plan.
 - **When to use:** The tutor (`api/tutor.js`). Any new agentic/streaming endpoint that wants provider resilience should reuse this helper rather than calling a single provider directly.
 - **Key detail:** The AI SDK can end a stream *without throwing* when a provider rejects the request, so the helper captures errors via `onError` and treats "no text produced" as a fallback trigger. Fallback is only possible before the first streamed byte — a mid-stream failure is reported to the caller (which appends the error sentinel).
-- **Env vars:** `GEMINI_API_KEY` (or `GOOGLE_GENERATIVE_AI_API_KEY`), `GROQ_API_KEY`, `OPENROUTER_API_KEY` — at least one required; missing ones are skipped. **Gemini's free tier may use inputs for training** — acceptable for now, revisit if handling sensitive data.
-- **Deps:** `@ai-sdk/google`, `@openrouter/ai-sdk-provider` (added 2026-07-06, both on `ai@6` core).
+- **Env vars:** `GROQ_API_KEY`. Unset, the AI features report themselves as not connected.
 
 ---
 
-## Groq (AI Tutor fallback + Code Explainer + Explain-this + Simplify)
+## Groq (AI Tutor + Code Explainer + Explain-this + Simplify)
 
-- **What it does:** LLM inference via `openai/gpt-oss-120b` (tutor conversations — now the *fallback* tier behind Gemini, see chain above; plus one-shot code explanations and plain-English lecture-note rewrites) and `groq/compound-mini` (web-search-backed "Explain-this" over a highlighted passage)
+- **What it does:** LLM inference via `openai/gpt-oss-120b` (tutor conversations — see chain above; plus one-shot code explanations and plain-English lecture-note rewrites) and `groq/compound-mini` (web-search-backed "Explain-this" over a highlighted passage)
 - **When to use:** User asks AI Tutor (`/tutor`), Code Explainer (`/explainer`), Explain-this (`api/research.js`), or Simplify-this (`api/simplify.js`, buttons in lecture notes) features; adding new AI-driven endpoints. The tutor calls Groq **through the model chain**, not directly.
 - **How to call it:**
   ```js
