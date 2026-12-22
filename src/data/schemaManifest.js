@@ -466,6 +466,15 @@ export const SCHEMA_MANIFEST = [
       { kind: 'no_privilege', table: 'public.user_progress', role: 'anon', privilege: 'UPDATE' },
     ],
   },
+  {
+    file: '20261222030000_atomic_row_limits.sql', risk: 'security',
+    what: 'Limits on saved progress and feedback hold when requests arrive together',
+    missing: 'A student sending many requests at once can store a little more than the limit.',
+    checks: [
+      { kind: 'source', name: 'limit_progress_rows', snippet: "hashtextextended('progress-rows:'" },
+      { kind: 'source', name: 'limit_feedback_rows', snippet: "hashtextextended('feedback-rows:'" },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */
