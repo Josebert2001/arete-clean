@@ -118,6 +118,8 @@ END $$;
 
 -- The admin settles a number two accounts carry (Ada and Dayo: 010).
 SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000031';
+-- aal2: signed in with the second step, which admin functions may require.
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000031","role":"authenticated","aal":"aal2"}';
 DO $$ DECLARE r record; BEGIN
   ASSERT (SELECT count(*) FROM public.admin_reg_accounts()) = 2, 'Clash not listed';
   ASSERT (SELECT confirmed FROM public.admin_reg_accounts('21cycs002')), 'Lookup by number';
