@@ -24,6 +24,15 @@
 -- Uploads (INSERT policy), owner deletes, api/extract.js, the orphan sweep and
 -- account deletion: the last three use the service role, which bypasses RLS.
 
+-- Not for re-running: 20261223000000_admin_second_step.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+             AND proname = 'is_admin' AND prosrc LIKE '%aal2%') THEN
+    RAISE EXCEPTION 'This file was replaced by 20261223000000_admin_second_step.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 UPDATE storage.buckets SET public = false WHERE id = 'course-materials';
 
 -- A signed-in student may read an object that is a registered, visible

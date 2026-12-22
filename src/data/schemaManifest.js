@@ -276,7 +276,6 @@ export const SCHEMA_MANIFEST = [
     missing: 'Students\' device IDs are stored as sent.',
     checks: [
       { kind: 'relation', name: 'public.privacy_migrations' },
-      { kind: 'source', name: 'check_in', snippet: "v_device_hash := encode(digest(p_device_hash, 'sha256'), 'hex');" },
     ],
   },
   {
@@ -439,6 +438,41 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'admin_list_class_tutors' },
       { kind: 'source', name: 'can_run_classes', snippet: 'OR EXISTS (SELECT 1 FROM class_tutors WHERE user_id = auth.uid())' },
       { kind: 'source', name: 'assert_class_tutor', snippet: 'NOT public.can_run_classes() OR NOT EXISTS' },
+    ],
+  },
+  {
+    file: '20261222000000_security_hardening.sql', risk: 'security',
+    what: 'Security audit fixes: read-only student views, stricter usage limits, a limit on check-in tries',
+    missing: 'Course materials and class notes are not fully protected from other students, and AI, upload and check-in limits can be avoided.',
+    checks: [
+      { kind: 'no_privilege', table: 'public.course_materials_visible', role: 'authenticated', privilege: 'INSERT' },
+      { kind: 'no_privilege', table: 'public.course_materials_visible', role: 'authenticated', privilege: 'UPDATE' },
+      { kind: 'no_privilege', table: 'public.class_notes_published', role: 'authenticated', privilege: 'UPDATE' },
+      { kind: 'source', name: 'consume_rate_limit', snippet: 'GREATEST(rl.reset_at, rl.started_at + v_window)' },
+      { kind: 'source', name: 'check_in', snippet: "consume_rate_limit('check-in', 15, 600)" },
+      { kind: 'source', name: 'check_in', snippet: "v_device_hash := encode(digest(p_device_hash, 'sha256'), 'hex');" },
+      { kind: 'constraint', table: 'public.user_progress', name: 'user_progress_size' },
+      { kind: 'function', name: 'limit_progress_rows' },
+    ],
+  },
+  {
+    file: '20261222020000_visitors_no_database_access.sql', risk: 'security',
+    what: 'People who are not signed in have no access to the database at all',
+    missing: 'Visitors are still turned away, but only by each table and function checking for itself.',
+    checks: [
+      { kind: 'no_privilege', table: 'public.profiles', role: 'anon', privilege: 'SELECT' },
+      { kind: 'no_privilege', table: 'public.course_materials', role: 'anon', privilege: 'SELECT' },
+      { kind: 'no_privilege', table: 'public.user_progress', role: 'anon', privilege: 'UPDATE' },
+    ],
+  },
+  {
+    file: '20261223000000_admin_second_step.sql', risk: 'security',
+    what: 'Admin rights need a second sign-in step',
+    missing: 'The admin page asks for a code but the database does not, so anyone who gets into an admin\'s email account still has admin rights. Set up your own device on this page before running it.',
+    checks: [
+      { kind: 'source', name: 'is_admin', snippet: "auth.jwt() ->> 'aal'" },
+      { kind: 'source', name: 'reset_student_device', snippet: 'IF NOT is_admin() AND NOT EXISTS' },
+      { kind: 'source', name: 'reset_student_device', snippet: 'More than one account uses that reg number' },
     ],
   },
 ];

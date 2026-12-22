@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import TeachSession from '../pages/TeachSession';
 
 const mocks = vi.hoisted(() => ({
-  state: { session: null, rpcCalls: [] },
+  state: { session: null, rpcCalls: [], students: [], inserts: 0 },
 }));
 
 vi.mock('../context/AuthContext', () => ({
@@ -18,6 +18,7 @@ vi.mock('../components/useLecturer', () => ({
 // class_sessions rehydrate → maybeSingle(); attendance_records → awaited list.
 function query() {
   const q = {
+    insert: () => { mocks.state.inserts += 1; return q; },
     select: () => q, eq: () => q, gt: () => q, order: () => q,
     maybeSingle: async () => ({ data: mocks.state.session, error: null }),
     then: (resolve) => resolve({ data: [], error: null }),
@@ -28,7 +29,7 @@ function query() {
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: () => query(),
-    rpc: async (name) => { mocks.state.rpcCalls.push(name); return { data: true, error: null }; },
+    rpc: async (name) => { mocks.state.rpcCalls.push(name); return { data: name === 'find_student_by_reg' ? mocks.state.students : true, error: null }; },
   },
 }));
 
@@ -51,5 +52,17 @@ describe('TeachSession', () => {
     expect(await screen.findByText('Check-in window has ended')).toBeInTheDocument();
     expect(screen.queryByText('K7QX')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Extend 5 minutes' })).toBeInTheDocument();
+  });
+
+  it('marks nobody when two accounts share the reg number', async () => {
+    mocks.state.session = { ...base, closes_at: new Date(Date.now() + 3 * 60000).toISOString() };
+    mocks.state.students = [{ id: 'a', reg_number: 'CYB/26/001' }, { id: 'b', reg_number: 'CYB/26/001' }];
+    mocks.state.inserts = 0;
+    render(<TeachSession />);
+    const box = (await screen.findByText(/Add a student manually/)).parentElement;
+    fireEvent.change(box.querySelector('input'), { target: { value: 'CYB/26/001' } });
+    fireEvent.click(box.querySelector('button'));
+    expect(await screen.findByText(/More than one account uses that reg number/)).toBeInTheDocument();
+    expect(mocks.state.inserts).toBe(0);
   });
 });
