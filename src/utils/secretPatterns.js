@@ -37,7 +37,8 @@ export function findSecrets(text, env = {}) {
   if ((text.match(/\beyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/g) ?? []).some(isServiceRoleJwt)) {
     found.push('Supabase service_role key');
   }
-  for (const name of SERVER_ONLY_VARS) {
+  // The VITE_ spelling too: that is the name the slip described above uses.
+  for (const name of SERVER_ONLY_VARS.flatMap((n) => [n, `VITE_${n}`])) {
     // Short values would match ordinary words.
     if (env[name]?.length >= 12 && text.includes(env[name])) found.push(name);
   }

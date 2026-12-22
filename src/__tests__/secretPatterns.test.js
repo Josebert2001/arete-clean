@@ -16,4 +16,7 @@ describe('findSecrets', () => {
     const env = { CRON_SECRET: 'long-random-value-1', GROQ_API_KEY: 'test' };
     expect(findSecrets('a long-random-value-1 b test', env)).toEqual(['CRON_SECRET']);
   });
+  it('finds a server secret saved only under a VITE_ name', () => {
+    expect(findSecrets('a long-random-value-1 b', { VITE_CRON_SECRET: 'long-random-value-1' })).toEqual(['VITE_CRON_SECRET']);
+  });
 });
