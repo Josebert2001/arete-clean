@@ -1,3 +1,6 @@
+-- SUPERSEDED IN PART by 20261222000000_security_hardening.sql. Re-running this
+-- file on its own brings back an older check_in(). If you do, run that file again after.
+--
 -- Attendance data minimisation. Run after attendance migrations through
 -- 20260925020000, outside class time: close every class and wait 5 minutes.
 -- Lock all check-in write tables before the backfill so an in-flight call of

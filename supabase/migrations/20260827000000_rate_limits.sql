@@ -41,6 +41,9 @@ REVOKE ALL ON rate_limits FROM anon, authenticated;
 -- and the counter clears on the first request after it passes. Same semantics as
 -- the in-memory limiter it backs, so the two agree on what a "limit" means.
 --
+-- SUPERSEDED by 20261222000000_security_hardening.sql, which holds the current
+-- function; the reasoning below was incomplete. Do not re-run this file after it.
+--
 -- On p_limit / p_window_seconds being caller-supplied: this function is granted
 -- to `authenticated`, so a student could invoke it directly with their own token
 -- and made-up arguments. That is harmless by construction — the arguments affect

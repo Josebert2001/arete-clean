@@ -1,3 +1,6 @@
+-- SUPERSEDED IN PART by 20261222000000_security_hardening.sql. Re-running this
+-- file on its own brings back an older check_in() and reset_student_device(). If you do, run that file again after.
+--
 -- ─── Shared eligibility helper, staff-wide reg lookup, reg_number index ─────
 -- Run in the Supabase SQL editor. Idempotent: safe to re-run.
 --
