@@ -87,13 +87,19 @@ function readZip(buffer) {
 }
 
 // Throws on a damaged or oversized part; inspectOffice() treats that as damaged.
+// A part must unpack to exactly the size it declares: the total checked against
+// MAX_UNPACKED_BYTES is made of declared sizes, so a false one would void it.
 function readPart(buffer, entry) {
   if (buffer.readUInt32LE(entry.offset) !== 0x04034b50) throw new Error('bad local header');
   const start = entry.offset + 30 + buffer.readUInt16LE(entry.offset + 26) + buffer.readUInt16LE(entry.offset + 28);
   const data = buffer.subarray(start, start + entry.packed);
-  if (entry.method === 0) return data;
-  if (entry.method === 8) return inflateRawSync(data, { maxOutputLength: MAX_PART_BYTES });
-  throw new Error('unknown compression');
+  let part = null;
+  if (entry.method === 0) part = data;
+  else if (entry.method === 8 && entry.unpacked <= MAX_PART_BYTES) {
+    part = inflateRawSync(data, { maxOutputLength: Math.max(1, entry.unpacked) });
+  }
+  if (part?.length !== entry.unpacked) throw new Error('unreadable part');
+  return part;
 }
 
 const PROGRAM_NAME = /vba(?:project|data)|\/activex\/|\.(?:exe|dll|scr|com|msi|bat|cmd|ps1|vbs?|vbe|jse?|wsf|hta|lnk|jar|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppsm)$/i;
@@ -128,6 +134,9 @@ function inspectOffice(buffer, ext) {
         if (/<(?:\w+:)?ddeLink\b/i.test(readPart(buffer, entry).toString('utf8'))) return refuse('active');
       } else if (/^word\/(?:document|header\d*|footer\d*)\.xml$/i.test(name)) {
         if (/<(?:\w+:)?instrText[^>]*>\s*DDE(?:AUTO)?\b/i.test(readPart(buffer, entry).toString('utf8'))) return refuse('active');
+      } else if (/\.xml$/i.test(name)) {
+        // Read only to prove its declared size, before mammoth unpacks it.
+        readPart(buffer, entry);
       }
     }
     return null;
@@ -142,32 +151,38 @@ function inspectOffice(buffer, ext) {
 const PDF_ACTIVE = /\/S\s*\/(?:JavaScript|Launch)\b|\/Type\s*\/EmbeddedFile\b|\/EmbeddedFiles\b|\/Subtype\s*\/RichMedia\b/;
 // A PDF may spell any name with #hex escapes, which is how these get hidden.
 const plainNames = (s) => s.replace(/#([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+// "/ObjStm" with any letter written as a #hex escape, matched on the raw text so
+// that positions still line up with the buffer.
+const OBJECT_STREAM = new RegExp(`/${[...'ObjStm'].map((c) => `(?:${c}|#${c.charCodeAt(0).toString(16)})`).join('')}`, 'gi');
 
+// An encrypted PDF keeps these streams unreadable without its key, so only its
+// open parts are checked. Lecture PDFs are often locked against editing, and
+// phones and browsers open PDFs in a sandbox, so those are still accepted.
 function inspectPdf(buffer) {
   if (!buffer.subarray(0, 1024).includes('%PDF-')) return refuse('mismatch');
-  if (PDF_ACTIVE.test(plainNames(buffer.toString('latin1')))) return refuse('pdf');
+  const raw = buffer.toString('latin1');
+  const plain = plainNames(raw);
+  if (PDF_ACTIVE.test(plain)) return refuse('pdf');
+  const encrypted = /\/Encrypt\b/.test(plain);
   // Modern PDFs keep most objects inside compressed "object streams".
   let budget = MAX_UNPACKED_BYTES;
-  let at = buffer.indexOf('/ObjStm');
-  while (at >= 0 && budget > 0) {
-    const stream = buffer.indexOf('stream', at);
-    if (stream < 0) break;
+  let stream = -1;
+  for (const { index } of raw.matchAll(OBJECT_STREAM)) {
+    if (index < stream) continue; // the same stream, named twice
+    stream = raw.indexOf('stream', index);
+    const end = stream < 0 ? -1 : raw.indexOf('endstream', stream + 6);
+    if (end < 0) break;
     let start = stream + 6;
     if (buffer[start] === 0x0d) start += 1;
     if (buffer[start] === 0x0a) start += 1;
-    const end = buffer.indexOf('endstream', start);
-    if (end < 0) break;
-    let objects = null;
     try {
-      objects = inflateSync(buffer.subarray(start, end), { maxOutputLength: Math.min(budget, MAX_PART_BYTES) });
-    } catch {
-      // Encrypted, or not compressed this way. The raw pass above still applied.
-    }
-    if (objects) {
+      const objects = inflateSync(buffer.subarray(start, end), { maxOutputLength: Math.max(1, Math.min(budget, MAX_PART_BYTES)) });
       budget -= objects.length;
       if (PDF_ACTIVE.test(plainNames(objects.toString('latin1')))) return refuse('pdf');
+    } catch {
+      // Too large, or packed in a way no ordinary program uses for these.
+      if (!encrypted) return refuse('damaged');
     }
-    at = buffer.indexOf('/ObjStm', end);
   }
   return null;
 }

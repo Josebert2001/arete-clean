@@ -41,8 +41,12 @@ export default async function handler(req, res) {
   // Start at a different course each day, so that a cap reached early in the
   // list can never hide the same courses for good.
   const courses = (folders ?? []).filter(folder => !folder.id);
-  const start = courses.length ? Math.floor(Date.now() / 86_400_000) % courses.length : 0;
+  const day = Math.floor(Date.now() / 86_400_000);
+  const start = courses.length ? day % courses.length : 0;
   const ordered = [...courses.slice(start), ...courses.slice(0, start)];
+
+  // And read from the other end on alternate days, for a course too big for one run.
+  const newestFirst = day % 2 === 1;
 
   for (const folder of ordered) {
     if (scanned >= MAX_SCANNED || removed >= MAX_REMOVED) break;
@@ -51,7 +55,7 @@ export default async function handler(req, res) {
     const oldPaths = [];
     for (let offset = 0; scanned < MAX_SCANNED;) {
       const { data: objects, error: listError } = await store.list(folder.name, {
-        limit: PAGE, offset, sortBy: { column: 'created_at', order: 'asc' },
+        limit: PAGE, offset, sortBy: { column: 'created_at', order: newestFirst ? 'desc' : 'asc' },
       });
       if (listError) return res.status(503).json({ error: 'Could not list material objects.', scanned, removed });
       if (!objects?.length) break;

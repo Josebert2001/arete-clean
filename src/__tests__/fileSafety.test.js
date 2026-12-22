@@ -39,6 +39,8 @@ describe('inspectFile: Office documents', () => {
     expect(reason(officeFile('word', {}, { encrypted: true }), 'docx')).toBe('damaged');
     expect(reason(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 1, 2]), 'docx')).toBe('damaged');
     expect(reason(officeFile('word').subarray(0, 60), 'docx')).toBe('damaged');
+    // Parts that unpack to more than they declare.
+    expect(reason(officeFile('word', { 'word/styles.xml': 'x'.repeat(5000) }, { declaredSize: 14 }), 'docx')).toBe('damaged');
   });
 });
 
@@ -54,6 +56,14 @@ describe('inspectFile: PDFs, pictures and text', () => {
     expect(reason(pdf('<</S/Java#53cript/JS(x)>>'), 'pdf')).toBe('pdf');
     expect(reason(packed('<</S/Launch/F(cmd.exe)>>'), 'pdf')).toBe('pdf');
     expect(reason(packed('<</Type/EmbeddedFile>>'), 'pdf')).toBe('pdf');
+    // The object stream's own name can be escaped too.
+    const escaped = Buffer.from(packed('<</S/Launch/F(cmd.exe)>>').toString('latin1').replace('/ObjStm', '/Obj#53tm'), 'latin1');
+    expect(reason(escaped, 'pdf')).toBe('pdf');
+  });
+  it('refuses an object stream it cannot read, unless the PDF is encrypted', () => {
+    const odd = '1 0 obj <</Type/ObjStm/Filter[/ASCIIHexDecode/FlateDecode]>>\nstream\n789c\nendstream';
+    expect(reason(pdf(odd), 'pdf')).toBe('damaged');
+    expect(reason(pdf(`${odd}\ntrailer<</Encrypt 9 0 R>>`), 'pdf')).toBeNull();
   });
   it('refuses bytes that are not what the name says', () => {
     expect(reason(Buffer.from('<html>'), 'pdf')).toBe('mismatch');

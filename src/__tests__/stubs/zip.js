@@ -1,7 +1,7 @@
 import { deflateRawSync } from 'node:zlib';
 
 /** A small real ZIP (no checksums), enough to stand in for an Office file. */
-export function makeZip(files, { encrypted = false } = {}) {
+export function makeZip(files, { encrypted = false, declaredSize } = {}) {
   const locals = [];
   const central = [];
   let offset = 0;
@@ -17,7 +17,7 @@ export function makeZip(files, { encrypted = false } = {}) {
     entry.writeUInt16LE(encrypted ? 1 : 0, 8);
     entry.writeUInt16LE(8, 10);
     entry.writeUInt32LE(data.length, 20);
-    entry.writeUInt32LE(raw.length, 24);
+    entry.writeUInt32LE(declaredSize ?? raw.length, 24);
     entry.writeUInt16LE(Buffer.byteLength(name), 28);
     entry.writeUInt32LE(offset, 42);
     locals.push(local, Buffer.from(name), data);
