@@ -14,6 +14,14 @@
 -- Only the code check in check_in() changes; everything else is identical to
 -- 20260923050000_shared_eligibility_and_reg_lookup.sql.
 
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 ALTER TABLE class_sessions ADD COLUMN IF NOT EXISTS previous_code TEXT;
 
 CREATE OR REPLACE FUNCTION rotate_code(p_session_id UUID, p_new_code TEXT)

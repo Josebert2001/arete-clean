@@ -26,6 +26,14 @@
 --    (manual add, device reset) that would otherwise force a sequential
 --    scan of the whole table.
 
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 -- ── 3. Index first
 CREATE INDEX IF NOT EXISTS profiles_reg_number_idx
   ON profiles (reg_number)
