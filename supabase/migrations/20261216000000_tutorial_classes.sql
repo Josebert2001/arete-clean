@@ -20,6 +20,15 @@
 -- it. Deleting a class deletes everything in it.
 
 -- === 1. Tables ==============================================================
+
+-- Not for re-running: 20261218000000_class_tutors.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regclass('public.class_tutors') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261218000000_class_tutors.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS public.tutorial_classes (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   title      TEXT        NOT NULL CHECK (char_length(btrim(title)) BETWEEN 3 AND 80),
