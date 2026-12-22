@@ -18,6 +18,14 @@
 -- abuser nothing here; they would need to create and verify a new account per
 -- bucket instead.
 
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS rate_limits (
   bucket   TEXT        PRIMARY KEY,
   count    INTEGER     NOT NULL DEFAULT 0,

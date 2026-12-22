@@ -456,6 +456,16 @@ export const SCHEMA_MANIFEST = [
       { kind: 'function', name: 'limit_progress_rows' },
     ],
   },
+  {
+    file: '20261222020000_visitors_no_database_access.sql', risk: 'security',
+    what: 'People who are not signed in have no access to the database at all',
+    missing: 'Visitors are still turned away, but only by each table and function checking for itself.',
+    checks: [
+      { kind: 'no_privilege', table: 'public.profiles', role: 'anon', privilege: 'SELECT' },
+      { kind: 'no_privilege', table: 'public.course_materials', role: 'anon', privilege: 'SELECT' },
+      { kind: 'no_privilege', table: 'public.user_progress', role: 'anon', privilege: 'UPDATE' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

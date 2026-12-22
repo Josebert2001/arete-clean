@@ -26,6 +26,15 @@
 
 
 -- ═══ 1. is_admin() ══════════════════════════════════════════════════════════
+
+-- Not for re-running: 20261203050000_academic_aides.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regclass('public.academic_aides') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261203050000_academic_aides.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION is_admin()
 RETURNS BOOLEAN
 LANGUAGE SQL

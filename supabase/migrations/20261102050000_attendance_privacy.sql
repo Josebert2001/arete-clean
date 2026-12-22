@@ -1,6 +1,3 @@
--- SUPERSEDED IN PART by 20261222000000_security_hardening.sql. Re-running this
--- file on its own brings back an older check_in(). If you do, run that file again after.
---
 -- Attendance data minimisation. Run after attendance migrations through
 -- 20260925020000, outside class time: close every class and wait 5 minutes.
 -- Lock all check-in write tables before the backfill so an in-flight call of
@@ -8,6 +5,15 @@
 -- The guard rejects open or recently closed sessions; its exception rolls
 -- back the transaction, leaving the database unchanged. Idempotent; the
 -- browser still sends its raw random ID.
+
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 BEGIN;
 
 LOCK TABLE class_sessions, student_devices, session_devices, attendance_records

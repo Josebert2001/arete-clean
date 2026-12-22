@@ -38,6 +38,15 @@
 
 
 -- ═══ Shared: is this account a student of that cohort? ═════════════════════
+
+-- Not for re-running: 20261102010000_lecturer_removal_requests.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regclass('public.lecturer_removal_requests') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261102010000_lecturer_removal_requests.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION is_student_of_cohort(p_user_id UUID, p_department TEXT, p_level TEXT)
 RETURNS BOOLEAN
 LANGUAGE SQL
