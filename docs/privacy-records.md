@@ -11,7 +11,8 @@ details or student counts here.
 
 ## What is held and for how long
 
-Automatic deletion is **off** until the owner approves the periods and schedules it.
+The owner approved these periods on 22 December 2026. Deletion runs only once it is
+scheduled (last section); `SELECT * FROM cron.job;` shows whether it is.
 
 | Data | Why | Deleted |
 |---|---|---|
@@ -67,7 +68,12 @@ abroad apply.
 1. Apply `20261222100000_retention_cleanup.sql`. It deletes nothing.
 2. Make sure a backup exists that you can restore.
 3. Run `SELECT * FROM public.apply_arete_retention();` and read the counts.
-4. Once the periods are approved, run the two statements under "TO SWITCH ON" at
-   the end of the file, and update section 4 of the privacy policy.
+4. Run the two statements under "TO SWITCH ON" at the end of the file. Do it the
+   day the matching privacy policy goes live, since the policy says this runs.
 5. After a day, `SELECT * FROM public.retention_runs ORDER BY ran_at DESC LIMIT 5;`
    shows what each run removed.
+
+## If data leaks
+
+The incident plan is kept privately by the owner. It covers the notice to the
+Nigeria Data Protection Commission, due within 72 hours of learning of a breach.

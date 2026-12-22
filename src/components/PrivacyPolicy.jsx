@@ -87,14 +87,23 @@ export default function PrivacyPolicy({ contact = null }) {
       </Section>
 
       <Section title="4. How long we keep your data">
+        <p>We keep your account and progress until you delete your account. Other records are deleted automatically, by a daily cleanup:</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>Attendance, class sessions, course rosters and the log of attendance changes: 6 months after the academic session ends. We count a session as ending on 31 December of its second year.</li>
+          <li>Precise check-in location: cleared 30 days after the check-in. Your attendance mark stays.</li>
+          <li>Tutorial classes, with their activity and messages: 6 months after the class closes, or after 1 year without use.</li>
+          <li>Feedback: 1 year.</li>
+          <li>Resolved reports about files, and lecturer invitations that were never used: 6 months.</li>
+          <li>Usage counters: 7 days after they expire.</li>
+        </ul>
         <p>
-          Our proposed retention defaults are: rate-limit counters for 7 days; feedback for 2 years;
-          attendance and course rosters for the academic session plus 2 years; and resolved material
-          reports for 1 year. The automatic cleanup is not active until the owner approves and schedules it.
-          For accounts inactive for 3 years, we plan to notify the owner before deletion; inactivity-based
-          deletion is not automatic. You can download your readable data or request deletion from Profile
-          settings. Staff, lecturers, and course reps must contact an admin first. A student account deletion
-          also removes its attendance records and related audit snapshots.
+          Backup copies can hold deleted records for a while longer, until the backup itself is removed.
+          If an account is unused for 3 years, we plan to contact its owner before deleting it; that is not automatic.
+        </p>
+        <p>
+          You can download your readable data or request deletion from Profile settings. Staff, lecturers,
+          course reps and academic aides must contact an admin first. Deleting a student account also removes its attendance records
+          and related log entries.
         </p>
       </Section>
 
