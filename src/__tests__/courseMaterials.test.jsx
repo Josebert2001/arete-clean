@@ -215,12 +215,12 @@ describe('CourseMaterials loads', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Upload to CSC 101' }));
     };
     uploadPhoto();
-    await waitFor(() => expect(screen.getByText(/We read the text in your photo or scan/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/We read the text in your photo, so/)).toBeInTheDocument());
 
     fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ material: { id: 'm2' }, extracted: false, ocr: false, ocrSkipped: 'daily_limit' }) });
     uploadPhoto();
-    await waitFor(() => expect(screen.getByText(/reached today’s limit for reading photos and scans/)).toBeInTheDocument());
-    expect(screen.queryByText(/We read the text in your photo or scan/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/reached today’s limit for reading photos,/)).toBeInTheDocument());
+    expect(screen.queryByText(/We read the text in your photo, so/)).not.toBeInTheDocument();
   });
 
   it('lists aide uploads first, then rep uploads, with badges that still say unreviewed', async () => {

@@ -19,11 +19,9 @@
 //    node scripts/pregenerate-simplify.mjs --force       # redo entries that exist
 //    node scripts/pregenerate-simplify.mjs --dry         # count the work, call nothing
 //
-//  Needs GEMINI_API_KEY (or GROQ_API_KEY / OPENROUTER_API_KEY) in the
-//  environment. Resumable: existing entries are kept unless --force, so an
+//  Needs GROQ_API_KEY in the environment. Resumable: existing entries are kept unless --force, so an
 //  interrupted run picks up where it stopped. Expect roughly an hour for a full
-//  first run — Gemini's free tier is 15 requests/minute and the pacing below
-//  stays under it.
+//  first run, on a paid Groq plan: the free one stops at 100 requests a day.
 // ============================================================================
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -40,8 +38,8 @@ import { buildModelChain, generateTextWithFallback } from '../api/_lib/model.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'src', 'data', 'lectureNotes', 'generated');
 
-// Just under Gemini's free-tier 15 requests/minute, with headroom for retries.
-const DELAY_MS = 4500;
+// Under 10 requests/minute, Groq's free limit, with headroom for retries.
+const DELAY_MS = 6500;
 
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
@@ -86,8 +84,8 @@ async function simplify(chain, text, setting) {
     chain,
     system: SYSTEM_PROMPT,
     prompt: `${setting ? `Course context: ${setting}\n\n` : ''}Lecture-note excerpt:\n\n${text}`,
-    // Keep in step with api/simplify.js; the Gemini thinking cap now comes from
-    // the chain entries in model.js, so it cannot drift from the endpoint.
+    // Keep in step with api/simplify.js; the reasoning cap comes from the
+    // chain entries in model.js, so it cannot drift from the endpoint.
     maxOutputTokens: 1400,
     temperature: 0.4,
   });
@@ -96,9 +94,9 @@ async function simplify(chain, text, setting) {
 }
 
 async function main() {
-  const chain = dry ? [] : buildModelChain('light');
+  const chain = dry ? [] : buildModelChain('strong');
   if (!dry && chain.length === 0) {
-    console.error('No model provider key set (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).');
+    console.error('GROQ_API_KEY is not set.');
     process.exit(1);
   }
 

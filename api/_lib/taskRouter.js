@@ -1,12 +1,12 @@
 // ============================================================================
 //  Arete — Tutor task router
-//  Decides whether a tutor turn needs the STRONG Gemini model or can use the
+//  Decides whether a tutor turn needs the STRONG model or can use the
 //  fast LIGHT one. Pure heuristic: no extra LLM call, so it adds zero latency.
 //
 //  Bias is toward 'strong' — the tutor should be smart. We only downgrade to
 //  'light' for clearly trivial turns (greetings, acknowledgements, empty), so a
-//  real question is never answered by the weaker model. Both tiers are Gemini
-//  models chosen in buildModelChain(); this only picks which one leads.
+//  real question is never answered by the weaker model. Both tiers come
+//  from buildModelChain(); this only picks which model leads.
 // ============================================================================
 
 // Whole-message greeting ("hello", "good morning!", "hey 👋"). Anchored so

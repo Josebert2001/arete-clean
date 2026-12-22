@@ -1,18 +1,14 @@
 // ============================================================================
 //  Arete — AI Tutor Serverless Function (Vercel)
-//  Agentic tutor on the Vercel AI SDK with multi-provider fallback
-//  (Gemini → Groq → OpenRouter, see _lib/model.js): multi-turn conversations,
+//  Agentic tutor on the Vercel AI SDK with automatic model fallback
+//  (Groq only, see _lib/model.js for why): multi-turn conversations,
 //  streamed answers, and read-only tools for the student's saved progress and
 //  on-demand course/module detail.
 //
 //  SETUP:
-//  1. Get a free API key from any provider — Google AI Studio (Gemini),
-//     https://console.groq.com (Groq), or https://openrouter.ai (OpenRouter).
-//  2. In Vercel project → Settings → Environment Variables, add at least one:
-//       GEMINI_API_KEY   (primary — most generous free tier)
-//       GROQ_API_KEY     (fast fallback)
-//       OPENROUTER_API_KEY (last-resort fallback)
-//  3. Redeploy. The AI Tutor goes live and uses whichever providers are set.
+//  1. Get an API key at https://console.groq.com.
+//  2. In Vercel project → Settings → Environment Variables, add GROQ_API_KEY.
+//  3. Redeploy. The AI Tutor goes live.
 // ============================================================================
 
 import { stepCountIs } from 'ai';
@@ -307,7 +303,7 @@ export default async function handler(req, res) {
   if (!hasAnyProvider()) {
     return res.status(200).json({
       notConfigured: true,
-      answer: "The AI Tutor isn't connected yet — no model provider key is set. Add GEMINI_API_KEY (or GROQ_API_KEY / OPENROUTER_API_KEY) in your Vercel project settings and redeploy.",
+      answer: "The AI Tutor isn't connected yet — GROQ_API_KEY is not set. Add it in your Vercel project settings and redeploy.",
     });
   }
 
@@ -332,9 +328,9 @@ export default async function handler(req, res) {
     last.content = `[Studying: ${safeModuleContext}]\n\n${last.content}`;
   }
 
-  // Route the turn: real questions and coding/study tasks get the strong Gemini
-  // model; bare greetings and acknowledgements use the fast light tier. Both are
-  // Gemini (see buildModelChain); Groq/OpenRouter remain as automatic fallback.
+  // Route the turn: real questions and coding/study tasks get the strong
+  // model; bare greetings and acknowledgements use the fast light one. Each is
+  // the other's automatic fallback (see buildModelChain).
   const tier = classifyTaskTier(messages);
   const chain = buildModelChain(tier);
 
@@ -345,10 +341,9 @@ export default async function handler(req, res) {
     const { text: studentContext, departmentSlug, departmentLabel, redact } = await buildStudentContext(student);
 
     // Stream plain text so the frontend renders chunks as they arrive. The
-    // fallback helper tries each provider in turn (Gemini → Groq → OpenRouter),
-    // switching providers only before the first byte is sent — so a provider
-    // that rejects a request (e.g. Groq's 413) is transparently retried on the
-    // next one without the student seeing an error.
+    // fallback helper tries each model in turn, switching only before the first
+    // byte is sent — so a model that rejects a request is transparently retried
+    // on the next one without the student seeing an error.
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
 
@@ -366,12 +361,10 @@ export default async function handler(req, res) {
         // limiting how many times the (growing) context is resent — each step
         // counts against a provider's per-request token budget.
         stopWhen: stepCountIs(4),
-        // 1200 output tokens (~900 words) keeps answers concise and holds Groq's
-        // request under its free-tier 8K limit; Gemini has far more headroom.
+        // 1200 output tokens (~900 words) keeps answers concise. Groq
+        // counts it against the per-minute token limit up front.
         maxOutputTokens: 1200,
-        // temperature is set per-provider in model.js — Gemini 3.x is tuned for
-        // its defaults and shouldn't receive temperature/top_p/top_k. Gemini's
-        // thinking cap lives there too, on the chain entries: uncapped hidden
+        // temperature and the reasoning cap are set in model.js: uncapped hidden
         // reasoning would spend this same per-step budget and leave too little
         // for the visible reply. The tutor's tool calls already do the "look at
         // the whole course" work on demand, so this budget only needs to cover

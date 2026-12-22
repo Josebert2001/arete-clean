@@ -25,7 +25,7 @@ vi.mock('../../api/_lib/serviceRole.js', () => ({
 }));
 vi.mock('../../api/_lib/courseData.js', () => ({ findCourseBySlug: mocks.findCourse }));
 vi.mock('../../api/_lib/model.js', () => ({
-  buildModelChain: mocks.chain,
+  buildVisionChain: mocks.chain,
   generateTextWithFallback: mocks.generate,
 }));
 vi.mock('mammoth', () => ({ default: { extractRawText: mocks.mammothExtract } }));
@@ -110,9 +110,9 @@ beforeEach(() => {
   mocks.findCourse.mockReturnValue({ code: 'DSC 111', slug: 'known-course', materialsDepartment: 'general' });
   mocks.pdfParse.mockResolvedValue({ text: 'PDF text' });
   mocks.mammothExtract.mockResolvedValue({ value: 'Word text' });
-  // OCR off by default (no Gemini key), so the older cases are unaffected.
+  // OCR off by default (no Groq key), so the older cases are unaffected.
   mocks.chain.mockReturnValue([]);
-  mocks.generate.mockResolvedValue({ text: 'Transcribed board notes', provider: 'gemini-lite', error: null });
+  mocks.generate.mockResolvedValue({ text: 'Transcribed board notes', provider: 'groq-vision', error: null });
   vi.stubGlobal('fetch', vi.fn());
 });
 
@@ -442,7 +442,7 @@ describe('POST /api/extract', () => {
   });
 });
 
-describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
+describe('POST /api/extract — OCR for photos', () => {
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
   const SCANNED_PDF = Buffer.from('%PDF-1.7\n<< /Type /Page >> image only');
 
@@ -454,31 +454,30 @@ describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
   }
 
   beforeEach(() => {
-    mocks.chain.mockReturnValue([{ name: 'gemini-lite', model: {} }, { name: 'groq', model: {} }]);
+    mocks.chain.mockReturnValue([{ name: 'groq-vision', model: {} }]);
   });
 
-  it('transcribes a photo through Gemini only and stores the transcript as tutor text', async () => {
+  it('transcribes a photo and stores the transcript as tutor text', async () => {
     download.mockResolvedValue({ data: bytes(PNG), error: null });
     const res = await call(upload('png'));
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ material: { id: 'material-1' }, extracted: true, ocr: true, ocrSkipped: null, asAide: false });
-    expect(mocks.chain).toHaveBeenCalledWith('light');
     const args = mocks.generate.mock.calls[0][0];
-    // Groq cannot read images; falling back to it would only invent text.
-    expect(args.chain.map((p) => p.name)).toEqual(['gemini-lite']);
+    expect(args.chain.map((p) => p.name)).toEqual(['groq-vision']);
     expect(args.messages[0].content[0]).toEqual({ type: 'file', data: PNG, mediaType: 'image/png' });
     expect(args.abortSignal).toBeInstanceOf(AbortSignal);
     expect(rpc).toHaveBeenCalledWith('consume_rate_limit', expect.objectContaining({ p_namespace: 'ocr', p_limit: 15, p_window_seconds: 86_400 }));
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ file_type: 'png', extracted_text: 'Transcribed board notes' }));
   });
 
-  it('OCRs a PDF whose text layer is empty, as a PDF', async () => {
+  it('registers a scanned PDF without text, spends no OCR budget and says why', async () => {
     download.mockResolvedValue({ data: bytes(SCANNED_PDF), error: null });
     mocks.pdfParse.mockResolvedValue({ text: '  \n 1 \n' });
     const res = await call(upload('pdf'));
-    expect(res.body.ocr).toBe(true);
-    expect(mocks.generate.mock.calls[0][0].messages[0].content[0]).toMatchObject({ type: 'file', mediaType: 'application/pdf' });
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: 'Transcribed board notes' }));
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ ocr: false, ocrSkipped: 'scanned_pdf' });
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalledWith('consume_rate_limit', expect.objectContaining({ p_namespace: 'ocr' }));
   });
 
   it('leaves a PDF with a real text layer to pdf-parse and spends no OCR budget', async () => {
@@ -515,7 +514,7 @@ describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
 
   it('stores null text when the photo has no readable text', async () => {
     download.mockResolvedValue({ data: bytes(PNG), error: null });
-    mocks.generate.mockResolvedValue({ text: 'NO_TEXT.', provider: 'gemini-lite', error: null });
+    mocks.generate.mockResolvedValue({ text: 'NO_TEXT.', provider: 'groq-vision', error: null });
     const res = await call(upload('png'));
     expect(res.body).toMatchObject({ extracted: false, ocr: false });
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
@@ -538,7 +537,7 @@ describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
     expect(mocks.generate).not.toHaveBeenCalled();
   });
 
-  it('does not OCR file types Gemini cannot read', async () => {
+  it('does not OCR file types that cannot be read', async () => {
     const res = await call(upload('gif'));
     expect(res.statusCode).toBe(200);
     expect(download).not.toHaveBeenCalled();

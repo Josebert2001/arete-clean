@@ -41,9 +41,7 @@ need an end date too.
 |---|---|---|
 | Supabase | Everything above | Data processing agreement |
 | Vercel | Requests in transit, short server logs | Data processing agreement |
-| Google Gemini | AI questions, pasted code, note text, photos and scans for text reading | [Gemini API terms](https://ai.google.dev/gemini-api/terms) |
-| Groq | AI questions, pasted code, highlighted text | [Services agreement](https://console.groq.com/docs/legal/services-agreement) |
-| OpenRouter | The same, only when the others fail | [Privacy](https://openrouter.ai/privacy) |
+| Groq | AI questions, pasted code, note text, photos for text reading | [Services agreement](https://console.groq.com/docs/legal/services-agreement) |
 | JDoodle | Code run in the playground | [Privacy](https://www.jdoodle.com/privacy-policy) |
 | Brevo | Email address, for sign-in codes | Data processing agreement |
 | Paystack | Email address and payment details | [Privacy](https://paystack.com/privacy) |
@@ -56,12 +54,14 @@ abroad apply.
 
 - The tutor prompt carries level and department, never a name, email or reg number.
 - `api/_lib/redact.js` replaces the student's own details in what they type.
-- On Gemini's free tier Google may use the content to improve its products and
-  people may read it; the terms say not to submit personal information. A key
-  from a project with billing turned on is not used that way.
+- Groq is the only AI provider, chosen on 22 December 2026 because Areté may have
+  students under 18. Google's Gemini API terms do not allow an app that under-18s
+  are likely to use. Groq's agreement does not bar it, and leaves the app's owner
+  responsible for its own users.
 - Groq does not train on inputs. Zero Data Retention is a switch under Data
   Controls in its console.
-- OpenRouter is told to skip providers that store or train on prompts.
+- Adding another provider means checking its age and data terms first, then
+  updating the privacy policy and this page.
 
 ## Switching deletion on
 

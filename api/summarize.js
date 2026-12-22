@@ -10,8 +10,8 @@
 //  different button — if the two ever converge, merge them rather than leaving
 //  a student guessing which one they want.
 //
-//  Uses the shared multi-provider chain (Gemini → Groq → OpenRouter, see
-//  _lib/model.js) so a provider that rejects the request is retried on the next.
+//  Uses the shared model chain (_lib/model.js), so a model that rejects the
+//  request is retried on the next.
 // ============================================================================
 
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, PROBE_RATE_LIMIT } from './_lib/request-policy.js';
@@ -104,14 +104,14 @@ export default async function handler(req, res) {
   // See api/_lib/plan.js.
   if (await denyIfOverDailyQuota(req, res, student, 'summarize')) return;
 
-  // Strong tier, unlike simplify's light one: the input is several times larger
+  // Strong tier: the input is large
   // and the job is to decide what matters, which is where a light model starts
   // padding. Each topic is cached forever per device, so it is paid for once.
   const chain = buildModelChain('strong');
   if (chain.length === 0) {
     return res.status(200).json({
       notConfigured: true,
-      error: "Key points isn't connected yet — no model provider key is set (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).",
+      error: "Key points isn't connected yet — GROQ_API_KEY is not set.",
     });
   }
 
@@ -132,16 +132,14 @@ export default async function handler(req, res) {
     const outcome = await generateTextWithFallback({
       chain,
       system: SYSTEM_PROMPT,
-      // Reasoning tokens share this budget; the caps that stop them eating it
-      // live on the chain entries in model.js (thinkingBudget for Gemini,
-      // reasoningEffort for Groq). Same 1400 as simplify against an input up to
+      // Reasoning tokens share this budget; the cap that stops them eating it
+      // lives on the chain entries in model.js. Same 1400 as simplify against an input up to
       // 8x larger, so it is the first endpoint to truncate if a cap goes
       // missing — which is exactly what happened here in Aug 2026, back when
       // each caller carried its own copy and this one didn't.
       maxOutputTokens: 1400,
       prompt: `${setting ? `Course context: ${setting}\n\n` : ''}Lecture-note topic:\n\n${text}`,
-      // Low temperature keeps the recap faithful ("condense, don't expand");
-      // applied to Groq/OpenRouter only, never to Gemini (see model.js).
+      // Low temperature keeps the recap faithful ("condense, don't expand").
       temperature: 0.3,
     });
 

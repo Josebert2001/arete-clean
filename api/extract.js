@@ -5,8 +5,7 @@
 //  course_materials ROW ITSELF.
 //
 //  Supported for extraction: .txt (native), .docx (mammoth), .pdf (pdf-parse 2),
-//  plus OCR via Gemini for .png/.jpg/.jpeg and scanned PDFs (api/_lib/ocr.js)
-//  when GEMINI_API_KEY is set.
+//  plus OCR for .png/.jpg/.jpeg (api/_lib/ocr.js) when GROQ_API_KEY is set.
 //  Anything else still gets a row — just with extracted_text NULL.
 //
 //  WHY THE SERVER WRITES THE ROW
@@ -34,7 +33,7 @@
 // ============================================================================
 
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, enforceUserRateLimit } from './_lib/request-policy.js';
-import { ocrAvailable, needsOcr, ocrText, OCR_DAILY_LIMIT } from './_lib/ocr.js';
+import { ocrAvailable, needsOcr, isScannedPdf, ocrText, OCR_DAILY_LIMIT } from './_lib/ocr.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { serviceRoleClient, serviceRoleConfigured } from './_lib/serviceRole.js';
 import { findCourseBySlug } from './_lib/courseData.js';
@@ -255,12 +254,11 @@ export default async function handler(req, res) {
   // client because the bucket is public anyway; which object they belong to is
   // pinned by the object_id re-check below.
   //
-  // Photos (and scanned PDFs, decided after the text layer is read) are also
-  // downloaded when OCR is configured — see api/_lib/ocr.js.
+  // Photos are also downloaded when OCR is configured — see api/_lib/ocr.js.
   let text = null;
   let buffer = null;
   const ocrConfigured = ocrAvailable();
-  if (EXTRACTABLE.has(pathExt) || (ocrConfigured && needsOcr(pathExt, null, size))) {
+  if (EXTRACTABLE.has(pathExt) || (ocrConfigured && needsOcr(pathExt, size))) {
     try {
       const { data, error } = await db.storage.from(BUCKET).download(filePath);
       if (error || !data) throw error || new Error('storage returned no object');
@@ -290,12 +288,12 @@ export default async function handler(req, res) {
     }
   }
 
-  // OCR when the file had no usable text layer: always for a photo, and for a
-  // PDF whose layer came back (near-)empty, i.e. a scan. Budgeted per student
-  // per day; past the budget the upload is still registered, just without OCR.
+  // OCR for photos. Budgeted per student per day; past the budget the upload is
+  // still registered, just without OCR. A scanned PDF cannot be read, so the
+  // uploader is told. `text` is null when the parser failed, which is not a scan.
   let ocrUsed = false;
-  let ocrSkipped = null;
-  if (buffer && ocrConfigured && needsOcr(pathExt, text, size)) {
+  let ocrSkipped = text !== null && isScannedPdf(pathExt, text) ? 'scanned_pdf' : null;
+  if (buffer && ocrConfigured && needsOcr(pathExt, size)) {
     const budget = await enforceUserRateLimit(student, OCR_DAILY_LIMIT);
     if (budget.allowed) {
       const transcript = await ocrText(buffer, pathExt);

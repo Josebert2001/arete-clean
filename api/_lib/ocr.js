@@ -1,59 +1,56 @@
 // ============================================================================
-//  Arete — OCR for uploaded course materials (photos and scanned PDFs)
+//  Arete — OCR for uploaded course materials (photos)
 //  Used by api/extract.js only. Lives under _lib so it is not a Vercel function
 //  of its own — the project is at Hobby's 12-function cap.
 //
 //  WHY: most notes students and course reps actually share are phone photos of
-//  a board or handout, or scanned workbook pages. pdf-parse returns an empty
-//  string for a scanned PDF and images were never read at all, so the AI tutor
-//  got nothing from exactly the uploads that matter most.
+//  a board or handout, and without this the AI tutor gets nothing from them.
 //
-//  HOW: Gemini reads images and PDFs natively, so this sends the bytes to the
-//  Gemini entries of the existing model chain (api/_lib/model.js) and asks for a
-//  plain transcription. No new dependency, no new key. Groq and OpenRouter are
-//  dropped from the chain here because they cannot read images — falling back to
-//  them would only produce invented text.
+//  HOW: sends the bytes to Groq's image-reading model (buildVisionChain() in
+//  api/_lib/model.js) and asks for a plain transcription. The text models are
+//  never a fallback here: they cannot see the image and would invent text.
+//
+//  SCANNED PDFs ARE NOT READ. Groq takes images, not PDFs, and nothing here can
+//  turn a PDF page into an image. isScannedPdf() lets the endpoint tell the
+//  uploader to share photos of the pages instead.
 //
 //  Everything here is best-effort: any failure returns null and the upload is
 //  still registered, just without tutor text — the same contract as the
 //  existing .docx/.pdf extraction.
 // ============================================================================
 
-import { buildModelChain, generateTextWithFallback } from './model.js';
+import { buildVisionChain, generateTextWithFallback } from './model.js';
 
-// Extension → media type Gemini accepts. GIF is deliberately absent: Gemini does
-// not list it as a supported image type, and an animated board photo is not a
-// thing students upload.
+// Extension → media type. GIF is deliberately absent: an animated board photo is
+// not a thing students upload.
 const OCR_MEDIA_TYPES = {
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
-  pdf: 'application/pdf',
 };
 
-// The bytes travel inline as base64 (+33%), and Gemini caps an inline request at
-// 20 MB. Uploads may be 20 MB, so the largest ones are stored without OCR rather
+// The bytes travel inline as base64 (+33%), and Groq caps a file at 20 MB. Uploads may be 20 MB, so the largest ones are stored without OCR rather
 // than failing at the provider.
 export const OCR_MAX_BYTES = 12 * 1024 * 1024;
 
 // A PDF whose text layer yields fewer characters than this is treated as
 // scanned. Real typed notes clear it on page one; a scan yields "" or a stray
-// page number. A short genuine PDF that falls under it just gets read twice —
-// harmless.
+// page number.
 export const MIN_TEXT_LAYER_CHARS = 100;
 
 // Per-student OCR budget, on the shared consume_rate_limit() counter. Uploads
 // past it are still registered — only the OCR is skipped — so this never blocks
 // a student from sharing a file. It exists because each OCR call spends real
-// Gemini quota, and the upload limit alone (20 per 10 min, with delete and
+// AI quota, and the upload limit alone (20 per 10 min, with delete and
 // re-upload freeing quota slots) would allow thousands a day.
 export const OCR_DAILY_LIMIT = { namespace: 'ocr', limit: 15, windowMs: 24 * 60 * 60 * 1000 };
 
-// Keeps one slow multi-page scan from holding the upload open indefinitely.
+// Keeps one slow photo from holding the upload open indefinitely.
 const OCR_TIMEOUT_MS = 40_000;
 
-// ~50k characters, the most api/extract.js stores anyway.
-const OCR_MAX_OUTPUT_TOKENS = 12_000;
+// About 3,000 words, more than one photographed page holds. Groq counts this
+// against its per-minute token limit up front, so a larger number costs quota.
+const OCR_MAX_OUTPUT_TOKENS = 4_000;
 
 const NO_TEXT = 'NO_TEXT';
 
@@ -73,38 +70,32 @@ function looksLike(ext, buffer) {
   if (!buffer || buffer.length < 4) return false;
   if (ext === 'png') return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
   if (ext === 'jpg' || ext === 'jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-  if (ext === 'pdf') return buffer.subarray(0, 1024).includes('%PDF-');
   return false;
-}
-
-function geminiChain() {
-  // Light tier = flash-lite: the cheapest Gemini, and transcription needs no
-  // reasoning. The name filter drops the text-only providers (see header).
-  return buildModelChain('light').filter((provider) => provider.name.startsWith('gemini'));
 }
 
 /** True when an OCR-capable provider is configured. */
 export function ocrAvailable() {
-  return geminiChain().length > 0;
+  return buildVisionChain().length > 0;
 }
 
 /**
- * Should this upload be OCR'd? Images always (they have no text layer); PDFs
- * only when their text layer came back empty or near-empty.
+ * Should this upload be OCR'd? Every image that is not too large to send.
  *
- * @param {string} ext            lower-case file extension
- * @param {string|null} layerText text already extracted from the file, if any
- * @param {number|null} size      stored byte length, when known
+ * @param {string} ext       lower-case file extension
+ * @param {number|null} size stored byte length, when known
  */
-export function needsOcr(ext, layerText, size) {
+export function needsOcr(ext, size) {
   if (!OCR_MEDIA_TYPES[ext]) return false;
-  if (size !== null && size !== undefined && size > OCR_MAX_BYTES) return false;
-  if (ext === 'pdf') return (layerText || '').replace(/\s+/g, '').length < MIN_TEXT_LAYER_CHARS;
-  return true;
+  return !(size !== null && size !== undefined && size > OCR_MAX_BYTES);
+}
+
+/** Is this a PDF of pictures, with no text of its own to extract? */
+export function isScannedPdf(ext, layerText) {
+  return ext === 'pdf' && (layerText || '').replace(/\s+/g, '').length < MIN_TEXT_LAYER_CHARS;
 }
 
 /**
- * Transcribe the text in an image or scanned PDF. Never throws.
+ * Transcribe the text in an image. Never throws.
  *
  * @param {Buffer} buffer the file's bytes, already downloaded from storage
  * @param {string} ext    lower-case file extension
@@ -116,7 +107,7 @@ export async function ocrText(buffer, ext) {
   const mediaType = OCR_MEDIA_TYPES[ext];
   if (!mediaType || buffer.length > OCR_MAX_BYTES || !looksLike(ext, buffer)) return null;
 
-  const chain = geminiChain();
+  const chain = buildVisionChain();
   if (chain.length === 0) return null;
 
   try {
