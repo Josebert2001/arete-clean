@@ -9,20 +9,22 @@
 //  window and a `daily:<feature>` namespace, so it is per-student, held in
 //  Postgres and shared across every lambda instance — no new counter table.
 //
-//  WHEN NOTHING IS METERED
-//  Billing has to be switched on (PAYSTACK_SECRET_KEY and the service-role key
-//  both set). Until then there is no way to buy Premium, and capping students
-//  who cannot pay to lift the cap would just be a worse free tier — so every
-//  check here passes and the app behaves exactly as it did before billing.
+//  BEFORE BILLING IS ON
+//  Billing needs PAYSTACK_SECRET_KEY and the service-role key. Until then there
+//  is no way to buy Premium, so the free-tier numbers do not apply and nobody is
+//  sold an upgrade. Each student still has one generous daily cap across all the
+//  AI features, and one on the shared code runner, so that a single account
+//  cannot use up what everyone shares.
 //
 //  FAILS OPEN, like the limiter it sits on. If the Premium lookup errors (say
 //  the migration has not been applied yet) we cannot tell a paying student from
 //  a free one, and charging a paying student's quota is the worse mistake.
 // ============================================================================
 
-import { FREE_DAILY_LIMITS, PREMIUM_DAILY_LIMITS, FEATURE_LABELS, DAY_MS } from '../../src/data/plans.js';
+import { FREE_DAILY_LIMITS, PREMIUM_DAILY_LIMITS, UNBILLED_DAILY_LIMITS, FEATURE_LABELS, DAY_MS } from '../../src/data/plans.js';
 import { paystackConfigured } from './paystack.js';
 import { serviceRoleConfigured } from './serviceRole.js';
+import { envLimit } from './budget.js';
 import { enforceUserRateLimit, logRequest } from './request-policy.js';
 
 export function billingEnabled() {
@@ -69,10 +71,27 @@ export function fairUseMessage(feature, limit, retryAfterSeconds) {
   return `You've reached today's fair-use limit of ${limit} ${label}. It resets in ${aboutHours(retryAfterSeconds)}.`;
 }
 
+async function denyIfOverUnbilledCap(req, res, student, feature) {
+  const bucket = feature === 'run' ? 'run' : 'ai';
+  // Self-hosted Judge0 has no shared daily allowance to protect.
+  if (bucket === 'run' && process.env.RUNNER_PROVIDER === 'judge0') return false;
+  // AI_STUDENT_DAILY_LIMIT lowers the AI cap when the provider's own allowance
+  // is small: one student must not be able to spend the whole class's.
+  const limit = bucket === 'ai' ? envLimit('AI_STUDENT_DAILY_LIMIT', UNBILLED_DAILY_LIMITS.ai) : UNBILLED_DAILY_LIMITS.run;
+  const verdict = await enforceUserRateLimit(student, { namespace: `daily:${bucket}`, limit, windowMs: DAY_MS });
+  if (verdict.allowed) return false;
+
+  logRequest(req, feature, { denied: 'fair_use' });
+  res.setHeader('Retry-After', String(verdict.retryAfterSeconds));
+  res.status(429).json({ error: fairUseMessage(bucket, limit, verdict.retryAfterSeconds), kind: 'fair_use', feature, limit });
+  return true;
+}
+
 // Returns true when the handler should stop (it has already written the 429).
 // Call as `if (await denyIfOverDailyQuota(req, res, student, 'tutor')) return;`
 export async function denyIfOverDailyQuota(req, res, student, feature) {
-  if (!FREE_DAILY_LIMITS[feature] || !billingEnabled()) return false;
+  if (!FREE_DAILY_LIMITS[feature]) return false;
+  if (!billingEnabled()) return denyIfOverUnbilledCap(req, res, student, feature);
 
   const plan = await getPlan(student);
   if (plan.unknown) return false;

@@ -31,7 +31,7 @@ describe('plans config', () => {
   it('quotes the real Premium cap on every server-metered row, never "Unlimited"', () => {
     const rows = Object.fromEntries(planComparison().map((r) => [r.feature, r.premium]));
     const P = PREMIUM_DAILY_LIMITS;
-    const metered = { 'AI Tutor': [P.tutor], 'Live code explanations': [P.explainer], 'Simplify / Key points': [P.simplify, P.summarize], 'Explain-this web lookups': [P.research], 'Code playground runs': [P.run] };
+    const metered = { 'AI Tutor': [P.tutor], 'Live code explanations': [P.explainer], 'Simplify / Key points': [P.simplify, P.summarize], 'Explain-this lookups': [P.research], 'Code playground runs': [P.run] };
     for (const [feature, caps] of Object.entries(metered)) {
       expect(rows[feature], feature).not.toMatch(/unlimited/i);
       for (const cap of caps) expect(rows[feature], feature).toContain(String(cap));

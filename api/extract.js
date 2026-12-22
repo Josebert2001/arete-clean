@@ -33,6 +33,7 @@
 //  `authenticated`, so the browser cannot write the row at all any more.
 // ============================================================================
 
+import { spendAiBudget } from './_lib/budget.js';
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, enforceUserRateLimit } from './_lib/request-policy.js';
 import { ocrAvailable, needsOcr, ocrText, OCR_DAILY_LIMIT } from './_lib/ocr.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
@@ -297,7 +298,7 @@ export default async function handler(req, res) {
   let ocrSkipped = null;
   if (buffer && ocrConfigured && needsOcr(pathExt, text, size)) {
     const budget = await enforceUserRateLimit(student, OCR_DAILY_LIMIT);
-    if (budget.allowed) {
+    if (budget.allowed && (await spendAiBudget()).allowed) {
       const transcript = await ocrText(buffer, pathExt);
       if (transcript) {
         text = transcript;

@@ -23,7 +23,7 @@ vi.mock('../../api/_lib/sentry.js', () => ({ captureApiError: mocks.capture }));
 
 import { isValidWebhookSignature, verifyTransaction } from '../../api/_lib/paystack.js';
 import { settlePayment, revokePayment, createCheckout, newReference, REFERENCE_PATTERN } from '../../api/_lib/billing.js';
-import { PREMIUM_DAILY_LIMITS } from '../data/plans';
+import { PREMIUM_DAILY_LIMITS, UNBILLED_DAILY_LIMITS } from '../data/plans';
 import { denyIfOverDailyQuota, getPlan, quotaMessage, fairUseMessage } from '../../api/_lib/plan.js';
 import billingHandler from '../../api/billing.js';
 import webhookHandler from '../../api/paystack-webhook.js';
@@ -423,11 +423,26 @@ describe('daily quota', () => {
   });
   const later = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString();
 
-  it('meters nothing while billing is off', async () => {
+  it('applies one fair-use cap across the AI features while billing is off, and sells nothing', async () => {
     delete process.env.PAYSTACK_SECRET_KEY;
     const student = freeStudent({ allowed: false, remaining: 0, reset_at: later() });
-    expect(await denyIfOverDailyQuota({ headers: {} }, response(), student, 'tutor')).toBe(false);
-    expect(student.db.rpc).not.toHaveBeenCalled();
+    for (const feature of ['tutor', 'simplify']) {
+      const res = response();
+      expect(await denyIfOverDailyQuota({ headers: {} }, res, student, feature)).toBe(true);
+      expect(res.body).toMatchObject({ kind: 'fair_use', limit: UNBILLED_DAILY_LIMITS.ai });
+      expect(res.body.upgradePath).toBeUndefined();
+      expect(student.db.rpc).toHaveBeenLastCalledWith('consume_rate_limit', { p_namespace: 'daily:ai', p_limit: UNBILLED_DAILY_LIMITS.ai, p_window_seconds: 86400 });
+    }
+  });
+
+  it('caps code runs while billing is off only on the shared runner', async () => {
+    delete process.env.PAYSTACK_SECRET_KEY;
+    const student = freeStudent({ allowed: false, remaining: 0, reset_at: later() });
+    expect(await denyIfOverDailyQuota({ headers: {} }, response(), student, 'run')).toBe(true);
+    process.env.RUNNER_PROVIDER = 'judge0';
+    try {
+      expect(await denyIfOverDailyQuota({ headers: {} }, response(), student, 'run')).toBe(false);
+    } finally { delete process.env.RUNNER_PROVIDER; }
   });
 
   it.each(Object.entries(PREMIUM_DAILY_LIMITS))('allows Premium under the %s fair-use cap on the shared daily namespace', async (feature, limit) => {

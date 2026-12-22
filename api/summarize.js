@@ -18,6 +18,7 @@ import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, den
 import { captureApiError } from './_lib/sentry.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { denyIfOverDailyQuota } from './_lib/plan.js';
+import { spendAiBudget, sendAiBudgetSpent } from './_lib/budget.js';
 import { buildModelChain, hasAnyProvider, generateTextWithFallback } from './_lib/model.js';
 
 const SYSTEM_PROMPT = `You are Areté's lecture-note summariser for University of Uyo students in Nigeria. You will be given the full text of one lecture-note topic. The student has already read it — produce the revision recap they would want the night before the exam.
@@ -100,8 +101,8 @@ export default async function handler(req, res) {
     message: 'You have used your Key points allowance for now. Please wait a few minutes and try again.',
   })) return;
 
-  // Free-tier daily allowance — lifted by Premium, inert until billing is on.
-  // See api/_lib/plan.js.
+  // Per-student daily allowance: the plan's once billing is on, a fair-use cap
+  // before that. See api/_lib/plan.js.
   if (await denyIfOverDailyQuota(req, res, student, 'summarize')) return;
 
   // Strong tier, unlike simplify's light one: the input is several times larger
@@ -128,9 +129,13 @@ export default async function handler(req, res) {
   const topicTitle = typeof context?.topicTitle === 'string' ? context.topicTitle.slice(0, 120) : '';
   const setting = [courseCode, topicTitle].filter(Boolean).join(' — ');
 
+  // Charged last, so a refused or invalid request never uses the shared limit.
+  const budget = await spendAiBudget();
+  if (!budget.allowed) return sendAiBudgetSpent(req, res, 'summarize');
+
   try {
     const outcome = await generateTextWithFallback({
-      chain,
+      chain: budget.economy ? buildModelChain('light') : chain,
       system: SYSTEM_PROMPT,
       // Reasoning tokens share this budget; the caps that stop them eating it
       // live on the chain entries in model.js (thinkingBudget for Gemini,
