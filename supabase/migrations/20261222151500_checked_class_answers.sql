@@ -181,7 +181,7 @@ BEGIN
   RETURN v;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.tutor_class_board(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.tutor_class_board(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.tutor_class_board(UUID) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
