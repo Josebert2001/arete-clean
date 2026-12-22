@@ -72,12 +72,33 @@ describe('saved code runs', () => {
     expect(runKey({ ...program, source })).toBeNull();
   });
 
+  it.each([
+    ['python3', "print({'a', 'b'})"],
+    ['python3', "print({'a:1', 'b:2'})"],
+    ['python3', 'print(set("hello"))'],
+    ['python3', 'print({c for c in word})'],
+    ['python3', 'print(a.keys() & b.keys())'],
+    ['java', 'System.out.println(Set.of("a", "b"));'],
+  ])('never saves a %s program whose order can vary: %s', (language, source) => {
+    expect(runKey({ ...program, language, source })).toBeNull();
+  });
+
+  it.each([
+    ['python3', "d = {'a': 1, 'b': 2}\nprint(f'{d} {1}')"],
+    ['c', 'int a[] = {1, 2, 3};'],
+    ['java', 'int[] a = {1, 2, 3};'],
+  ])('still saves an ordinary %s program: %s', (language, source) => {
+    expect(runKey({ ...program, language, source })).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it('does nothing without a key or a database, and does not save a timeout', async () => {
     expect(await readRun('a'.repeat(64))).toBeNull();
     const upsert = vi.fn(async () => ({ error: null }));
     mocks.db = { from: () => ({ upsert }) };
     await saveRun(null, { output: 'x' });
     await saveRun('a'.repeat(64), { output: 'JDoodle - Timeout' });
+    await saveRun('a'.repeat(64), { output: 'Student@1b6d3586' });
+    await saveRun('a'.repeat(64), { output: '<__main__.Student object at 0x7f3a1c2b4d90>' });
     expect(upsert).not.toHaveBeenCalled();
     await saveRun('a'.repeat(64), { output: '1' });
     expect(upsert).toHaveBeenCalledOnce();
