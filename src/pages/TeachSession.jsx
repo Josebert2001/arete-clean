@@ -153,11 +153,13 @@ export default function TeachSession() {
     };
   }, [session?.id, loadRecords]);
 
-  // Again whenever someone new checks in, not on every 4-second poll.
+  // Again whenever someone checks in or a mark changes (a co-lecturer's room
+  // check included), not on every 4-second poll.
+  const marks = records.map(r => `${r.id}:${r.status}`).join();
   useEffect(() => {
     if (!session?.id) return;
     (async () => { await loadSignals(session.id); })();
-  }, [session?.id, records.length, loadSignals]);
+  }, [session?.id, marks, loadSignals]);
 
   const refreshChecks = useCallback(
     (sessionId) => Promise.all([loadRecords(sessionId), loadSignals(sessionId)]),

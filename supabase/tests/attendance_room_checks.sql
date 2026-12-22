@@ -106,6 +106,8 @@ DO $$ BEGIN
   UPDATE public.profiles SET reg_number = '21-CY-CS-002' WHERE id = auth.uid();
   BEGIN UPDATE public.profiles SET reg_number = '21/CY/CS/777' WHERE id = auth.uid(); RAISE EXCEPTION 'Changed a confirmed number';
   EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN UPDATE public.profiles SET reg_number = NULL WHERE id = auth.uid(); RAISE EXCEPTION 'Cleared a confirmed number';
+  EXCEPTION WHEN check_violation THEN NULL; END;
 END $$;
 SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000037';
 DO $$ BEGIN

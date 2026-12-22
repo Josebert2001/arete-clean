@@ -59,13 +59,16 @@ CREATE OR REPLACE FUNCTION public.guard_confirmed_reg()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_key TEXT := public.reg_key(NEW.reg_number);
+  v_old TEXT := CASE WHEN TG_OP = 'UPDATE' THEN public.reg_key(OLD.reg_number) END;
 BEGIN
-  IF v_key IS NULL OR (TG_OP = 'UPDATE' AND NEW.reg_number IS NOT DISTINCT FROM OLD.reg_number) THEN
+  IF TG_OP = 'UPDATE' AND NEW.reg_number IS NOT DISTINCT FROM OLD.reg_number THEN
     RETURN NEW;
   END IF;
-  -- Waits for a confirmation of the same number that is still being saved.
-  PERFORM pg_advisory_xact_lock(hashtextextended('reg:' || v_key, 0));
-  IF EXISTS (SELECT 1 FROM reg_confirmations WHERE student_id = NEW.id AND reg_key <> v_key) THEN
+  -- Waits for a confirmation of either number that is still being saved.
+  PERFORM pg_advisory_xact_lock(hashtextextended('reg:' || k, 0))
+    FROM (SELECT DISTINCT k FROM unnest(ARRAY[v_key, v_old]) k WHERE k IS NOT NULL ORDER BY k) keys;
+  -- Clearing it counts as a change: the number would stay reserved but unseen.
+  IF EXISTS (SELECT 1 FROM reg_confirmations WHERE student_id = NEW.id AND reg_key IS DISTINCT FROM v_key) THEN
     RAISE EXCEPTION 'Your reg number was confirmed by staff, so it cannot be changed here. Ask an admin if it is wrong.'
       USING ERRCODE = '23514';
   END IF;
