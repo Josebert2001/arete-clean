@@ -441,6 +441,21 @@ export const SCHEMA_MANIFEST = [
       { kind: 'source', name: 'assert_class_tutor', snippet: 'NOT public.can_run_classes() OR NOT EXISTS' },
     ],
   },
+  {
+    file: '20261222150000_attendance_room_checks.sql', risk: 'security',
+    what: 'Room checks, headcounts and confirmed reg numbers',
+    missing: 'Lecturers cannot do a room check or see warning signs, and anyone can use someone else\'s reg number.',
+    checks: [
+      { kind: 'relation', name: 'public.room_checks' },
+      { kind: 'relation', name: 'public.reg_confirmations' },
+      { kind: 'column', table: 'public.class_sessions', column: 'headcount' },
+      { kind: 'no_privilege', table: 'public.reg_confirmations', role: 'authenticated', privilege: 'INSERT' },
+      { kind: 'function', name: 'guard_confirmed_reg' },
+      { kind: 'function', name: 'session_checkin_signals' },
+      { kind: 'function', name: 'record_room_check' },
+      { kind: 'function', name: 'admin_confirm_reg' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */
