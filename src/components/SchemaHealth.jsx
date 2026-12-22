@@ -1,44 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { SCHEMA_MANIFEST, flattenChecks, summarize } from '../data/schemaManifest';
-
-const missingFn = (e) => e?.code === 'PGRST202' || e?.code === '42883';
+import { SCHEMA_MANIFEST } from '../data/schemaManifest';
+import { isGap, loadSchemaStatus } from '../utils/schemaStatus';
 
 /**
  * "Database setup" on /admin: which hand-applied migrations the database is
  * missing. The list of what to look for is src/data/schemaManifest.js; the
  * database only answers yes or no per item (admin_schema_check, migration
  * 20261203030000). A missing security migration is listed first, because
- * several protections fail open — nothing else on the site shows they are off.
+ * several protections give no other sign that they are off. The Admin link in
+ * the navbar carries the security count (useProtectionGaps).
  */
 export default function SchemaHealth() {
-  const checks = useMemo(() => flattenChecks().map((f) => f.check), []);
   const [state, setState] = useState({ status: 'loading', rows: [] });
   const [showAll, setShowAll] = useState(false);
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, status: 'loading' }));
-    try {
-      const { data, error } = await supabase.rpc('admin_schema_check', { p_checks: checks });
-      if (missingFn(error)) { setState({ status: 'needs-setup', rows: [] }); return; }
-      // An admin always gets one row per check. Anything else is not an
-      // answer, and reading it as "everything is missing" would be worse.
-      if (error || !Array.isArray(data) || data.length !== checks.length) {
-        setState({ status: 'error', rows: [] });
-        return;
-      }
-      const present = new Set(data.filter((r) => r.present).map((r) => r.idx));
-      setState({ status: 'ready', rows: summarize(present) });
-    } catch {
-      setState({ status: 'error', rows: [] });
-    }
-  }, [checks]);
+    setState(await loadSchemaStatus(supabase));
+  }, []);
 
   useEffect(() => { (async () => { await load(); })(); }, [load]);
 
   const rows = state.rows;
-  const gaps = rows.filter((r) => r.status === 'missing' || r.status === 'partial');
+  const gaps = rows.filter(isGap);
   const securityGaps = gaps.filter((r) => r.risk === 'security');
   const checked = rows.filter((r) => r.status !== 'unchecked');
   const ordered = [...securityGaps, ...gaps.filter((r) => r.risk !== 'security')];

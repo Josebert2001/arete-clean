@@ -15,7 +15,7 @@
 //  who cannot pay to lift the cap would just be a worse free tier — so every
 //  check here passes and the app behaves exactly as it did before billing.
 //
-//  FAILS OPEN, like the limiter it sits on. If the Premium lookup errors (say
+//  FAILS OPEN, unlike the limiter it sits on. If the Premium lookup errors (say
 //  the migration has not been applied yet) we cannot tell a paying student from
 //  a free one, and charging a paying student's quota is the worse mistake.
 // ============================================================================
