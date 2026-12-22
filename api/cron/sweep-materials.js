@@ -1,5 +1,6 @@
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders } from '../_lib/request-policy.js';
 import { serviceRoleClient, serviceRoleConfigured } from '../_lib/serviceRole.js';
+import { captureApiError, captureCronRun, captureSignal } from '../_lib/sentry.js';
 
 const BUCKET = 'course-materials';
 const MAX_OBJECTS = 200;
@@ -8,7 +9,25 @@ const BATCH = 50;
 const MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT = { namespace: 'sweep-materials', limit: 3, windowMs: 60 * 60 * 1000 };
 
+// Runs the sweep, then reports how it went: nobody is watching at 3 AM, and
+// this job answered 503 every night for weeks before anyone looked.
 export default async function handler(req, res) {
+  const configured = Boolean(process.env.CRON_SECRET && serviceRoleConfigured());
+  try {
+    await sweep(req, res);
+  } catch (err) {
+    console.error('sweep-materials failed:', err);
+    await captureApiError(err, { route: 'sweep-materials' });
+    if (!res.headersSent) res.status(500).json({ error: 'Material sweep failed.' });
+  }
+  if (req.method !== 'GET') return;
+  if (!configured) return captureSignal('sweep-not-configured', { route: 'sweep-materials' });
+  if (res.statusCode === 401) return captureSignal('cron-bad-secret', { route: 'sweep-materials' });
+  if (res.statusCode === 429) return;
+  await captureCronRun('sweep-materials', '0 3 * * *', res.statusCode === 200);
+}
+
+async function sweep(req, res) {
   applyApiHeaders(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });

@@ -1,0 +1,8 @@
+# Reviewed 22 December 2026: made-up keys in tests, and a localStorage key name.
+# Add a line only after checking the match is not a real key. A real one must be
+# replaced at its provider; removing it from the history is not enough.
+1ecad106d96d68a0f6019f2064b70e9c4934658e:src/__tests__/securebuildAdvisor.test.jsx:aws-access-token:59
+1ecad106d96d68a0f6019f2064b70e9c4934658e:src/__tests__/securebuildAdvisor.test.jsx:aws-access-token:62
+9b9338c8ba2c699ffd7a519090eb965b019c737d:src/__tests__/securebuildVerify.test.js:generic-api-key:7
+798316ffd1265494344b617db223c14d8ca80d45:src/utils/solvedFlags.js:generic-api-key:10
+908a3f26d761ebe288d24c3694a4ce584d333fd6:src/components/FlagChallenge.jsx:generic-api-key:14

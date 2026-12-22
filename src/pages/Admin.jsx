@@ -6,6 +6,7 @@ import { useLecturer } from '../components/useLecturer';
 import { getDepartment } from '../data/departments';
 import NewOfferingForm from '../components/NewOfferingForm';
 import SchemaHealth from '../components/SchemaHealth';
+import MonitoringStatus from '../components/MonitoringStatus';
 import ClassNoteReview from '../components/ClassNoteReview';
 import { rpcAction } from '../utils/rpcAction';
 import { FEATURE_LABELS, formatNaira } from '../data/plans';
@@ -112,6 +113,7 @@ export default function Admin() {
       {staffError && <Alert>{staffError}</Alert>}
 
       <SchemaHealth />
+      <MonitoringStatus />
       <StaffPanel staff={staff} reps={reps} aides={aidesReady ? aides : null} tutors={tutorsReady ? tutors : null} onChange={changed} />
       <RepsPanel reps={reps} onChange={changed} />
       <AidesPanel aides={aides} ready={aidesReady} onChange={changed} />

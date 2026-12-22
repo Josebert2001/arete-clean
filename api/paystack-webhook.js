@@ -25,7 +25,7 @@
 
 import { isValidWebhookSignature, paystackConfigured } from './_lib/paystack.js';
 import { settlePayment, revokePayment, REFERENCE_PATTERN } from './_lib/billing.js';
-import { captureApiError } from './_lib/sentry.js';
+import { captureApiError, captureSignal } from './_lib/sentry.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -74,10 +74,12 @@ export default async function handler(req, res) {
   } catch (err) {
     if (err.statusCode === 413) return res.status(413).json({ error: 'Webhook body too large.' });
     console.error('paystack-webhook: reading body failed:', err);
+    await captureApiError(err, { route: 'paystack-webhook', phase: 'read-body' });
     return res.status(500).json({ error: 'Could not read event.' });
   }
   if (!isValidWebhookSignature(raw, signature)) {
     console.error(JSON.stringify({ route: 'paystack-webhook', denied: 'bad_signature', hasSignature: Boolean(signature) }));
+    await captureSignal('paystack-bad-signature', { route: 'paystack-webhook' });
     return res.status(401).json({ error: 'Invalid signature.' });
   }
 
