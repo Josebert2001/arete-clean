@@ -59,6 +59,19 @@ describe('cellState for the Linux Lab', () => {
   });
 });
 
+describe('checked and claimed solves', () => {
+  it('marks a solve the database never checked', () => {
+    expect(cellState({ solved: true, checked: 0 }, 7)).toEqual({ status: 'claimed', label: 'Solved, not checked' });
+    expect(cellState({ solved: true, checked: 1, flag_wrong: 2 }, 7)).toEqual({ status: 'solved', label: 'Solved · 2 wrong tries' });
+  });
+  it('says how many lab missions were checked when some were not', () => {
+    expect(cellState({ steps: 5, checked: 2 }, 6, 'lab').label).toBe('5/6 missions, 2 checked');
+    expect(cellState({ steps: 5, checked: 5 }, 6, 'lab').label).toBe('5/6 missions');
+    expect(cellState({ steps: 1, checked: 1, solved: true }, 6, 'lab')).toEqual({ status: 'claimed', label: 'All solved, 1 checked' });
+    expect(cellState({ steps: 6, checked: 6, solved: true }, 6, 'lab')).toEqual({ status: 'solved', label: 'All solved' });
+  });
+});
+
 describe('board helpers', () => {
   const cells = [
     { student_id: 'a', module_id: 'sec-intro', solved: true },

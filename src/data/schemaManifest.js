@@ -441,6 +441,17 @@ export const SCHEMA_MANIFEST = [
       { kind: 'source', name: 'assert_class_tutor', snippet: 'NOT public.can_run_classes() OR NOT EXISTS' },
     ],
   },
+  {
+    file: '20261222151500_checked_class_answers.sql', risk: 'security',
+    what: 'The database checks class flags and Linux Lab answers',
+    missing: 'A tutor\'s board shows whatever the student\'s browser reports as solved, and cannot tell a checked answer from a claimed one.',
+    checks: [
+      { kind: 'relation', name: 'public.class_answers' },
+      { kind: 'column', table: 'public.class_events', column: 'verified' },
+      { kind: 'function', name: 'student_submit_class_answer' },
+      { kind: 'source', name: 'tutor_class_board', snippet: 'FILTER (WHERE e.verified) AS checked' },
+    ],
+  },
 ];
 
 /** Every check, flattened, with the entry it belongs to. */

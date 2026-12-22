@@ -113,7 +113,7 @@ export default function FlagChallenge({ challenge, moduleId, onSolve, onWrong, a
     if (hex === challenge.flagHash) {
       setSolved(true);
       persistSolvedFlag(moduleId);
-      if (onSolve) onSolve();
+      if (onSolve) onSolve(guess);
     } else {
       setStatus('wrong');
       // A tutorial class counts wrong tries; the guess itself is never sent.

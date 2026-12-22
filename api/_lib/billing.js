@@ -128,6 +128,12 @@ export async function settlePayment(reference, { expectedUserId } = {}) {
     return { status: TERMINAL_FAILURES.has(tx.status) ? (tx.status === 'abandoned' ? 'abandoned' : 'failed') : 'pending' };
   }
 
+  // A test-card payment is never worth a real pass on the live site.
+  if (tx.test && process.env.VERCEL_ENV === 'production') {
+    console.error('billing: refused a test payment on the live site', JSON.stringify({ reference }));
+    return { status: 'mismatch' };
+  }
+
   // Paystack says paid. Before granting, make sure it paid for THIS row: the
   // same reference, our currency, and at least the amount we quoted.
   if (tx.reference !== reference || tx.currency !== payment.currency || !(tx.amountKobo >= payment.amount_kobo)) {
