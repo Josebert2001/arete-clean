@@ -451,9 +451,18 @@ export const SCHEMA_MANIFEST = [
       { kind: 'source', name: 'consume_rate_limit', snippet: 'GREATEST(rl.reset_at, rl.started_at + v_window)' },
       { kind: 'source', name: 'check_in', snippet: "consume_rate_limit('check-in', 15, 600)" },
       { kind: 'source', name: 'check_in', snippet: "v_device_hash := encode(digest(p_device_hash, 'sha256'), 'hex');" },
-      { kind: 'source', name: 'reset_student_device', snippet: 'More than one account uses that reg number' },
       { kind: 'constraint', table: 'public.user_progress', name: 'user_progress_size' },
       { kind: 'function', name: 'limit_progress_rows' },
+    ],
+  },
+  {
+    file: '20261223000000_admin_second_step.sql', risk: 'security',
+    what: 'Admin rights need a second sign-in step',
+    missing: 'The admin page asks for a code but the database does not, so anyone who gets into an admin\'s email account still has admin rights. Set up your own device on this page before running it.',
+    checks: [
+      { kind: 'source', name: 'is_admin', snippet: "auth.jwt() ->> 'aal'" },
+      { kind: 'source', name: 'reset_student_device', snippet: 'IF NOT is_admin() AND NOT EXISTS' },
+      { kind: 'source', name: 'reset_student_device', snippet: 'More than one account uses that reg number' },
     ],
   },
 ];
