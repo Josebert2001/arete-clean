@@ -456,6 +456,16 @@ export const SCHEMA_MANIFEST = [
     ],
   },
   {
+    file: '20261222020000_visitors_no_database_access.sql', risk: 'security',
+    what: 'People who are not signed in have no access to the database at all',
+    missing: 'Visitors are still turned away, but only by each table and function checking for itself.',
+    checks: [
+      { kind: 'no_privilege', table: 'public.profiles', role: 'anon', privilege: 'SELECT' },
+      { kind: 'no_privilege', table: 'public.course_materials', role: 'anon', privilege: 'SELECT' },
+      { kind: 'no_privilege', table: 'public.user_progress', role: 'anon', privilege: 'UPDATE' },
+    ],
+  },
+  {
     file: '20261223000000_admin_second_step.sql', risk: 'security',
     what: 'Admin rights need a second sign-in step',
     missing: 'The admin page asks for a code but the database does not, so anyone who gets into an admin\'s email account still has admin rights. Set up your own device on this page before running it.',

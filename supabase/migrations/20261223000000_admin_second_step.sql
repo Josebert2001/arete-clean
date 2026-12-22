@@ -22,11 +22,10 @@
 -- Do that only when you are about to set up again straight away: until you do,
 -- anyone who can open your email inbox could set it up instead of you.
 --
--- TO TURN THE SECOND STEP OFF: run the is_admin() definition in
--- 20260924000000_attendance_admin.sql again.
+-- TO TURN THE SECOND STEP OFF: see docs/admin-second-step.md.
 --
--- Needs 20260923050000, 20260924000000 and 20261110000000. If you ever re-run a file that
--- defines any of these (20261110000000 for the files policy), run this one again after it.
+-- Needs 20260923050000, 20260924000000 and 20261110000000. If you ever re-run
+-- 20261110000000 or 20261222000000, run this one again after it.
 
 BEGIN;
 
@@ -52,7 +51,7 @@ AS $$
      AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = auth.uid() AND role = 'admin');
 $$;
 
-REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.reset_student_device(p_reg_number TEXT)
@@ -96,7 +95,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.reset_student_device(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reset_student_device(TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reset_student_device(TEXT) TO authenticated;
 
 -- Opening uploaded files as an admin looked the role up another way.

@@ -43,5 +43,14 @@ This makes the Supabase account the last key, so it needs its own two-step sign-
 
 ## Turning it off
 
-Run the `is_admin()` definition in `20260924000000_attendance_admin.sql` again.
-The Admin page still asks for a code, but the database stops requiring it.
+Run this in the Supabase SQL editor. The Admin page still asks for a code, but the
+database stops requiring it. Running the migration again turns it back on.
+
+```sql
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (SELECT 1 FROM user_roles WHERE user_id = auth.uid() AND role = 'admin');
+$$;
+```

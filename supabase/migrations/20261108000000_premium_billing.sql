@@ -27,6 +27,14 @@
 -- payment. profiles is deliberately NOT where Premium lives: students can UPDATE
 -- their own profile row, so a premium_until column there would be self-grantable.
 
+-- Not for re-running: 20261108020000_premium_refunds.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.revoke_premium_pass(text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261108020000_premium_refunds.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS billing_payments (
   reference               TEXT        PRIMARY KEY,
   -- SET NULL, not CASCADE: deleting an account removes who paid, but keeps the

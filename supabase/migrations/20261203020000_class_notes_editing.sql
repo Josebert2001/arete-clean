@@ -20,6 +20,15 @@
 -- mixed into the note; hiding any source after a report hides the note.
 
 -- ═══ 1. Sources ═════════════════════════════════════════════════════════════
+
+-- Not for re-running: 20261203050000_academic_aides.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regclass('public.academic_aides') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261203050000_academic_aides.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS public.class_note_sources (
   material_id UUID    PRIMARY KEY REFERENCES public.course_materials(id) ON DELETE CASCADE,
   note_id     UUID    NOT NULL REFERENCES public.class_notes(id) ON DELETE CASCADE,

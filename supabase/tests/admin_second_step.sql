@@ -20,6 +20,7 @@ DO $$ BEGIN
 END $$;
 
 SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000041';
 
 -- An admin who only opened an email link has no admin rights.
 DO $$
@@ -59,6 +60,7 @@ DO $$ BEGIN
 END $$;
 
 -- The second step gives nobody else admin rights, and lecturers do not need it.
+SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000042';
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000042","role":"authenticated","aal":"aal2"}', true);
 DO $$ BEGIN
   ASSERT NOT public.is_admin(), 'Lecturer became an admin';

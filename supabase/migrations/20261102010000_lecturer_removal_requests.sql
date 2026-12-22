@@ -15,6 +15,14 @@
 -- A lecturer assigned directly and removed without ever opening or marking a
 -- class leaves no evidence and cannot be recovered; tell the admin about this gap.
 
+-- Not for re-running: 20261102020000_rep_terms.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.admin_renew_course_rep(uuid,boolean)') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261102020000_rep_terms.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS lecturer_removal_requests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   offering_id UUID NOT NULL REFERENCES course_offerings(id) ON DELETE CASCADE,
