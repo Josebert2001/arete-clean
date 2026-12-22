@@ -49,7 +49,7 @@ describe('SchemaHealth', () => {
     const items = within(screen.getByRole('region', { name: 'Database setup' })).getAllByRole('listitem');
     expect(items[0]).toHaveTextContent('20260827000000_rate_limits.sql');
     expect(items[0]).toHaveTextContent('Security');
-    expect(items[0]).toHaveTextContent('one account can use up the shared AI');
+    expect(items[0]).toHaveTextContent('one account can use up more of the shared AI');
     expect(items[1]).toHaveTextContent('20261203010000_class_notes.sql');
   });
 

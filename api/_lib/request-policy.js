@@ -1,3 +1,5 @@
+import { captureApiError } from './sentry.js';
+
 // CORS origin wall. NEVER default to "*", and never fall back to a permissive
 // value when the environment is merely unrecognised.
 //
@@ -91,6 +93,10 @@ export function applyApiHeaders(res) {
 }
 
 export function enforceRateLimit(req, { namespace, limit, windowMs }) {
+  return chargeInMemory(`${namespace}:${getClientIp(req)}`, { limit, windowMs });
+}
+
+function chargeInMemory(key, { limit, windowMs }) {
   const store = getStore();
   const now = Date.now();
 
@@ -98,7 +104,6 @@ export function enforceRateLimit(req, { namespace, limit, windowMs }) {
     cleanupExpiredEntries(store, now);
   }
 
-  const key = `${namespace}:${getClientIp(req)}`;
   const existing = store.get(key);
 
   if (!existing || now >= existing.resetAt) {
@@ -150,23 +155,33 @@ export function setRateLimitHeaders(res, { limit, remaining, resetAt }) {
 // and keys the bucket off auth.uid() internally — so `student.db` (the caller's
 // own RLS-scoped client) is enough and no service-role key is needed here.
 //
-// FAILS OPEN, deliberately. Migrations in this project are applied by hand, so
-// deployed code can legitimately run against a database where the function does
-// not exist yet; a database hiccup must not take the tutor down either. When
-// this can't reach a verdict the request proceeds on the in-memory limiter that
-// already ran, and the failure is logged rather than swallowed.
-export async function enforceUserRateLimit(student, { namespace, limit, windowMs }) {
-  const windowSeconds = Math.ceil(windowMs / 1000);
-  const fallback = {
-    allowed: true,
-    limit,
-    remaining: limit - 1,
-    resetAt: Date.now() + windowMs,
-    retryAfterSeconds: windowSeconds,
-    degraded: true,
-  };
+// FALLS BACK, never off. Migrations in this project are applied by hand, so
+// deployed code can meet a database where the function does not exist yet, and a
+// database hiccup must not take the tutor down. When Postgres gives no verdict
+// the same limit is counted per student in this instance's memory instead. That
+// is weaker (each instance counts for itself and a cold start forgets), but one
+// account can no longer spend without any per-student limit. It is logged every
+// time and reported to Sentry once per instance, because nothing else shows it.
+let reportedDegraded = false;
 
-  if (!student?.db) return fallback;
+async function degradedVerdict(student, { namespace, limit, windowMs }, reason) {
+  console.error(`consume_rate_limit(${namespace}) gave no verdict, counting in memory:`, reason);
+  if (!reportedDegraded) {
+    reportedDegraded = true;
+    await captureApiError(new Error('Per-student limits are running on the in-memory fallback'), {
+      area: 'rate-limit', namespace,
+    });
+  }
+  // `student:` keeps these apart from the per-IP buckets in the same store.
+  const key = `student:${namespace}:${student?.user?.id ?? 'unknown'}`;
+  return { ...chargeInMemory(key, { limit, windowMs }), degraded: true };
+}
+
+export async function enforceUserRateLimit(student, config) {
+  const { namespace, limit, windowMs } = config;
+  const windowSeconds = Math.ceil(windowMs / 1000);
+
+  if (!student?.db) return degradedVerdict(student, config, 'no database client');
 
   try {
     const { data, error } = await student.db.rpc('consume_rate_limit', {
@@ -176,15 +191,13 @@ export async function enforceUserRateLimit(student, { namespace, limit, windowMs
     });
 
     if (error) {
-      console.error(`consume_rate_limit(${namespace}) failed, allowing request:`, error.message);
-      return fallback;
+      return degradedVerdict(student, config, error.message);
     }
 
     // The function RETURNS TABLE, so PostgREST hands back an array of one row.
     const row = Array.isArray(data) ? data[0] : data;
     if (!row || typeof row.allowed !== 'boolean') {
-      console.error(`consume_rate_limit(${namespace}) returned an unexpected shape, allowing request`);
-      return fallback;
+      return degradedVerdict(student, config, 'unexpected response shape');
     }
 
     const resetAt = new Date(row.reset_at).getTime();
@@ -199,8 +212,7 @@ export async function enforceUserRateLimit(student, { namespace, limit, windowMs
       degraded: false,
     };
   } catch (err) {
-    console.error(`consume_rate_limit(${namespace}) threw, allowing request:`, err);
-    return fallback;
+    return degradedVerdict(student, config, err);
   }
 }
 
