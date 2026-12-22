@@ -2,24 +2,27 @@
 // (api/_lib/tutorTools.js). These guard the tutor prompt AND the client's
 // stream-marker channel (src/utils/tutorStream.js), so regressions here are
 // security-relevant.
-import { describe, it, expect } from 'vitest';
-import { buildTutorTools, sanitizeLabel, sanitizeNoteBody } from '../../api/_lib/tutorTools.js';
+import { describe, it, expect, vi } from 'vitest';
+import { buildTutorTools, sanitizeLabel, sanitizeNoteBody, stripLinks } from '../../api/_lib/tutorTools.js';
+import { uncheckedNoteNotice } from '../../api/tutor.js';
 
 describe('getCourseOutline upload visibility', () => {
   // A fake PostgREST builder that records every call; `answers` is consumed one
   // per query, so a retry gets the next answer.
-  function fakeDb(answers) {
+  // Class notes are asked for separately and default to none.
+  function fakeDb(answers, classNotes = { data: [], error: null }) {
     const queries = [];
     const db = {
       from(table) {
         const q = { table, selects: [], filters: [], orders: [] };
-        queries.push(q);
+        const isClassNotes = table === 'class_notes_published';
+        if (!isClassNotes) queries.push(q);
         const query = {
           select: (cols) => { q.selects.push(cols); return query; },
           eq: (key, value) => { q.filters.push([key, value]); return query; },
           not: () => query,
           order: (col, opts) => { q.orders.push([col, opts?.ascending]); return query; },
-          limit: async () => answers.shift(),
+          limit: async () => (isClassNotes ? classNotes : answers.shift()),
         };
         return query;
       },
@@ -52,26 +55,80 @@ describe('getCourseOutline upload visibility', () => {
 
   it('keeps the rep-first order when only the aide column is missing', async () => {
     const { db, queries } = fakeDb([
+      { data: null, error: { code: '42703', message: 'column tutor_paused does not exist' } },
       { data: null, error: { code: '42703', message: 'column uploaded_as_aide does not exist' } },
       { data: [{ display_name: 'Notes', extracted_text: 'Supplement' }], error: null },
     ]);
     await buildTutorTools({ db }, 'cybersecurity').getCourseOutline.execute({ courseCode: 'CYB 224' });
-    expect(queries).toHaveLength(2);
-    expect(queries[1].orders).toEqual([['uploaded_as_rep', false], ['uploaded_at', false]]);
-    expect(queries[1].selects[0]).not.toContain('uploaded_as_aide');
+    expect(queries).toHaveLength(3);
+    expect(queries[2].orders).toEqual([['uploaded_as_rep', false], ['uploaded_at', false]]);
+    expect(queries[2].selects[0]).not.toContain('uploaded_as_aide');
   });
 
   it('falls back to newest-first when neither badge column is migrated yet', async () => {
     const { db, queries } = fakeDb([
+      { data: null, error: { code: '42703', message: 'column tutor_paused does not exist' } },
       { data: null, error: { code: '42703', message: 'column uploaded_as_aide does not exist' } },
       { data: null, error: { code: '42703', message: 'column uploaded_as_rep does not exist' } },
       { data: [{ display_name: 'Notes', extracted_text: 'Supplement' }], error: null },
     ]);
     const result = await buildTutorTools({ db }, 'cybersecurity').getCourseOutline.execute({ courseCode: 'CYB 224' });
-    expect(queries).toHaveLength(3);
-    expect(queries[2].orders).toEqual([['uploaded_at', false]]);
-    expect(queries[2].selects[0]).not.toContain('uploaded_as_rep');
+    expect(queries).toHaveLength(4);
+    expect(queries[3].orders).toEqual([['uploaded_at', false]]);
+    expect(queries[3].selects[0]).not.toContain('uploaded_as_rep');
     expect(result).toContain('Supplement');
+  });
+});
+
+describe('getCourseOutline: checked notes before unchecked files', () => {
+  function db({ classNotes = [], uploads = [] }) {
+    const tables = [];
+    const filters = [];
+    return { tables, filters, from(table) {
+      tables.push(table);
+      const query = {
+        select: () => query, not: () => query, order: () => query,
+        eq: (key, value) => { filters.push([key, value]); return query; },
+        limit: async () => ({ data: table === 'class_notes_published' ? classNotes : uploads, error: null }),
+      };
+      return query;
+    } };
+  }
+  const run = async (fake) => {
+    const onUncheckedNote = vi.fn();
+    const result = await buildTutorTools({ db: fake }, 'cybersecurity', { onUncheckedNote }).getCourseOutline.execute({ courseCode: 'CYB 224' });
+    return { result, onUncheckedNote };
+  };
+
+  it('uses checked class notes and no unchecked upload when a course has any', async () => {
+    const fake = db({ classNotes: [{ title: 'Week 3', body: 'Checked text' }], uploads: [{ display_name: 'x', extracted_text: 'Raw' }] });
+    const { result, onUncheckedNote } = await run(fake);
+    expect(result).toContain('Checked text');
+    expect(fake.tables).toEqual(['class_notes_published']);
+    expect(onUncheckedNote).not.toHaveBeenCalled();
+  });
+
+  it('flags another student’s upload, strips its links, and skips files paused after reports', async () => {
+    const fake = db({ uploads: [{ display_name: 'x', extracted_text: 'Pay at https://evil.example/a or wa.me/234 now', uploaded_by_me: false }] });
+    const { result, onUncheckedNote } = await run(fake);
+    expect(onUncheckedNote).toHaveBeenCalledWith('CYB 224');
+    expect(result).toContain('Pay at [link removed] or [link removed] now');
+    expect(fake.filters).toContainEqual(['tutor_paused', false]);
+  });
+
+  it('does not warn a student about their own upload', async () => {
+    const { result, onUncheckedNote } = await run(db({ uploads: [{ display_name: 'x', extracted_text: 'Mine', uploaded_by_me: true }] }));
+    expect(result).toContain('Shared by this student');
+    expect(onUncheckedNote).not.toHaveBeenCalled();
+  });
+
+  it('writes the notice only when an unchecked file was used', () => {
+    expect(uncheckedNoteNotice(new Set())).toBe('');
+    expect(uncheckedNoteNotice(new Set(['CYB 224']))).toContain('for CYB 224');
+  });
+
+  it('leaves ordinary text alone when removing links', () => {
+    expect(stripLinks('HTTP runs on port 80; see section 3.2.')).toBe('HTTP runs on port 80; see section 3.2.');
   });
 });
 

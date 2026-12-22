@@ -18,7 +18,8 @@ async function call(auth = 'Bearer secret') {
 beforeEach(() => {
   process.env.CRON_SECRET = 'secret';
   mocks.configured.mockReturnValue(true);
-  list = vi.fn(async folder => folder === ''
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  list = vi.fn(async (folder, { offset = 0 } = {}) => offset > 0 ? { data: [], error: null } : folder === ''
     ? { data: [{ name: 'cyb-224', id: null }], error: null }
     : { data: [
       { id: '1', name: 'orphan.pdf', created_at: '2020-01-01T00:00:00Z' },
@@ -43,12 +44,32 @@ describe('material orphan sweep', () => {
   });
   it('returns 503 when secrets are unset', async () => {
     delete process.env.CRON_SECRET;
-    expect((await call()).code).toBe(503);
+    const res = await call();
+    expect(res.code).toBe(503);
+    // The log names the setting; the public answer does not.
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('CRON_SECRET'));
+    expect(JSON.stringify(res.body)).not.toContain('CRON_SECRET');
   });
   it('removes only old unregistered objects', async () => {
     const res = await call();
     expect(res.code).toBe(200);
     expect(res.body).toEqual({ scanned: 3, removed: 1 });
     expect(remove).toHaveBeenCalledWith(['cyb-224/orphan.pdf']);
+  });
+  it('reaches leftovers past the first pages and in every course on one run', async () => {
+    const old = '2020-01-01T00:00:00Z';
+    const files = (n) => Array.from({ length: n }, (_, i) => ({ id: `${i}`, name: `${i === n - 1 ? 'orphan' : `kept${i}`}.pdf`, created_at: old }));
+    const folders = { 'aaa-111': files(250), 'zzz-499': files(3) };
+    // Pages shorter than asked for, as storage may return.
+    list.mockImplementation(async (folder, { offset = 0 } = {}) => ({
+      data: folder === '' ? Object.keys(folders).map(name => ({ name, id: null })) : folders[folder].slice(offset, offset + 100), error: null,
+    }));
+    mocks.client.mockReturnValue({
+      storage: { from: () => ({ list, remove }) },
+      from: () => ({ select: () => ({ in: async (_c, paths) => ({ data: paths.filter(p => !p.includes('orphan')).map(file_path => ({ file_path })), error: null }) }) }),
+    });
+    const res = await call();
+    expect(res.body).toEqual({ scanned: 253, removed: 2 });
+    expect(remove.mock.calls.flat(2).sort()).toEqual(['aaa-111/orphan.pdf', 'zzz-499/orphan.pdf']);
   });
 });
