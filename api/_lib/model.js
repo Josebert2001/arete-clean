@@ -135,7 +135,11 @@ export function buildModelChain(tier = 'strong') {
 
   if (process.env.OPENROUTER_API_KEY) {
     const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
-    chain.push({ name: 'openrouter', model: openrouter('openrouter/free'), options: { temperature: 0.65 } });
+    // Free models often come with permission to store or train on prompts.
+    // 'deny' keeps to providers that do not, so this step fails when there are
+    // none. That is intended: student text is not the price of a last resort.
+    const model = openrouter('openrouter/free', { provider: { data_collection: 'deny' } });
+    chain.push({ name: 'openrouter', model, options: { temperature: 0.65 } });
   }
 
   return chain;

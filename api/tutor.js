@@ -24,6 +24,7 @@ import { getCourseIndexForDepartment, MODULE_INDEX } from './_lib/courseData.js'
 import { buildTutorTools } from './_lib/tutorTools.js';
 import { buildModelChain, hasAnyProvider, streamTextWithFallback } from './_lib/model.js';
 import { classifyTaskTier } from './_lib/taskRouter.js';
+import { buildRedactor } from './_lib/redact.js';
 
 // departmentLabel personalises the opening line and the "outside the
 // programme" fallback near the end; courseIndex is scoped to the student's
@@ -75,7 +76,7 @@ HOW TO TUTOR:
 - BE CONCISE — this is a hard rule, not a preference. Answer the actual question in the fewest words that are still correct, then STOP. A simple definition or factual question deserves 2–4 sentences or a short list — aim under ~120 words. Keep list items to a single line each where you can. Reserve longer answers (full worked examples, step-by-step derivations) for when the student explicitly asks for depth, or correctness genuinely requires it
 - Do NOT pad. No preamble, no restating the question, and do NOT tack on unsolicited "in your programme you'll also study this in COURSE X…" cross-references or extra background the student didn't ask for. If a course pointer is genuinely useful, keep it to a short clause — never a whole paragraph
 - Be warm and encouraging, but briefly — a short friendly tone, not extra sentences of reassurance
-- If the student just greets you ("hello", "hi", "good morning") or makes small talk, reply in ONE short, warm line and ask what they're working on. Do NOT re-introduce yourself or list what you can help with — the app has already shown that. Use their first name if you know it (e.g. "Hey Josebert! 👋 What are you working on today?")
+- If the student just greets you ("hello", "hi", "good morning") or makes small talk, reply in ONE short, warm line and ask what they're working on. Do NOT re-introduce yourself or list what you can help with — the app has already shown that. For example: "Hey! 👋 What are you working on today?"
 - If asked about something outside the programme (e.g. a random general topic), help briefly then gently note you are optimised for ${departmentLabel}'s curriculum
 - If context suggests the student is on a specific module (passed via [Studying:] tag), use that module's content to answer precisely`;
 }
@@ -206,18 +207,20 @@ function departmentLabelFor(departmentSlug, departmentOther) {
   return DEPARTMENT_LABELS[departmentSlug] || DEPARTMENT_LABELS.cybersecurity;
 }
 
-// Builds the STUDENT CONTEXT line for a signed-in student, enriched with their
-// profile (first name, level, department) so the tutor can address them
-// naturally, pitch explanations at the right year, and scope the course
-// catalogue to their own programme. The profile read is RLS-scoped to the
-// student's own row; a lookup failure is non-fatal — we fall back to no
-// name or level and the default (Cybersecurity) catalogue.
+// Builds the STUDENT CONTEXT line for a signed-in student from their profile
+// (level, department) so the tutor can pitch explanations at the right year and
+// scope the course catalogue to their own programme. The profile read is
+// RLS-scoped to the student's own row; a lookup failure is non-fatal — we fall
+// back to no level and the default (Cybersecurity) catalogue.
+//
+// The name and reg number are read only to build `redact`, which removes them
+// from what the student typed. They must never go into `text`.
 export async function buildStudentContext(student) {
   let profile = null;
   try {
     const { data } = await student.db
       .from('profiles')
-      .select('full_name, level, department, department_other')
+      .select('full_name, reg_number, level, department, department_other')
       .eq('id', student.user.id)
       .maybeSingle();
     profile = data || null;
@@ -225,24 +228,24 @@ export async function buildStudentContext(student) {
     // Profile is optional enrichment — ignore and continue without it.
   }
 
-  const firstName = profile?.full_name ? sanitizeContextValue(profile.full_name).split(/\s+/)[0] : '';
   const level = profile?.level ? sanitizeContextValue(profile.level, 12) : '';
   const departmentSlug = profile?.department || 'cybersecurity';
   const departmentOther = profile?.department_other ? sanitizeContextValue(profile.department_other, 40) : '';
   const departmentLabel = departmentLabelFor(departmentSlug, departmentOther);
 
-  const identity = [
-    firstName && `their name is ${firstName}`,
-    level && `they are a ${level} student`,
-  ].filter(Boolean).join(', ');
-
-  // The prompt goes to an outside AI provider, so it carries a first name and a
-  // level and nothing that identifies the account. Never add the email here.
+  // The prompt goes to an outside AI provider, so it says which year the
+  // student is in and nothing about who they are. Never add a name or email.
   const text = `\n\nSTUDENT CONTEXT: The student is signed in.${
-    identity ? ` Personalise to them — ${identity}; address them by first name when it fits naturally, and calibrate depth to their level.` : ''
+    level ? ` They are a ${level} student; calibrate depth to their level.` : ''
   } Their saved module progress and quiz scores are available through the getStudentProgress tool.`;
 
-  return { text, departmentSlug, departmentLabel };
+  const redact = buildRedactor({
+    email: student.user.email,
+    fullName: profile?.full_name,
+    regNumber: profile?.reg_number,
+  });
+
+  return { text, departmentSlug, departmentLabel, redact };
 }
 
 export default async function handler(req, res) {
@@ -338,8 +341,8 @@ export default async function handler(req, res) {
   try {
     // `student` is guaranteed by the auth gate above. A profile lookup failure
     // inside buildStudentContext is still non-fatal — it falls back to no
-    // name or level and the default (Cybersecurity) catalogue.
-    const { text: studentContext, departmentSlug, departmentLabel } = await buildStudentContext(student);
+    // level and the default (Cybersecurity) catalogue.
+    const { text: studentContext, departmentSlug, departmentLabel, redact } = await buildStudentContext(student);
 
     // Stream plain text so the frontend renders chunks as they arrive. The
     // fallback helper tries each provider in turn (Gemini → Groq → OpenRouter),
@@ -357,7 +360,7 @@ export default async function handler(req, res) {
           departmentLabel,
           departmentSlug === 'general',
         ) + studentContext,
-        messages,
+        messages: messages.map((m) => ({ ...m, content: redact(m.content) })),
         tools: buildTutorTools(student, departmentSlug),
         // 4 steps is enough for a couple of tool lookups plus the answer, while
         // limiting how many times the (growing) context is resent — each step

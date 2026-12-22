@@ -301,7 +301,7 @@ export const SCHEMA_MANIFEST = [
   {
     file: '20261103040000_retention_schedule.sql', risk: 'feature',
     what: 'Data retention schedule', checks: [],
-    note: 'A proposal awaiting your sign-off; the file installs nothing yet.',
+    note: 'An early proposal that installs nothing. 20261222100000_retention_cleanup.sql replaces it.',
   },
   {
     file: '20261108000000_premium_billing.sql', risk: 'feature',
@@ -454,6 +454,15 @@ export const SCHEMA_MANIFEST = [
       { kind: 'source', name: 'reset_student_device', snippet: 'More than one account uses that reg number' },
       { kind: 'constraint', table: 'public.user_progress', name: 'user_progress_size' },
       { kind: 'function', name: 'limit_progress_rows' },
+    ],
+  },
+  {
+    file: '20261222100000_retention_cleanup.sql', risk: 'feature',
+    what: 'Deletion of old personal data. Installing it deletes nothing; it is switched on separately',
+    missing: 'Old attendance, check-in locations and feedback are kept for ever.',
+    checks: [
+      { kind: 'relation', name: 'public.retention_runs' },
+      { kind: 'function', name: 'apply_arete_retention' },
     ],
   },
 ];

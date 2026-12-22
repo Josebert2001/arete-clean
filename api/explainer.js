@@ -11,6 +11,7 @@
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, denyIfUserRateLimited, PROBE_RATE_LIMIT } from './_lib/request-policy.js';
 import { captureApiError } from './_lib/sentry.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
+import { redactorFor } from './_lib/redact.js';
 import { denyIfOverDailyQuota } from './_lib/plan.js';
 import { buildModelChain, hasAnyProvider, generateTextWithFallback } from './_lib/model.js';
 
@@ -175,10 +176,12 @@ export default async function handler(req, res) {
   const study = mode === 'study';
 
   try {
+    // Pasted code often opens with a "Name / Reg No" comment.
+    const redact = await redactorFor(student);
     const outcome = await generateTextWithFallback({
       chain,
       system: study ? STUDY_SYSTEM_PROMPT : SYSTEM_PROMPT,
-      prompt: buildExplainPrompt(code, language, mode),
+      prompt: buildExplainPrompt(redact(code), language, mode),
       // Reasoning tokens share this budget. Both caps that keep them from eating
       // it live on the chain entries in model.js — reasoningEffort for Groq,
       // thinkingBudget: 0 for Gemini, the latter measured spending up to ~900 of

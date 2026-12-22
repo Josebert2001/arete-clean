@@ -103,6 +103,12 @@ describe('buildModelChain — other providers', () => {
     ]);
   });
 
+  it('tells OpenRouter to skip providers that store or train on prompts', () => {
+    process.env.OPENROUTER_API_KEY = 'test-key';
+    const [openrouter] = buildModelChain('strong');
+    expect(openrouter.model.settings.provider).toEqual({ data_collection: 'deny' });
+  });
+
   it('includes only the providers whose keys are set', () => {
     process.env.GROQ_API_KEY = 'test-key';
     expect(buildModelChain('strong').map((e) => e.name)).toEqual(['groq']);
