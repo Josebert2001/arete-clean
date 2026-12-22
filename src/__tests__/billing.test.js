@@ -19,7 +19,7 @@ vi.mock('../../api/_lib/serviceRole.js', () => ({
   serviceRoleClient: () => mocks.serviceClient,
 }));
 vi.mock('../../api/_lib/supabase.js', () => ({ getStudentFromRequest: mocks.student }));
-vi.mock('../../api/_lib/sentry.js', () => ({ captureApiError: mocks.capture }));
+vi.mock('../../api/_lib/sentry.js', () => ({ captureApiError: mocks.capture, captureSignal: vi.fn() }));
 
 import { isValidWebhookSignature, verifyTransaction } from '../../api/_lib/paystack.js';
 import { settlePayment, revokePayment, createCheckout, newReference, REFERENCE_PATTERN } from '../../api/_lib/billing.js';

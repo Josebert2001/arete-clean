@@ -1,0 +1,14 @@
+# Rules for the secret scan (.github/workflows/secret-scan.yml).
+[extend]
+useDefault = true
+
+# Answers to rooms and labs are stored as SHA-256 hashes on purpose. Limited to
+# the files that hold them: 64 hex digits elsewhere may well be a real secret
+# (`openssl rand -hex 32` makes exactly that).
+[[allowlists]]
+description = "SHA-256 answer hashes"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^supabase/migrations/\d+_checked_class_answers\.sql$''', '''^src/data/(securityModules|linuxLabMissions)\.js$''']
+regexTarget = "secret"
+regexes = ['''^[a-f0-9]{64}$''']

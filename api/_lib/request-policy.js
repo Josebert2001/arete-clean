@@ -35,6 +35,18 @@ if (!ALLOWED_ORIGIN) {
   );
 }
 
+// sentry.js is loaded only when it has something to send: it is a heavy import,
+// and api/google/status and connect must stay quick on a cold start.
+async function signal(name, tags) {
+  if (!process.env.SENTRY_DSN) return;
+  try {
+    const { captureSignal } = await import('./sentry.js');
+    await captureSignal(name, tags);
+  } catch (err) {
+    console.error('request-policy: could not send signal:', err);
+  }
+}
+
 const RATE_LIMIT_STORE_KEY = Symbol.for('arete.rateLimitStore');
 
 function getStore() {
@@ -177,6 +189,7 @@ export async function enforceUserRateLimit(student, { namespace, limit, windowMs
 
     if (error) {
       console.error(`consume_rate_limit(${namespace}) failed, allowing request:`, error.message);
+      await signal('student-rate-limit-off', { namespace });
       return fallback;
     }
 
@@ -184,6 +197,7 @@ export async function enforceUserRateLimit(student, { namespace, limit, windowMs
     const row = Array.isArray(data) ? data[0] : data;
     if (!row || typeof row.allowed !== 'boolean') {
       console.error(`consume_rate_limit(${namespace}) returned an unexpected shape, allowing request`);
+      await signal('student-rate-limit-off', { namespace });
       return fallback;
     }
 
@@ -200,6 +214,7 @@ export async function enforceUserRateLimit(student, { namespace, limit, windowMs
     };
   } catch (err) {
     console.error(`consume_rate_limit(${namespace}) threw, allowing request:`, err);
+    await signal('student-rate-limit-off', { namespace });
     return fallback;
   }
 }
@@ -219,8 +234,23 @@ export async function denyIfUserRateLimited(req, res, student, config, { route, 
   return true;
 }
 
+// One refusal is a student in a hurry; this many on one route of one instance
+// is a script. The count is per instance, so a real attack is larger than it says.
+const BURST = { limit: 40, windowMs: 10 * 60 * 1000 };
+const refusals = new Map();
+
+function noteRefusal(route) {
+  const now = Date.now();
+  const seen = refusals.get(route);
+  const current = seen && now - seen.since < BURST.windowMs ? seen : { since: now, count: 0 };
+  current.count += 1;
+  refusals.set(route, current);
+  if (current.count === BURST.limit) void signal(`many-refused-requests:${route}`, { route });
+}
+
 // Abuse-monitoring signal only — call when a request is denied, not on every request.
 export function logRequest(req, route, extra = {}) {
   const ip = getClientIp(req);
   console.error(JSON.stringify({ route, ip, ts: Date.now(), method: req.method, ...extra }));
+  noteRefusal(route);
 }

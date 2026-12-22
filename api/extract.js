@@ -37,6 +37,7 @@ import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, den
 import { ocrAvailable, needsOcr, ocrText, OCR_DAILY_LIMIT } from './_lib/ocr.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { serviceRoleClient, serviceRoleConfigured } from './_lib/serviceRole.js';
+import { captureApiError, captureSignal } from './_lib/sentry.js';
 import { findCourseBySlug } from './_lib/courseData.js';
 import { MATERIAL_QUOTA } from '../src/utils/materialQuota.js';
 
@@ -159,6 +160,7 @@ export default async function handler(req, res) {
 
   if (!serviceRoleConfigured() || !SUPABASE_URL) {
     console.error('extract: SUPABASE_SERVICE_ROLE_KEY is not set — cannot register uploads');
+    await captureSignal('uploads-not-configured', { route: 'extract' });
     return res.status(503).json({ error: 'Uploads are not available right now. Please try again later.' });
   }
 
@@ -197,6 +199,7 @@ export default async function handler(req, res) {
   }
   if (objectInfo?.error) {
     console.error('extract: ownership RPC failed:', objectInfo.error);
+    await captureApiError(objectInfo.error, { route: 'extract', phase: 'ownership' });
     return res.status(503).json({ error: 'Uploads are temporarily unavailable. Please try again later.' });
   }
   const ownedObject = objectInfo?.data?.[0];
@@ -397,6 +400,7 @@ export default async function handler(req, res) {
       return res.status(409).json({ error: 'This file is already registered.' });
     }
     console.error('extract: course_materials insert failed:', insertError);
+    await captureApiError(insertError, { route: 'extract', phase: 'insert' });
     return res.status(500).json({ error: 'Could not save the material. Please try again.' });
   }
 
