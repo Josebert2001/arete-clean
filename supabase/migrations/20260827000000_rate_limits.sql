@@ -18,6 +18,14 @@
 -- abuser nothing here; they would need to create and verify a new account per
 -- bucket instead.
 
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS rate_limits (
   bucket   TEXT        PRIMARY KEY,
   count    INTEGER     NOT NULL DEFAULT 0,
@@ -40,6 +48,9 @@ REVOKE ALL ON rate_limits FROM anon, authenticated;
 -- The window is fixed, not sliding: the first request of a window sets reset_at,
 -- and the counter clears on the first request after it passes. Same semantics as
 -- the in-memory limiter it backs, so the two agree on what a "limit" means.
+--
+-- SUPERSEDED by 20261222000000_security_hardening.sql, which holds the current
+-- function; the reasoning below was incomplete. Do not re-run this file after it.
 --
 -- On p_limit / p_window_seconds being caller-supplied: this function is granted
 -- to `authenticated`, so a student could invoke it directly with their own token

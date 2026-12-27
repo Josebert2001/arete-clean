@@ -24,6 +24,14 @@
 --    seconds automatically". check_in() now also rejects a code older than a
 --    45s grace window (30s rotation + slack for client/network lag).
 
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 -- ── 1. Replace row-level "anyone sees open sessions" with a column-safe function
 DROP POLICY IF EXISTS "anyone sees open sessions" ON class_sessions;
 
