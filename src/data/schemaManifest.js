@@ -475,6 +475,19 @@ export const SCHEMA_MANIFEST = [
     ],
   },
   {
+    file: '20261222050000_shared_usage_limits.sql', risk: 'security',
+    what: 'A daily AI limit for the whole app, saved code runs, and the "Room left" panel',
+    missing: 'Many accounts together can run up the AI bill, and every code run spends one of the 20 shared daily runs.',
+    checks: [
+      { kind: 'function', name: 'consume_app_budget' },
+      { kind: 'function', name: 'prune_usage_records' },
+      { kind: 'function', name: 'admin_app_capacity' },
+      { kind: 'relation', name: 'public.code_run_cache' },
+      { kind: 'no_privilege', table: 'public.app_daily_usage', role: 'authenticated', privilege: 'UPDATE' },
+      { kind: 'no_privilege', table: 'public.code_run_cache', role: 'authenticated', privilege: 'SELECT' },
+    ],
+  },
+  {
     file: '20261223000000_admin_second_step.sql', risk: 'security',
     what: 'Admin rights need a second sign-in step',
     missing: 'The admin page asks for a code but the database does not, so anyone who gets into an admin\'s email account still has admin rights. Set up your own device on this page before running it.',

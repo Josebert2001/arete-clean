@@ -5,15 +5,19 @@ import { AuthProvider, useAuth } from '../context/AuthContext';
 // Shared handle so the test can drive the mocked Supabase auth client: fire
 // arbitrary auth events and count how many times the profile row was fetched.
 const mocks = vi.hoisted(() => ({
-  state: { listener: null, profileSelects: 0, session: { user: { id: 'u1' } }, profileError: null, missingColumn: null },
+  state: { listener: null, profileSelects: 0, session: { user: { id: 'u1' } }, profileError: null, missingColumn: null, outage: false },
 }));
 
 vi.mock('../lib/supabase', () => ({
   isConfigured: true,
+  storedUser: () => ({ id: 'u1' }),
+  userDuringOutage: (error) => (error ? { id: 'u1' } : null),
   getAccessToken: async () => null,
   supabase: {
     auth: {
-      getSession: async () => ({ data: { session: mocks.state.session } }),
+      getSession: () => mocks.state.pending ?? Promise.resolve(mocks.state.outage
+        ? { data: { session: null }, error: { message: 'unreachable' } }
+        : { data: { session: mocks.state.session }, error: null }),
       onAuthStateChange: (cb) => {
         mocks.state.listener = cb;
         return { data: { subscription: { unsubscribe: () => {} } } };
@@ -62,6 +66,8 @@ beforeEach(() => {
   mocks.state.session = { user: { id: 'u1' } };
   mocks.state.profileError = null;
   mocks.state.missingColumn = null;
+  mocks.state.outage = false;
+  mocks.state.pending = null;
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -138,6 +144,42 @@ describe('AuthContext session handling', () => {
 
     await waitFor(() => expect(screen.getByTestId('uid')).toHaveTextContent('u1'));
     expect(screen.getByTestId('name')).toHaveTextContent('Ada');
+  });
+
+  // The database paused or over a free-plan limit, or no network an hour after
+  // the last refresh: the session cannot be renewed but is not gone.
+  it('keeps the student and cached profile through an outage, then recovers', async () => {
+    localStorage.setItem('arete-profile-cache', JSON.stringify({ id: 'u1', full_name: 'Ada' }));
+    mocks.state.outage = true;
+    renderProvider();
+    await act(async () => { await mocks.state.listener('INITIAL_SESSION', null); });
+    await waitFor(() => expect(screen.getByTestId('uid')).toHaveTextContent('u1'));
+    expect(screen.getByTestId('name')).toHaveTextContent('Ada');
+    expect(mocks.state.profileSelects).toBe(0);
+    expect(renders.every(r => r.authLoading || r.user)).toBe(true);
+
+    await act(async () => { await mocks.state.listener('TOKEN_REFRESHED', mocks.state.session); });
+    await waitFor(() => expect(mocks.state.profileSelects).toBe(1));
+    expect(screen.getByTestId('uid')).toHaveTextContent('u1');
+  });
+
+  it('stops waiting for a refresh that hangs, and signs out if it is then rejected', async () => {
+    localStorage.setItem('arete-profile-cache', JSON.stringify({ id: 'u1', full_name: 'Ada' }));
+    let settle;
+    mocks.state.pending = new Promise((resolve) => { settle = resolve; });
+    renderProvider();
+    expect(screen.getByTestId('uid')).toHaveTextContent('none');
+    await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('Ada'), { timeout: 4800 });
+    await act(async () => { settle({ data: { session: null }, error: null }); });
+    expect(screen.getByTestId('uid')).toHaveTextContent('none');
+    expect(screen.getByTestId('name')).toHaveTextContent('none');
+  }, 10000);
+
+  it('does not send a student without a cached profile to setup during an outage', async () => {
+    mocks.state.outage = true;
+    renderProvider();
+    await waitFor(() => expect(renders.at(-1).authLoading).toBe(false));
+    expect(screen.getByTestId('uid')).toHaveTextContent('none');
   });
 
   // Deploy-order guard: the frontend shipped before the learning_mode

@@ -57,8 +57,14 @@ export const PREMIUM_DAILY_LIMITS = Object.freeze({
   run: 40,
 });
 
+// Per student per 24 hours while billing is off: one cap across all the AI
+// features together, and one on the shared code runner (20 runs a day for the
+// whole app). Far above normal study; it stops one account using up the rest.
+export const UNBILLED_DAILY_LIMITS = Object.freeze({ ai: 100, run: 5 });
+
 // Phrased to finish "You've used today's 3 free …".
 export const FEATURE_LABELS = Object.freeze({
+  ai: 'AI requests',
   tutor: 'AI Tutor messages',
   explainer: 'code explanations',
   simplify: 'Simplify rewrites',
@@ -92,7 +98,7 @@ export function planComparison() {
     { feature: 'AI Tutor', free: `${L.tutor} messages a day`, premium: `${P.tutor} messages a day` },
     { feature: 'Live code explanations', free: `${L.explainer} a day`, premium: `${P.explainer} a day` },
     { feature: 'Simplify / Key points', free: `${L.simplify} / ${L.summarize} a day`, premium: `${P.simplify} / ${P.summarize} a day` },
-    { feature: 'Explain-this web lookups', free: `${L.research} a day`, premium: `${P.research} a day` },
+    { feature: 'Explain-this lookups', free: `${L.research} a day`, premium: `${P.research} a day` },
     { feature: 'Practice quizzes (MCQ)', free: `${L.quiz} a day`, premium: 'Unlimited' },
     { feature: 'Written exam prep', free: `${L.examPrep} sessions a day`, premium: 'Unlimited' },
     { feature: 'Security CTF challenges', free: `First ${FREE_CTF_ROOMS} rooms`, premium: 'All Security rooms' },

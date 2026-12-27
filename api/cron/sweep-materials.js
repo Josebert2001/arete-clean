@@ -1,4 +1,5 @@
 import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders } from '../_lib/request-policy.js';
+import { runCapacityCheck } from '../_lib/capacity.js';
 import { serviceRoleClient, serviceRoleConfigured } from '../_lib/serviceRole.js';
 import { captureApiError, captureCronRun, captureSignal } from '../_lib/sentry.js';
 
@@ -50,6 +51,7 @@ async function sweep(req, res) {
   if (!limit.allowed) return res.status(429).json({ error: 'Sweep rate limit reached.' });
 
   const db = serviceRoleClient();
+  await runCapacityCheck(db);
   const store = db.storage.from(BUCKET);
   const { data: folders, error: folderError } = await store.list('', { limit: MAX_FOLDERS });
   if (folderError) return res.status(503).json({ error: 'Could not list material folders.' });
