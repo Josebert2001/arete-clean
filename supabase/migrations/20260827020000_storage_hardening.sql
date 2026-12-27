@@ -29,6 +29,14 @@
 -- clients from ENUMERATING the bucket (Supabase's advisor flags a broad SELECT
 -- policy as public_bucket_allows_listing). Public downloads do not need one.
 
+-- Not for re-running: 20261103020000_material_upload_quota.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.material_upload_allowed()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261103020000_material_upload_quota.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 -- ─── 1. Uploads must be owned, and land under a course folder ───────────────
 -- `owner = auth.uid()` ties each object to the student who wrote it, which is
 -- what makes the DELETE policy below expressible at all. The path check pins

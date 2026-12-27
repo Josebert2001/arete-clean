@@ -9,12 +9,15 @@ import { getLocation } from '../utils/geolocation';
 // and rotated every 30s so a forwarded screenshot is stale before it arrives.
 function makeCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let c = '';
-  for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
-  return c;
+  // The alphabet has 32 characters, so a random byte modulo 32 is unbiased.
+  return Array.from(crypto.getRandomValues(new Uint8Array(4)), b => chars[b % chars.length]).join('');
 }
 
 const ROTATE_MS = 30000;
+
+// Students type their own reg number and it is not unique, so a lookup can
+// return two accounts. Picking the first could mark the wrong person present.
+const SHARED_REG = 'More than one account uses that reg number. Ask an admin to sort it out first.';
 
 export default function TeachSession() {
   const { user } = useAuth();
@@ -234,6 +237,11 @@ export default function TeachSession() {
       setBusy(false);
       return;
     }
+    if (rows.length > 1) {
+      setError(SHARED_REG);
+      setBusy(false);
+      return;
+    }
 
     const { error: e } = await supabase
       .from('attendance_records')
@@ -306,6 +314,7 @@ export default function TeachSession() {
     const found = rows?.[0];
     if (findErr) { setBusy(false); setRosterMsg('Could not look up that reg number. Try again.'); return; }
     if (!found) { setBusy(false); setRosterMsg('No student found with that reg number.'); return; }
+    if (rows.length > 1) { setBusy(false); setRosterMsg(SHARED_REG); return; }
     const { error: e } = await supabase
       .from('offering_students')
       .upsert({ offering_id: offering.id, student_id: found.id }, { onConflict: 'offering_id,student_id' });

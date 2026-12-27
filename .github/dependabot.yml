@@ -1,0 +1,25 @@
+version: 2
+updates:
+  # A new release waits a week before it is offered: most hijacked packages are
+  # found and pulled within days. Security fixes are not held back by this.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Major versions are chosen by hand (see "Dependency majors" in CLAUDE.md).
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
