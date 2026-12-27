@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLecturer } from '../components/useLecturer';
 import { getDepartment } from '../data/departments';
 import NewOfferingForm from '../components/NewOfferingForm';
+import SecondStepGate, { SecondStepDevices } from '../components/SecondStep';
 import SchemaHealth from '../components/SchemaHealth';
 import ClassNoteReview from '../components/ClassNoteReview';
 import { rpcAction } from '../utils/rpcAction';
@@ -27,7 +28,29 @@ import { FEATURE_LABELS, formatNaira } from '../data/plans';
 const missingFn = (e) => e?.code === 'PGRST202' || e?.code === '42883';
 
 export default function Admin() {
-  const { status: roleStatus, role } = useLecturer();
+  const { status, role } = useLecturer();
+
+  if (status === 'loading') {
+    return <Centered><Loader2 className="h-5 w-5 animate-spin text-coffee-500" /></Centered>;
+  }
+  if (status === 'error') {
+    return <Centered><p className="text-coffee-700">Could not check your access. Please reload the page.</p></Centered>;
+  }
+  if (role !== 'admin') {
+    return (
+      <Centered>
+        <Lock className="mb-3 h-6 w-6 text-coffee-400" />
+        <h1 className="display-heading mb-2 text-2xl text-ink">Admins only</h1>
+        <p className="text-coffee-700">This page is for setting up lecturers and courses for attendance.</p>
+      </Centered>
+    );
+  }
+  // The console mounts only once the second sign-in step is passed: before
+  // that the database answers its functions with nothing.
+  return <SecondStepGate><AdminConsole /></SecondStepGate>;
+}
+
+function AdminConsole() {
   const [staff, setStaff]         = useState([]);
   const [reps, setReps]           = useState([]);
   const [aides, setAides]         = useState([]);
@@ -67,9 +90,8 @@ export default function Admin() {
   }, []);
 
   useEffect(() => {
-    if (role !== 'admin') return;
     (async () => { await loadStaff(); })();
-  }, [role, loadStaff]);
+  }, [loadStaff]);
 
   // Most actions touch more than one panel (approving an invite adds a
   // lecturer AND a course link; removing a rep cancels their invites), so any
@@ -80,22 +102,6 @@ export default function Admin() {
     loadStaff();
     setVersion(v => v + 1);
   }, [loadStaff]);
-
-  if (roleStatus === 'loading') {
-    return <Centered><Loader2 className="h-5 w-5 animate-spin text-coffee-500" /></Centered>;
-  }
-  if (roleStatus === 'error') {
-    return <Centered><p className="text-coffee-700">Could not check your access. Please reload the page.</p></Centered>;
-  }
-  if (role !== 'admin') {
-    return (
-      <Centered>
-        <Lock className="mb-3 h-6 w-6 text-coffee-400" />
-        <h1 className="display-heading mb-2 text-2xl text-ink">Admins only</h1>
-        <p className="text-coffee-700">This page is for setting up lecturers and courses for attendance.</p>
-      </Centered>
-    );
-  }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
@@ -112,6 +118,7 @@ export default function Admin() {
       {staffError && <Alert>{staffError}</Alert>}
 
       <SchemaHealth />
+      <SecondStepDevices />
       <StaffPanel staff={staff} reps={reps} aides={aidesReady ? aides : null} tutors={tutorsReady ? tutors : null} onChange={changed} />
       <RepsPanel reps={reps} onChange={changed} />
       <AidesPanel aides={aides} ready={aidesReady} onChange={changed} />

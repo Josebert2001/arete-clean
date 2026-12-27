@@ -39,6 +39,12 @@ vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mocks.state.user, authLoading: false }),
 }));
 
+// The second sign-in step has its own tests (secondStep.test.jsx).
+vi.mock('../components/SecondStep', () => ({
+  default: ({ children }) => mocks.state.secondStepPassed === false ? <p>Enter your sign-in code</p> : children,
+  SecondStepDevices: () => null,
+}));
+
 vi.mock('../components/useLecturer', () => ({
   useLecturer: () => ({ status: 'ready', role: mocks.state.role, isLecturer: !!mocks.state.role, offerings: [] }),
 }));
@@ -110,6 +116,7 @@ vi.mock('../lib/supabase', () => ({
 
 beforeEach(() => {
   mocks.state.role = 'admin';
+  mocks.state.secondStepPassed = true;
   mocks.state.rpcCalls = [];
   mocks.state.inserts = [];
   mocks.state.removalRequests = [];
@@ -161,6 +168,14 @@ describe('Admin page', () => {
     mocks.state.role = 'lecturer';
     render(<Admin />);
     expect(screen.getByText('Admins only')).toBeInTheDocument();
+    expect(mocks.state.rpcCalls).toHaveLength(0);
+  });
+
+  it('loads nothing until an admin passes the second sign-in step', () => {
+    mocks.state.secondStepPassed = false;
+    render(<Admin />);
+    expect(screen.getByText('Enter your sign-in code')).toBeInTheDocument();
+    expect(screen.queryByText('Staff and class setup')).toBeNull();
     expect(mocks.state.rpcCalls).toHaveLength(0);
   });
 
