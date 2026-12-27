@@ -2,20 +2,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Navbar from '../components/Navbar';
+import { SCHEMA_MANIFEST, flattenChecks } from '../data/schemaManifest';
 
-const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null, aideScope: null, classTutor: false, queue: null, rpcCalls: [] }));
+const FLAT = flattenChecks();
+
+const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null, aideScope: null, classTutor: false, queue: null, role: null, rpcCalls: [] }));
 vi.mock('../context/PlanContext', () => ({ usePlan: () => mocks.plan }));
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, profile: mocks.profile, authEnabled: false }),
 }));
 vi.mock('../components/useLecturer', () => ({
-  useLecturer: () => ({ isLecturer: false, isClassTutor: mocks.classTutor, role: null, repScope: null, aideScope: mocks.aideScope }),
+  useLecturer: () => ({ isLecturer: mocks.role === 'admin', isClassTutor: mocks.classTutor, role: mocks.role, repScope: null, aideScope: mocks.aideScope }),
 }));
 vi.mock('../components/ThemeToggle', () => ({ default: () => null }));
 vi.mock('../lib/supabase', () => ({
   supabase: {
-    rpc: async (name) => {
+    rpc: async (name, args) => {
       mocks.rpcCalls.push(name);
+      if (typeof mocks.queue === 'function') return mocks.queue(args);
       return mocks.queue ?? { data: null, error: { code: 'PGRST202', message: 'not found' } };
     },
   },
@@ -28,6 +32,7 @@ beforeEach(() => {
   mocks.aideScope = null;
   mocks.classTutor = false;
   mocks.queue = null;
+  mocks.role = null;
   mocks.rpcCalls.length = 0;
 });
 
@@ -181,5 +186,48 @@ describe('Navbar layout', () => {
     for (const name of ['Check In', 'My Attendance', 'Campus Places']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe('Navbar missing protections count', () => {
+  const open = () => fireEvent.click(screen.getByRole('button', { name: /More/ }));
+  const show = () => render(<MemoryRouter><Navbar /></MemoryRouter>);
+  // The database has everything except the named migrations.
+  const without = (...files) => ({ p_checks }) => ({
+    data: p_checks.map((_, idx) => ({ idx, present: !files.includes(SCHEMA_MANIFEST[FLAT[idx].entry].file) })),
+    error: null,
+  });
+
+  it('tells an admin on any page how many protections are off, leaving out plain features', async () => {
+    mocks.role = 'admin';
+    mocks.queue = without('20260827000000_rate_limits.sql', '20260825000000_feedback.sql');
+    show();
+    expect(await screen.findByRole('button', { name: /something to review/ })).toBeInTheDocument();
+    open();
+    expect(screen.getByRole('link', { name: /Admin.*1 protection off/ })).toHaveAttribute('href', '/admin');
+  });
+
+  it('counts a database without the check itself', async () => {
+    mocks.role = 'admin';
+    show();
+    await screen.findByRole('button', { name: /something to review/ });
+    open();
+    expect(screen.getByRole('link', { name: /Admin.*database check not set up/ })).toBeInTheDocument();
+  });
+
+  it.each([['everything is applied', without()], ['the check fails', () => ({ data: null, error: { code: '500' } })]])(
+    'shows no count when %s', async (_, answer) => {
+      mocks.role = 'admin';
+      mocks.queue = answer;
+      show();
+      await waitFor(() => expect(mocks.rpcCalls).toContain('admin_schema_check'));
+      open();
+      expect(screen.getByRole('link', { name: 'Admin' })).toBeInTheDocument();
+    });
+
+  it('never asks for a student', async () => {
+    show();
+    await Promise.resolve();
+    expect(mocks.rpcCalls).not.toContain('admin_schema_check');
   });
 });

@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
 import { useLecturer } from './useLecturer';
 import { useAideQueue } from './useAideQueue';
+import { useProtectionGaps } from './useProtectionGaps';
 import { getDepartment } from '../data/departments';
 import { canSeeTimetable } from '../data/timetable';
 import { canSeeSiwes } from '../data/siwesChecklist';
@@ -131,6 +132,7 @@ export default function Navbar() {
   const { isLecturer, isClassTutor, role, repScope, aideScope } = useLecturer();
   const aideQueue = useAideQueue(Boolean(aideScope?.active) && !isLecturer);
   const aideTodo = (aideQueue?.waiting ?? 0) + (aideQueue?.reported ?? 0);
+  const protectionGaps = useProtectionGaps(role === 'admin');
   const plan = usePlan();
 
   useEffect(() => {
@@ -175,7 +177,7 @@ export default function Navbar() {
       ? [
           { to: '/teach', label: 'Take Attendance' },
           { to: '/register', label: 'Register' },
-          ...(role === 'admin' ? [{ to: '/admin', label: 'Admin' }] : []),
+          ...(role === 'admin' ? [{ to: '/admin', label: 'Admin', badge: protectionGaps }] : []),
         ]
       : independent ? [] : [
           { to: '/attendance', label: 'Check In' },

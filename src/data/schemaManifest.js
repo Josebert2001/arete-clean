@@ -1,8 +1,8 @@
 /**
  * What each migration in supabase/migrations/ should have left in the database,
  * so /admin can say which ones have been applied. Migrations here are run by
- * hand and nothing records which have run, and several protections fail OPEN
- * while theirs is missing — so a skipped file is otherwise invisible.
+ * hand and nothing records which have run, and several protections are off or
+ * weaker while theirs is missing, so a skipped file is otherwise invisible.
  *
  * One entry per file, in file order. schemaManifest.test.js fails when a
  * migration is added without an entry, when a check names something its file
@@ -76,7 +76,7 @@ export const SCHEMA_MANIFEST = [
   {
     file: '20260827000000_rate_limits.sql', risk: 'security',
     what: 'Per-student limits on AI, uploads and code runs',
-    missing: 'The limits are skipped, so one account can use up the shared AI and code-run allowance.',
+    missing: 'The limits are only counted in each server\'s memory, so one account can use up more of the shared AI and code-run allowance.',
     checks: [
       { kind: 'relation', name: 'public.rate_limits' },
       { kind: 'function', name: 'consume_rate_limit' },
