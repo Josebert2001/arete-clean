@@ -29,3 +29,45 @@ export async function authHeaders() {
   const token = await getAccessToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
+
+// ── Second sign-in step (admins) ────────────────────────────────────────────
+// Supabase Auth's authenticator-app factors. A session that has entered a code
+// carries `aal: 'aal2'` in its token, which is what is_admin() asks for in the
+// database (migration 20261223000000). Used by components/SecondStep.jsx only.
+// Each function throws the Supabase error, so the caller must show it.
+function unwrap({ data, error }) {
+  if (error) throw error;
+  return data;
+}
+
+/** { passed, devices }: has this session entered a code, and which verified devices exist. */
+export async function getSecondStep() {
+  // listFactors() asks the server, so a device added or removed elsewhere shows.
+  const { all } = unwrap(await supabase.auth.mfa.listFactors());
+  const { currentLevel } = unwrap(await supabase.auth.mfa.getAuthenticatorAssuranceLevel());
+  return {
+    passed: currentLevel === 'aal2',
+    devices: all.filter((f) => f.factor_type === 'totp' && f.status === 'verified'),
+  };
+}
+
+/** Start adding a device. Returns { id, qrCode, secret } to show once. */
+export async function startSecondStepDevice(name) {
+  // A setup that was abandoned leaves an unverified device behind. Clear those
+  // first: they count towards the limit of ten and hold on to their name.
+  const { all } = unwrap(await supabase.auth.mfa.listFactors());
+  for (const f of all.filter((x) => x.factor_type === 'totp' && x.status === 'unverified')) {
+    unwrap(await supabase.auth.mfa.unenroll({ factorId: f.id }));
+  }
+  const data = unwrap(await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: name, issuer: 'Areté' }));
+  return { id: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
+}
+
+/** Check a six-digit code. Finishes adding a device, or passes the step with it. */
+export async function verifySecondStep(deviceId, code) {
+  unwrap(await supabase.auth.mfa.challengeAndVerify({ factorId: deviceId, code }));
+}
+
+export async function removeSecondStepDevice(deviceId) {
+  unwrap(await supabase.auth.mfa.unenroll({ factorId: deviceId }));
+}

@@ -1,5 +1,3 @@
-import { captureApiError } from './sentry.js';
-
 // CORS origin wall. NEVER default to "*", and never fall back to a permissive
 // value when the environment is merely unrecognised.
 //
@@ -35,6 +33,18 @@ if (!ALLOWED_ORIGIN) {
   console.error(
     'request-policy: ALLOWED_ORIGIN is not set; cross-origin /api/* calls are being refused. Same-origin calls are unaffected. Set ALLOWED_ORIGIN to your frontend origin if you serve the API from a separate domain, or ARETE_ALLOW_LOCAL_CORS=1 for local development.'
   );
+}
+
+// sentry.js is loaded only when it has something to send: it is a heavy import,
+// and api/google/status and connect must stay quick on a cold start.
+async function signal(name, tags) {
+  if (!process.env.SENTRY_DSN) return;
+  try {
+    const { captureSignal } = await import('./sentry.js');
+    await captureSignal(name, tags);
+  } catch (err) {
+    console.error('request-policy: could not send signal:', err);
+  }
 }
 
 const RATE_LIMIT_STORE_KEY = Symbol.for('arete.rateLimitStore');
@@ -161,17 +171,10 @@ export function setRateLimitHeaders(res, { limit, remaining, resetAt }) {
 // the same limit is counted per student in this instance's memory instead. That
 // is weaker (each instance counts for itself and a cold start forgets), but one
 // account can no longer spend without any per-student limit. It is logged every
-// time and reported to Sentry once per instance, because nothing else shows it.
-let reportedDegraded = false;
-
+// time and signalled to Sentry (at most hourly), because nothing else shows it.
 async function degradedVerdict(student, { namespace, limit, windowMs }, reason) {
   console.error(`consume_rate_limit(${namespace}) gave no verdict, counting in memory:`, reason);
-  if (!reportedDegraded) {
-    reportedDegraded = true;
-    await captureApiError(new Error('Per-student limits are running on the in-memory fallback'), {
-      area: 'rate-limit', namespace,
-    });
-  }
+  await signal('student-rate-limit-off', { namespace });
   // `student:` keeps these apart from the per-IP buckets in the same store.
   const key = `student:${namespace}:${student?.user?.id ?? 'unknown'}`;
   return { ...chargeInMemory(key, { limit, windowMs }), degraded: true };
@@ -231,8 +234,23 @@ export async function denyIfUserRateLimited(req, res, student, config, { route, 
   return true;
 }
 
+// One refusal is a student in a hurry; this many on one route of one instance
+// is a script. The count is per instance, so a real attack is larger than it says.
+const BURST = { limit: 40, windowMs: 10 * 60 * 1000 };
+const refusals = new Map();
+
+function noteRefusal(route) {
+  const now = Date.now();
+  const seen = refusals.get(route);
+  const current = seen && now - seen.since < BURST.windowMs ? seen : { since: now, count: 0 };
+  current.count += 1;
+  refusals.set(route, current);
+  if (current.count === BURST.limit) void signal(`many-refused-requests:${route}`, { route });
+}
+
 // Abuse-monitoring signal only — call when a request is denied, not on every request.
 export function logRequest(req, route, extra = {}) {
   const ip = getClientIp(req);
   console.error(JSON.stringify({ route, ip, ts: Date.now(), method: req.method, ...extra }));
+  noteRefusal(route);
 }
