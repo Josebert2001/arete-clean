@@ -25,6 +25,7 @@ export default function Register() {
   const [summary, setSummary]       = useState([]);
   const [detail, setDetail]         = useState([]);
   const [totalHeld, setTotalHeld]   = useState(0);
+  const [checks, setChecks]         = useState(new Map()); // session id → room check result
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState('');
   const [thresholdValue, setThresholdValue] = useState(null);
@@ -78,7 +79,7 @@ export default function Register() {
     // register_summary()'s rows come from offering_students, so an offering
     // with real closed sessions but nobody on the roster yet would otherwise
     // read totalHeld as 0 from an empty summary's first row.
-    const [sumRes, detRes, heldRes, thresholdRes] = await Promise.all([
+    const [sumRes, detRes, heldRes, thresholdRes, checkRes] = await Promise.all([
       supabase.rpc('register_summary', { p_offering_id: effectiveOfferingId }),
       supabase
         .from('attendance_records')
@@ -90,6 +91,7 @@ export default function Register() {
         .select('threshold_pct, threshold_set_at')
         .eq('id', effectiveOfferingId)
         .maybeSingle(),
+      supabase.rpc('offering_room_checks', { p_offering_id: effectiveOfferingId }),
     ]);
 
     if (token !== loadToken.current) return;
@@ -101,6 +103,8 @@ export default function Register() {
     setSummary(sumRes.data ?? []);
     setTotalHeld(heldRes.data ?? 0);
     setDetail(detRes.data ?? []);
+    // An extra, absent until 20261222150000 is applied: never fails the register.
+    setChecks(new Map((checkRes.error ? [] : checkRes.data ?? []).map(c => [c.session_id, c])));
     if (thresholdRes.error) {
       // The column is absent until the owner applies the migration. The
       // existing summary still supplies the displayed value.
@@ -210,7 +214,7 @@ export default function Register() {
       return '<Row>' + [
         cell(r.full_name_snapshot), cell(r.reg_number_snapshot),
         cell(dt.toLocaleDateString()), cell(dt.toLocaleTimeString()),
-        cell(r.capture === 'manual' ? 'manual' : 'self'),
+        cell(howMarked(r)),
       ].join('') + '</Row>';
     }).join('');
 
@@ -403,7 +407,9 @@ export default function Register() {
                   <div key={sess.session_id} className="overflow-hidden rounded-xl border border-coffee-200">
                     <div className="border-b border-coffee-200 bg-cream px-4 py-2">
                       <p className="font-medium text-ink">{sess.held_on}{sess.title ? ` · ${sess.title}` : ''}</p>
-                      <p className="text-xs text-coffee-500">{sess.rows.length} present</p>
+                      <p className="text-xs text-coffee-500">
+                        {sess.rows.filter(r => r.status !== 'absent').length} present{roomCheckText(checks.get(sess.session_id))}
+                      </p>
                     </div>
                     <table className="w-full border-collapse text-sm">
                       <thead>
@@ -420,7 +426,7 @@ export default function Register() {
                             <td className="px-4 py-1.5">{r.full_name_snapshot || '—'}</td>
                             <td className="px-4 py-1.5 font-mono text-xs">{r.reg_number_snapshot || '—'}</td>
                             <td className="px-4 py-1.5">{new Date(r.marked_at).toLocaleTimeString()}</td>
-                            <td className="px-4 py-1.5 text-coffee-600">{r.capture === 'manual' ? 'manual' : 'self'}</td>
+                            <td className="px-4 py-1.5 text-coffee-600">{howMarked(r)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -449,6 +455,19 @@ export default function Register() {
       `}</style>
     </div>
   );
+}
+
+// A student who checked in but was not in the room stays on the record as absent.
+function howMarked(r) {
+  if (r.status === 'absent') return 'absent';
+  return r.capture === 'manual' ? 'manual' : 'self';
+}
+
+function roomCheckText(check) {
+  if (!check) return '';
+  const called = Number(check.seen) + Number(check.not_seen);
+  return (check.headcount != null ? ` · ${check.headcount} counted in the room` : '')
+    + (called ? ` · room check: ${called} called, ${Number(check.not_seen)} not there` : ' · no room check');
 }
 
 function Centered({ children }) {

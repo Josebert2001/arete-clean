@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useLecturer } from '../components/useLecturer';
 import { getLocation } from '../utils/geolocation';
+import { flagsFor } from '../utils/roomCheck';
+import RoomCheck from '../components/RoomCheck';
 
 // A short, easy-to-read code (no confusable 0/O/1/I). Shown on the projector
 // and rotated every 30s so a forwarded screenshot is stale before it arrives.
@@ -30,6 +32,9 @@ export default function TeachSession() {
   const [title, setTitle]           = useState('');
   const [session, setSession]       = useState(null);
   const [records, setRecords]       = useState([]);
+  // record id → warning signs. null until 20261222150000 is applied (or while
+  // it fails to load), which hides the room check and leaves the rest as it was.
+  const [signals, setSignals]       = useState(null);
   const [busy, setBusy]             = useState(false);
   const [error, setError]           = useState('');
 
@@ -91,6 +96,11 @@ export default function TeachSession() {
     setRecords(data ?? []);
   }, []);
 
+  const loadSignals = useCallback(async (sessionId) => {
+    const { data, error: e } = await supabase.rpc('session_checkin_signals', { p_session_id: sessionId });
+    setSignals(e || !Array.isArray(data) ? null : new Map(data.map(s => [s.record_id, s])));
+  }, []);
+
   // While a session is open: poll the check-in list every few seconds, and
   // rotate the code every 30s. Depends on session?.id, not session itself —
   // rotate_code's own setSession() replaces the session object every 30s, and
@@ -145,6 +155,19 @@ export default function TeachSession() {
       clearInterval(rotateRef.current);
     };
   }, [session?.id, loadRecords]);
+
+  // Again whenever someone checks in or a mark changes (a co-lecturer's room
+  // check included), not on every 4-second poll.
+  const marks = records.map(r => `${r.id}:${r.status}`).join();
+  useEffect(() => {
+    if (!session?.id) return;
+    (async () => { await loadSignals(session.id); })();
+  }, [session?.id, marks, loadSignals]);
+
+  const refreshChecks = useCallback(
+    (sessionId) => Promise.all([loadRecords(sessionId), loadSignals(sessionId)]),
+    [loadRecords, loadSignals],
+  );
 
   async function openSession() {
     if (!offering) return;
@@ -208,6 +231,7 @@ export default function TeachSession() {
     if (e) { setError('Could not close the session.'); return; }
     setSession(null);
     setRecords([]);
+    setSignals(null);
   }
 
   async function addManual() {
@@ -559,6 +583,18 @@ export default function TeachSession() {
             </div>
           </div>
 
+          {signals && (
+            <RoomCheck
+              key={session.id}
+              session={session}
+              records={records}
+              signals={signals}
+              presentCount={presentCount}
+              onHeadcount={headcount => setSession(s => (s ? { ...s, headcount } : s))}
+              onChecked={() => refreshChecks(session.id)}
+            />
+          )}
+
           {/* Manual add */}
           <div className="mb-6 rounded-xl border border-coffee-200 bg-cream p-4">
             <p className="mb-2 text-sm font-medium text-ink">Add a student manually (no network / no phone)</p>
@@ -586,6 +622,9 @@ export default function TeachSession() {
                   <div className="min-w-0">
                     <p className="truncate font-medium text-ink">{r.full_name_snapshot || '(no name)'}</p>
                     <p className="font-mono text-xs text-coffee-500">{r.reg_number_snapshot || '—'}</p>
+                    {flagsFor(signals?.get(r.id)).map(f => (
+                      <p key={f} className="text-xs text-rust">{f}</p>
+                    ))}
                   </div>
                   <div className="flex items-center gap-2">
                     {r.location_flagged && (
@@ -594,7 +633,9 @@ export default function TeachSession() {
                     {r.capture === 'manual' && (
                       <span className="rounded-md bg-coffee-100 px-2 py-0.5 text-xs font-medium text-coffee-700">manual</span>
                     )}
-                    <span className="rounded-md bg-moss/15 px-2 py-0.5 text-xs font-medium capitalize text-moss">present</span>
+                    {r.status === 'absent'
+                      ? <span className="rounded-md bg-rust/15 px-2 py-0.5 text-xs font-medium text-rust">absent</span>
+                      : <span className="rounded-md bg-moss/15 px-2 py-0.5 text-xs font-medium text-moss">present</span>}
                   </div>
                 </li>
               ))}

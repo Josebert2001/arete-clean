@@ -9,6 +9,7 @@ import SecondStepGate, { SecondStepDevices } from '../components/SecondStep';
 import SchemaHealth from '../components/SchemaHealth';
 import MonitoringStatus from '../components/MonitoringStatus';
 import CapacityPanel from '../components/CapacityPanel';
+import RegNumbers from '../components/RegNumbers';
 import ClassNoteReview from '../components/ClassNoteReview';
 import { rpcAction } from '../utils/rpcAction';
 import { FEATURE_LABELS, formatNaira } from '../data/plans';
@@ -130,6 +131,7 @@ function AdminConsole() {
       <OfferingsPanel staff={staff} version={version} />
       <RemovalRequests version={version} onChange={changed} />
       <InviteLog version={version} onChange={changed} />
+      <RegNumbers />
       <AttendanceChanges />
       <ReportedMaterials />
       <ClassNoteReview asAdmin />

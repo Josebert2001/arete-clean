@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import TeachSession from '../pages/TeachSession';
 
 const mocks = vi.hoisted(() => ({
-  state: { session: null, rpcCalls: [], students: [], inserts: 0 },
+  state: { session: null, rpcCalls: [], students: [], inserts: 0, records: [], seen: null },
 }));
 
 vi.mock('../context/AuthContext', () => ({
@@ -21,7 +21,7 @@ function query() {
     insert: () => { mocks.state.inserts += 1; return q; },
     select: () => q, eq: () => q, gt: () => q, order: () => q,
     maybeSingle: async () => ({ data: mocks.state.session, error: null }),
-    then: (resolve) => resolve({ data: [], error: null }),
+    then: (resolve) => resolve({ data: mocks.state.records, error: null }),
   };
   return q;
 }
@@ -29,13 +29,17 @@ function query() {
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: () => query(),
-    rpc: async (name) => { mocks.state.rpcCalls.push(name); return { data: name === 'find_student_by_reg' ? mocks.state.students : true, error: null }; },
+    rpc: async (name) => {
+      mocks.state.rpcCalls.push(name);
+      if (name === 'session_checkin_signals') return { data: [{ record_id: 'r1', reg_status: 'unconfirmed', seen: mocks.state.seen }], error: null };
+      return { data: name === 'find_student_by_reg' ? mocks.state.students : true, error: null };
+    },
   },
 }));
 
 const base = { id: 's1', offering_id: 'o1', status: 'open', checkin_code: 'K7QX' };
 
-beforeEach(() => { mocks.state.rpcCalls = []; });
+beforeEach(() => { Object.assign(mocks.state, { rpcCalls: [], records: [], seen: null }); });
 
 describe('TeachSession', () => {
   it('shows the code for the projector while check-in is open', async () => {
@@ -64,5 +68,19 @@ describe('TeachSession', () => {
     fireEvent.click(box.querySelector('button'));
     expect(await screen.findByText(/More than one account uses that reg number/)).toBeInTheDocument();
     expect(mocks.state.inserts).toBe(0);
+  });
+
+  it('offers the undo when a co-lecturer marks a student not here', async () => {
+    const record = { id: 'r1', status: 'present', capture: 'self', full_name_snapshot: 'Ada', reg_number_snapshot: '21/CY/1' };
+    mocks.state.session = { ...base, closes_at: new Date(Date.now() + 3 * 60000).toISOString() };
+    mocks.state.records = [record];
+    render(<TeachSession />);
+    await screen.findByText('Ada');
+    expect(screen.queryByRole('button', { name: 'Ada: Here' })).not.toBeInTheDocument();
+    // Same number of records, one of them changed on another screen.
+    mocks.state.records = [{ ...record, status: 'absent' }];
+    mocks.state.seen = false;
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
+    expect(await screen.findByRole('button', { name: 'Ada: Here' })).toBeInTheDocument();
   });
 });

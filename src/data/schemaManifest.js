@@ -488,6 +488,21 @@ export const SCHEMA_MANIFEST = [
     ],
   },
   {
+    file: '20261222150000_attendance_room_checks.sql', risk: 'security',
+    what: 'Room checks, headcounts and confirmed reg numbers',
+    missing: 'Lecturers cannot do a room check or see warning signs, and anyone can use someone else\'s reg number.',
+    checks: [
+      { kind: 'relation', name: 'public.room_checks' },
+      { kind: 'relation', name: 'public.reg_confirmations' },
+      { kind: 'column', table: 'public.class_sessions', column: 'headcount' },
+      { kind: 'no_privilege', table: 'public.reg_confirmations', role: 'authenticated', privilege: 'INSERT' },
+      { kind: 'function', name: 'guard_confirmed_reg' },
+      { kind: 'function', name: 'session_checkin_signals' },
+      { kind: 'function', name: 'record_room_check' },
+      { kind: 'function', name: 'admin_confirm_reg' },
+    ],
+  },
+  {
     file: '20261222151500_checked_class_answers.sql', risk: 'security',
     what: 'The database checks class flags and Linux Lab answers',
     missing: 'A tutor\'s board shows whatever the student\'s browser reports as solved, and cannot tell a checked answer from a claimed one.',
