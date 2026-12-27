@@ -12,6 +12,7 @@ import { usePageTitle } from '../utils/usePageTitle';
 
 const CELL_TONE = {
   solved:  'bg-moss/15 text-moss',
+  claimed: 'bg-coffee-100 text-ink',
   flag:    'bg-rust/10 text-rust',
   quiz:    'bg-ember/15 text-ink',
   reading: 'bg-ember/10 text-ink',
@@ -304,6 +305,11 @@ function ClassBoard({ classId }) {
             </table>
           </div>
         )}
+        <p className="mt-2 text-xs text-coffee-600">
+          Flags and lab answers are checked by the site; one marked “not checked” is only what the student's
+          browser reported. Steps and quiz scores are always self-reported. Use this board to help students
+          during class, not to grade them.
+        </p>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">

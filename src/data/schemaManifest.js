@@ -488,6 +488,17 @@ export const SCHEMA_MANIFEST = [
     ],
   },
   {
+    file: '20261222151500_checked_class_answers.sql', risk: 'security',
+    what: 'The database checks class flags and Linux Lab answers',
+    missing: 'A tutor\'s board shows whatever the student\'s browser reports as solved, and cannot tell a checked answer from a claimed one.',
+    checks: [
+      { kind: 'relation', name: 'public.class_answers' },
+      { kind: 'column', table: 'public.class_events', column: 'verified' },
+      { kind: 'function', name: 'student_submit_class_answer' },
+      { kind: 'source', name: 'tutor_class_board', snippet: 'FILTER (WHERE e.verified) AS checked' },
+    ],
+  },
+  {
     file: '20261223000000_admin_second_step.sql', risk: 'security',
     what: 'Admin rights need a second sign-in step',
     missing: 'The admin page asks for a code but the database does not, so anyone who gets into an admin\'s email account still has admin rights. Set up your own device on this page before running it.',

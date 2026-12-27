@@ -209,11 +209,18 @@ export function AuthProvider({ children }) {
       options: { redirectTo: `${window.location.origin}/signin${signInEntryQuery(securityEntry)}` },
     });
 
-  // Signing out everywhere needs the server. If that fails, still sign out of
-  // this device, so a shared phone is never stuck on someone's account.
+  // Signs out every device this student is signed in on. If the server cannot
+  // be reached, supabase-js keeps the session on this device, so the next
+  // person at a shared computer would still be signed in: fall back to
+  // removing it here. The saved profile and tutor chat go too.
   const signOut = async () => {
-    const result = await supabase.auth.signOut();
-    return result?.error ? supabase.auth.signOut({ scope: 'local' }) : result;
+    let result = await supabase.auth.signOut();
+    if (result?.error) result = await supabase.auth.signOut({ scope: 'local' });
+    try {
+      localStorage.removeItem(PROFILE_CACHE_KEY);
+      sessionStorage.removeItem('arete-tutor-chat-v1');
+    } catch { /* storage blocked: nothing was saved there */ }
+    return result;
   };
 
   const refreshProfile = () => loadProfile(user);

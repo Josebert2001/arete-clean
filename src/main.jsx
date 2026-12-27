@@ -1,3 +1,4 @@
+import './lib/trustedTypes' // first: its policies must exist before anything renders
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'

@@ -85,7 +85,7 @@ export default function Classroom() {
           <p className="mt-1 flex gap-1.5 text-sm text-coffee-700">
             <Eye size={15} className="mt-0.5 shrink-0" />
             While a class is open, your tutor sees which of its tasks you opened, the steps you ticked, your quiz score,
-            the Linux Lab missions you solved, how many wrong flags or answers you tried (not what you typed) and when
+            the Linux Lab missions you solved, how many wrong flags or answers you tried (not what the wrong ones were) and when
             you say you're stuck. Never what you type into the Linux machine. Nothing else.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

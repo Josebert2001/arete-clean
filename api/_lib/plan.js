@@ -16,9 +16,10 @@
 //  AI features, and one on the shared code runner, so that a single account
 //  cannot use up what everyone shares.
 //
-//  FAILS OPEN, unlike the limiter it sits on. If the Premium lookup errors (say
-//  the migration has not been applied yet) we cannot tell a paying student from
-//  a free one, and charging a paying student's quota is the worse mistake.
+//  WHEN THE PLAN CANNOT BE READ (say the migration has not been applied yet) we
+//  cannot tell a paying student from a free one, and holding a paying student
+//  to the free allowance is the worse mistake. So the caller gets the Premium
+//  fair-use allowance: never the free one on a guess, and never no limit.
 // ============================================================================
 
 import { FREE_DAILY_LIMITS, PREMIUM_DAILY_LIMITS, UNBILLED_DAILY_LIMITS, FEATURE_LABELS, DAY_MS } from '../../src/data/plans.js';
@@ -94,8 +95,8 @@ export async function denyIfOverDailyQuota(req, res, student, feature) {
   if (!billingEnabled()) return denyIfOverUnbilledCap(req, res, student, feature);
 
   const plan = await getPlan(student);
-  if (plan.unknown) return false;
-  const limit = (plan.premium ? PREMIUM_DAILY_LIMITS : FREE_DAILY_LIMITS)[feature];
+  const premium = plan.premium || plan.unknown;
+  const limit = (premium ? PREMIUM_DAILY_LIMITS : FREE_DAILY_LIMITS)[feature];
   if (!limit) return false;
 
   const verdict = await enforceUserRateLimit(student, {
@@ -109,16 +110,16 @@ export async function denyIfOverDailyQuota(req, res, student, feature) {
   res.setHeader('X-Quota-Remaining', String(verdict.remaining));
   if (verdict.allowed) return false;
 
-  logRequest(req, feature, { denied: plan.premium ? 'fair_use' : 'daily_quota' });
+  logRequest(req, feature, { denied: premium ? 'fair_use' : 'daily_quota' });
   res.setHeader('Retry-After', String(verdict.retryAfterSeconds));
   res.status(429).json({
-    error: plan.premium
+    error: premium
       ? fairUseMessage(feature, limit, verdict.retryAfterSeconds)
       : quotaMessage(feature, limit, verdict.retryAfterSeconds),
-    kind: plan.premium ? 'fair_use' : 'quota_exceeded',
+    kind: premium ? 'fair_use' : 'quota_exceeded',
     feature,
     limit,
-    ...(!plan.premium ? { upgradePath: '/premium' } : {}),
+    ...(!premium ? { upgradePath: '/premium' } : {}),
   });
   return true;
 }

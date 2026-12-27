@@ -24,6 +24,9 @@ export default defineConfig({
       // listed as a warning, which is the reporting we actually want.
       showMaximumFileSizeToCacheInBytesWarning: true,
       workbox: {
+        // Put Workbox inside sw.js instead of a second file it pulls in with
+        // importScripts(): the CSP's Trusted Types rule refuses that call.
+        inlineWorkboxRuntime: true,
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         // `assets/notes-*.js` is all of src/data/lectureNotes/ — the notes and
         // their question banks (named by the manualChunks rule below). They

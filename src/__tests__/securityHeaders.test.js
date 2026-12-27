@@ -46,6 +46,24 @@ describe('Content-Security-Policy', () => {
     expect(directives()['worker-src']).toEqual(["'self'", 'blob:']);
   });
 
+  it('refuses plain strings as HTML or script addresses, outside two named policies', () => {
+    // The policies are in src/lib/trustedTypes.js. Without 'allow-duplicates'
+    // an injected script cannot make its own copy of either.
+    const d = directives();
+    expect(d['require-trusted-types-for']).toEqual(["'script'"]);
+    expect(d['trusted-types']).toEqual(['default', 'arete-katex']);
+  });
+
+  it('talks to this project\'s database only, not to any Supabase project', () => {
+    // A wildcard would let a page script send a stolen session to a project
+    // the attacker made. Moving the database means changing this address too.
+    const d = directives();
+    const database = 'https://ggzucldiniltagxnktsv.supabase.co';
+    for (const name of ['connect-src', 'img-src']) {
+      expect(d[name].filter((s) => s.includes('supabase'))).toEqual([database]);
+    }
+  });
+
   it('keeps the rest of the policy strict', () => {
     const d = directives();
     expect(d['default-src']).toEqual(["'self'"]);

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { parseMathSegments } from '../utils/mathText';
+import { trustedKatexHtml } from '../lib/trustedTypes';
 import { loadKatex, getLoadedKatex } from '../utils/katexLoader';
 
 // Renders lecture-note maths. Authors write inline maths as $...$ inside any
@@ -34,7 +35,7 @@ function Katex({ tex, display }) {
   const result = useMemo(() => {
     if (!katex) return null;
     try {
-      return { html: katex.renderToString(tex, { displayMode: display, throwOnError: true, strict: 'ignore' }) };
+      return { html: trustedKatexHtml(katex.renderToString(tex, { displayMode: display, throwOnError: true, strict: 'ignore' })) };
     } catch (err) {
       return { error: err?.message || 'Invalid LaTeX' };
     }
