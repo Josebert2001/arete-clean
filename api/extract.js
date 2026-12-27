@@ -29,6 +29,11 @@
 //  a superuser and bypass the owner SELECT policy, so info()/download() cannot
 //  prove ownership. Only the verified object's bytes enter tutor context.
 //
+//  SAFETY: every file's bytes are checked before its row is written, and with no
+//  row nobody else can open it. A file that carries a program, or whose text is
+//  a list of students, is refused and deleted — see _lib/fileSafety.js. A file
+//  that could not be downloaded was not checked, so it is not registered.
+//
 //  The matching migration (20260827010000_materials_server_insert.sql) revokes INSERT from
 //  `authenticated`, so the browser cannot write the row at all any more.
 // ============================================================================
@@ -38,6 +43,7 @@ import { ocrAvailable, needsOcr, ocrText, OCR_DAILY_LIMIT } from './_lib/ocr.js'
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { serviceRoleClient, serviceRoleConfigured } from './_lib/serviceRole.js';
 import { findCourseBySlug } from './_lib/courseData.js';
+import { inspectFile, inspectText } from './_lib/fileSafety.js';
 import { MATERIAL_QUOTA } from '../src/utils/materialQuota.js';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
@@ -57,10 +63,8 @@ const EXTRACTABLE = new Set(['txt', 'docx', 'pdf']);
 
 // Mirrors ALLOWED_EXT in src/components/CourseMaterials.jsx. Enforced here too:
 // the client list is a UX affordance, not a control.
-const ALLOWED_EXT = new Set([
-  'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx',
-  'txt', 'png', 'jpg', 'jpeg', 'gif', 'zip',
-]);
+// ZIP and the old Office formats are left out on purpose: see fileSafety.js.
+const ALLOWED_EXT = new Set(['pdf', 'docx', 'pptx', 'xlsx', 'txt', 'png', 'jpg', 'jpeg', 'gif']);
 
 // Material paths are "<courseSlug>/<uploadedAtMs>-<rand>.<ext>" (see CourseMaterials.jsx).
 // The path timestamp limits future skew; actual age comes from storage.objects.
@@ -247,26 +251,43 @@ export default async function handler(req, res) {
     return res.status(413).json({ error: `Upload quota reached: ${MATERIAL_QUOTA.maxFiles} files or 150 MB per student. Remove an older file before uploading again.` });
   }
 
-  // Extraction is best-effort: ownership is already proven above, so a storage
-  // hiccup, a corrupt PDF or an unreadable .docx must still leave the student
-  // with a material row pointing at their file, just without tutor text. Only
-  // the extractable types are downloaded at all: an image or a 20 MB zip would
-  // be read into memory for nothing. The bytes come through the service-role
-  // client because the bucket is public anyway; which object they belong to is
-  // pinned by the object_id re-check below.
-  //
-  // Photos (and scanned PDFs, decided after the text layer is read) are also
-  // downloaded when OCR is configured — see api/_lib/ocr.js.
+  // Deletes a refused upload. The object is the caller's own (proven above).
+  const refuseUpload = async ({ reason, message }) => {
+    logRequest(req, 'extract', { denied: `unsafe_file_${reason}`, filePath });
+    const { error: removeError } = await db.storage.from(BUCKET).remove([filePath]);
+    if (removeError) console.error('extract: refused object cleanup failed:', removeError);
+    return res.status(422).json({ error: message });
+  };
+
+  // Every file is read, because every file is checked. The bytes come through
+  // the service-role client; which object they belong to is pinned by the
+  // object_id re-check below.
+  let buffer;
+  let contentType;
+  try {
+    const { data, error } = await db.storage.from(BUCKET).download(filePath);
+    if (error || !data) throw error || new Error('storage returned no object');
+    contentType = data.type;
+    buffer = Buffer.from(await data.arrayBuffer());
+  } catch (err) {
+    console.error('extract: download failed:', err);
+    return res.status(503).json({ error: 'Your file could not be checked just now. Please upload it again.' });
+  }
+  const unsafe = inspectFile(buffer, pathExt, contentType);
+  if (unsafe) return refuseUpload(unsafe);
+
+  // Extraction is best-effort: a corrupt PDF or an unreadable .docx must still
+  // leave the student with a material row pointing at their file, just without
+  // tutor text.
   let text = null;
-  let buffer = null;
   const ocrConfigured = ocrAvailable();
-  if (EXTRACTABLE.has(pathExt) || (ocrConfigured && needsOcr(pathExt, null, size))) {
+  if (EXTRACTABLE.has(pathExt)) {
     try {
-      const { data, error } = await db.storage.from(BUCKET).download(filePath);
-      if (error || !data) throw error || new Error('storage returned no object');
-      buffer = Buffer.from(await data.arrayBuffer());
       if (pathExt === 'txt') {
-        text = buffer.toString('utf-8');
+        // Notepad's "Unicode" files are UTF-16 and start with a byte-order mark.
+        const encoding = buffer[0] === 0xff && buffer[1] === 0xfe ? 'utf-16le'
+          : buffer[0] === 0xfe && buffer[1] === 0xff ? 'utf-16be' : 'utf-8';
+        text = new TextDecoder(encoding).decode(buffer);
       } else if (pathExt === 'docx') {
         // Imported here rather than at module scope: mammoth measures ~630ms to
         // load, and the txt and pdf branches never touch it.
@@ -285,7 +306,7 @@ export default async function handler(req, res) {
         }
       }
     } catch (err) {
-      console.error('extract: download or text extraction failed:', err);
+      console.error('extract: text extraction failed:', err);
       text = null;
     }
   }
@@ -295,7 +316,7 @@ export default async function handler(req, res) {
   // per day; past the budget the upload is still registered, just without OCR.
   let ocrUsed = false;
   let ocrSkipped = null;
-  if (buffer && ocrConfigured && needsOcr(pathExt, text, size)) {
+  if (ocrConfigured && needsOcr(pathExt, text, size)) {
     const budget = await enforceUserRateLimit(student, OCR_DAILY_LIMIT);
     if (budget.allowed) {
       const transcript = await ocrText(buffer, pathExt);
@@ -307,6 +328,10 @@ export default async function handler(req, res) {
       ocrSkipped = 'daily_limit';
     }
   }
+
+  // Checked on the whole text, before it is cut to what the tutor stores.
+  const listsStudents = inspectText(text);
+  if (listsStudents) return refuseUpload(listsStudents);
 
   if (text) {
     text = tidyText(text).slice(0, MAX_TEXT_CHARS) || null;
