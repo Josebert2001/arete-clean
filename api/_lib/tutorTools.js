@@ -69,6 +69,15 @@ export function sanitizeNoteBody(value) {
   );
 }
 
+// A link inside a file another student shared is never study material the tutor
+// should pass on, and it is how a planted note would send students elsewhere.
+export function stripLinks(value) {
+  return String(value || '').replace(
+    /\b(?:(?:https?|ftp):\/\/|www\.|(?:wa\.me|t\.me|bit\.ly|tinyurl\.com|chat\.whatsapp\.com)\/)[^\s<>"')\]]+/gi,
+    '[link removed]',
+  );
+}
+
 const TRACK_BY_STORAGE_KEY = Object.fromEntries(
   Object.values(trackMeta).map(t => [t.storageKey, t])
 );
@@ -122,11 +131,66 @@ function summarizeTrackProgress(track, progress) {
   };
 }
 
+function noteSection(source, title, text) {
+  // Defang forged delimiters/control chars and links before slicing.
+  const clean = sanitizeNoteBody(stripLinks(text));
+  const truncated = clean.length > MAX_NOTE_CHARS ? ' [truncated]' : '';
+  return `=== ${source}: ${sanitizeLabel(stripLinks(title)) || 'Untitled note'}${truncated} ===\n${clean.slice(0, MAX_NOTE_CHARS)}`;
+}
+
+// Read through course_materials_visible, the same view the course page lists
+// from. It is granted to `authenticated` and already drops files an admin has
+// hidden. The base table used to be queried with a moderation_status filter
+// instead, but `authenticated` holds SELECT on a fixed column list that does
+// not include moderation_status, and Postgres needs SELECT on every column a
+// WHERE clause names — so that query could fail with a permission error, which
+// returned the bare outline and silently dropped every uploaded note.
+//
+// Shared uploads come first — an academic aide's (20261203050000), then an
+// earlier course rep's (20261203000000) — then newest. A file several students
+// have reported is skipped until an admin has looked at it (`tutor_paused`).
+// Each of those columns arrives in a hand-applied migration, so on a missing
+// column drop the newest one and retry rather than lose the notes.
+const OPTIONAL_COLUMNS = ['tutor_paused', 'uploaded_as_aide', 'uploaded_as_rep'];
+
+async function lookupUploads(db, courseCode, materialsDepartment) {
+  const lookup = (columns) => {
+    let query = db.from('course_materials_visible')
+      .select(['display_name', 'description', 'extracted_text', 'uploaded_by_me', ...columns].join(', '))
+      .eq('course_code', courseCode)
+      .eq('department', materialsDepartment)
+      .not('extracted_text', 'is', null);
+    if (columns.includes('tutor_paused')) query = query.eq('tutor_paused', false);
+    for (const badge of columns.filter((c) => c !== 'tutor_paused')) query = query.order(badge, { ascending: false });
+    return query.order('uploaded_at', { ascending: false }).limit(MAX_NOTES);
+  };
+  try {
+    let columns = OPTIONAL_COLUMNS;
+    let result = await lookup(columns);
+    while (columns.length && (result.error?.code === '42703' || result.error?.code === 'PGRST204')) {
+      columns = columns.slice(1);
+      result = await lookup(columns);
+    }
+    if (result.error) {
+      console.error('getCourseOutline note lookup failed:', result.error);
+      return [];
+    }
+    return result.data ?? [];
+  } catch (err) {
+    console.error('getCourseOutline note lookup error:', err);
+    return [];
+  }
+}
+
 // student is the result of getStudentFromRequest(req) — null when anonymous.
 // departmentSlug scopes getCourseOutline to the student's own department
 // catalogue (see courseData.js's getCourseIndexForDepartment) — defaults to
 // the full Cybersecurity catalogue when omitted (anonymous student).
-export function buildTutorTools(student, departmentSlug) {
+//
+// onUncheckedNote(courseCode) is called whenever the model is handed text from
+// a file another student shared and nobody has checked, so the caller can tell
+// the student so itself rather than trust the model to say it.
+export function buildTutorTools(student, departmentSlug, { onUncheckedNote } = {}) {
   return {
     getStudentProgress: tool({
       description:
@@ -203,71 +267,48 @@ export function buildTutorTools(student, departmentSlug) {
         // rejection must not kill the model's text stream — on any failure,
         // fall back to the outline.
         //
-        // Read through course_materials_visible, the same view the course page
-        // lists from. It is granted to `authenticated` and already drops files
-        // an admin has hidden. The base table used to be queried with a
-        // moderation_status filter instead, but `authenticated` holds SELECT on
-        // a fixed column list that does not include moderation_status, and
-        // Postgres needs SELECT on every column a WHERE clause names — so that
-        // query could fail with a permission error, which returned the bare
-        // outline and silently dropped every uploaded note.
-        //
-        // Shared uploads come first — an academic aide's (20261203050000), then
-        // an earlier course rep's (20261203000000) — then newest. Each badge
-        // column arrives in a hand-applied migration, so on a missing column
-        // drop the newest badge and retry rather than lose the notes.
-        const BADGES = ['uploaded_as_aide', 'uploaded_as_rep'];
-        let data;
+        // CLASS NOTES FIRST: an academic aide or admin has read and corrected
+        // them. Where a course has any, raw uploads are not used at all: they
+        // are unchecked, and often the same pages before correction. The view arrives in a hand-applied
+        // migration (20261203010000); without it there are simply none.
+        const sections = [];
         try {
-          const lookup = (badges) => {
-            let query = db.from('course_materials_visible')
-              .select(['display_name', 'description', 'extracted_text', ...badges].join(', '))
-              .eq('course_code', canonicalCode)
-              .eq('department', materialsDepartment)
-              .not('extracted_text', 'is', null);
-            for (const badge of badges) query = query.order(badge, { ascending: false });
-            return query.order('uploaded_at', { ascending: false }).limit(MAX_NOTES);
-          };
-          let badges = BADGES;
-          let result = await lookup(badges);
-          while (badges.length && (result.error?.code === '42703' || result.error?.code === 'PGRST204')) {
-            badges = badges.slice(1);
-            result = await lookup(badges);
+          const { data, error } = await db.from('class_notes_published')
+            .select('title, body')
+            .eq('course_code', canonicalCode)
+            .eq('department', materialsDepartment)
+            .order('published_at', { ascending: false })
+            .limit(MAX_NOTES);
+          if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
+            console.error('getCourseOutline class-note lookup failed:', error);
           }
-          if (result.error) {
-            console.error('getCourseOutline note lookup failed:', result.error);
-            return outline;
+          for (const note of data ?? []) {
+            sections.push(noteSection('Checked by a class aide or admin, not by a lecturer: class note', note.title, note.body));
           }
-          data = result.data;
         } catch (err) {
-          console.error('getCourseOutline note lookup error:', err);
-          return outline;
+          console.error('getCourseOutline class-note lookup error:', err);
         }
 
-        if (!data || data.length === 0) return outline;
-
-        const notes = data
-          .map(m => {
-            const name = sanitizeLabel(m.display_name) || 'Untitled note';
-            const desc = sanitizeLabel(m.description);
-            const label = desc ? `${name} — ${desc}` : name;
-            // Defang forged delimiters/control chars in the body before slicing.
-            const clean = sanitizeNoteBody(m.extracted_text);
-            const body = clean.slice(0, MAX_NOTE_CHARS);
-            const truncated = clean.length > MAX_NOTE_CHARS ? ' [truncated]' : '';
-            // An aide's or rep's upload is still a student's, and still
-            // unreviewed by a lecturer — the label says who shared it, not
-            // that it is correct.
-            const source = m.uploaded_as_aide
-              ? 'Shared by the class academic aide, unreviewed'
-              : m.uploaded_as_rep
-                ? 'Shared by the class course rep, unreviewed'
+        const uploads = sections.length ? [] : await lookupUploads(db, canonicalCode, materialsDepartment);
+        for (const m of uploads) {
+          const desc = sanitizeLabel(m.description);
+          const name = sanitizeLabel(m.display_name) || 'Untitled note';
+          // An aide's or rep's upload is still a student's, and still
+          // unreviewed by a lecturer — the label says who shared it, not
+          // that it is correct.
+          const source = m.uploaded_as_aide
+            ? 'Shared by the class academic aide, unreviewed'
+            : m.uploaded_as_rep
+              ? 'Shared by the class course rep, unreviewed'
+              : m.uploaded_by_me
+                ? 'Shared by this student, unreviewed'
                 : 'Student-submitted, unreviewed';
-            return `=== ${source} uploaded note: ${label}${truncated} ===\n${body}`;
-          })
-          .join('\n\n');
+          sections.push(noteSection(`${source} uploaded note`, desc ? `${name} — ${desc}` : name, m.extracted_text));
+          if (!m.uploaded_by_me) onUncheckedNote?.(canonicalCode);
+        }
 
-        return `${outline}\n\n${notes}`;
+        if (sections.length === 0) return outline;
+        return `${outline}\n\n${sections.join('\n\n')}`;
       },
     }),
 

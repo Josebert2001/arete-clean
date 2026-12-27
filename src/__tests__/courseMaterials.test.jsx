@@ -72,6 +72,15 @@ describe('CourseMaterials loads', () => {
     expect(mocks.removedPaths).toHaveLength(1);
     expect(mocks.removedPaths[0][0]).toMatch(/^csc-101\//);
   });
+  it.each([['old.doc', /save it as a PDF or \.docx/], ['notes.zip', /one by one/]])('refuses %s before uploading, and says what to do', async (name, message) => {
+    const view = render(<CourseMaterials {...props} />);
+    await waitFor(() => expect(mocks.requests).toHaveLength(1));
+    await act(async () => mocks.requests[0]({ data: [], error: null }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    fireEvent.change(view.container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], name)] } });
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload to CSC 101' })).toBeDisabled();
+  });
   it('opens a material through a signed link, and falls back to the public URL when signing is refused', async () => {
     mocks.sign = vi.fn(async paths => ({
       data: paths.map(path => (path === '2.pdf'

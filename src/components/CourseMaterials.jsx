@@ -11,10 +11,29 @@ import { rateLimitMessage } from '../utils/rateLimitMessage';
 const BUCKET = 'course-materials';
 const MAX_MB = 20;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
-const ALLOWED_EXT = new Set([
-  'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx',
-  'txt', 'png', 'jpg', 'jpeg', 'gif', 'zip',
-]);
+// Extension → the type the file is stored (and later opened) as. Named here
+// rather than taken from the device, which often sends none or an unusual one.
+// ZIP and the old Office formats are refused: they can carry a program that
+// api/_lib/fileSafety.js could not check for.
+const FILE_TYPES = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  txt: 'text/plain',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+};
+const ALLOWED_EXT = new Set(Object.keys(FILE_TYPES));
+const CONVERT_FIRST = { doc: 'Word', ppt: 'PowerPoint', xls: 'Excel' };
+
+function refusedTypeMessage(fileExt) {
+  if (CONVERT_FIRST[fileExt]) return `Old ${CONVERT_FIRST[fileExt]} files (.${fileExt}) can hide a virus. Open it, save it as a PDF or .${fileExt}x, and upload that.`;
+  if (fileExt === 'zip') return 'ZIP files can hide a virus. Upload the files inside it one by one.';
+  return `File type .${fileExt} is not allowed. Use PDF, Word, PowerPoint, Excel, text or a photo.`;
+}
 
 function fmtSize(bytes) {
   if (!bytes) return '';
@@ -257,7 +276,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
     setError('');
     const fileExt = ext(f.name);
     if (!ALLOWED_EXT.has(fileExt)) {
-      setError(`File type .${fileExt} is not allowed. Use PDF, DOC, PPT, images, or ZIP.`);
+      setError(refusedTypeMessage(fileExt));
       return;
     }
     if (f.size > MAX_BYTES) {
@@ -283,7 +302,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
 
       const { error: storageErr } = await supabase.storage
         .from(BUCKET)
-        .upload(path, file, { contentType: file.type });
+        .upload(path, new File([file], file.name, { type: FILE_TYPES[fileExt] }), { contentType: FILE_TYPES[fileExt] });
       if (storageErr) throw storageErr;
       uploadedPath = path;
 
@@ -487,7 +506,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
                 Click to select a file
               </p>
               <p className="text-xs text-coffee-600 mt-1">
-                PDF, DOC, PPT, XLS, images, ZIP · Max {MAX_MB} MB
+                PDF, DOCX, PPTX, XLSX, TXT, photos · Max {MAX_MB} MB
               </p>
             </button>
           ) : (
@@ -512,7 +531,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
             type="file"
             className="sr-only"
             onChange={handleFilePick}
-            accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.gif,.zip"
+            accept=".pdf,.docx,.pptx,.xlsx,.txt,.png,.jpg,.jpeg,.gif"
           />
 
           {/* Description */}
@@ -530,6 +549,11 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
               className="w-full px-3 py-2 text-sm bg-cream border border-coffee-200 rounded-lg text-ink placeholder:text-coffee-400 focus:outline-none focus:border-coffee-400 resize-none"
             />
           </div>
+
+          <p className="text-xs leading-relaxed text-coffee-700">
+            Other students can open this file. Leave out names with registration numbers, results, phone
+            numbers and ID cards, and share only what you are allowed to share.
+          </p>
 
           {/* Error */}
           {error && (
@@ -710,7 +734,7 @@ export default function CourseMaterials({ courseCode, courseSlug, department }) 
                       <select id={`reason-${m.id}`} value={reportReason} onChange={e => setReportReason(e.target.value)} className="w-full rounded border border-coffee-300 bg-paper p-2 text-xs">
                         <option value="wrong">Wrong information</option><option value="offensive">Offensive</option>
                         <option value="copyright">Copyright</option><option value="personal_info">Personal information</option>
-                        <option value="spam">Spam</option><option value="other">Other</option>
+                        <option value="spam">Spam</option><option value="other">Harmful file or something else</option>
                       </select>
                       <label htmlFor={`details-${m.id}`} className="block text-xs text-coffee-700">Details (optional)</label>
                       <textarea id={`details-${m.id}`} maxLength={500} value={reportDetails} onChange={e => setReportDetails(e.target.value)} className="w-full rounded border border-coffee-300 bg-paper p-2 text-xs" />

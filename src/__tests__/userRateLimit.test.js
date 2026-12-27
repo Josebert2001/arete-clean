@@ -3,15 +3,17 @@ import { enforceUserRateLimit } from '../../api/_lib/request-policy.js';
 
 // The per-user limiter is the one that actually caps a student (the in-memory
 // one in front of it is per-lambda-instance and only guards the pre-auth path),
-// so its fail-open behaviour is load-bearing: migrations in this project are
+// so what it does without an answer is load-bearing: migrations in this project are
 // applied by hand, which means deployed code can legitimately run against a
-// database where consume_rate_limit() does not exist yet.
+// database where consume_rate_limit() does not exist yet. It must keep working and
+// keep counting: same limit, per student, in this instance's memory.
 
 const CONFIG = { namespace: 'summarize', limit: 10, windowMs: 10 * 60 * 1000 };
 
 // Minimal stand-in for the RLS-scoped client getStudentFromRequest returns.
-function studentWithRpc(impl) {
-  return { db: { rpc: vi.fn(impl) } };
+let nextId = 0;
+function studentWithRpc(impl, id = `student-${nextId++}`) {
+  return { user: { id }, db: { rpc: vi.fn(impl) } };
 }
 
 describe('enforceUserRateLimit', () => {
@@ -70,7 +72,7 @@ describe('enforceUserRateLimit', () => {
     expect(Number.isInteger(verdict.retryAfterSeconds)).toBe(true);
   });
 
-  it('fails open when the function is missing from the database', async () => {
+  it('still serves when the function is missing from the database', async () => {
     // What Supabase returns before the migration has been run by hand.
     const student = studentWithRpc(async () => ({
       data: null,
@@ -84,7 +86,7 @@ describe('enforceUserRateLimit', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
-  it('fails open when the RPC throws', async () => {
+  it('still serves when the RPC throws', async () => {
     const student = studentWithRpc(async () => { throw new TypeError('fetch failed'); });
 
     const verdict = await enforceUserRateLimit(student, CONFIG);
@@ -93,7 +95,7 @@ describe('enforceUserRateLimit', () => {
     expect(verdict.degraded).toBe(true);
   });
 
-  it('fails open on an unexpected response shape rather than guessing', async () => {
+  it('still serves on an unexpected response shape rather than guessing', async () => {
     const student = studentWithRpc(async () => ({ data: [], error: null }));
 
     const verdict = await enforceUserRateLimit(student, CONFIG);
@@ -102,11 +104,26 @@ describe('enforceUserRateLimit', () => {
     expect(verdict.degraded).toBe(true);
   });
 
-  it('fails open when there is no student client at all', async () => {
+  it('still serves when there is no student client at all', async () => {
     const verdict = await enforceUserRateLimit(null, CONFIG);
 
     expect(verdict.allowed).toBe(true);
     expect(verdict.degraded).toBe(true);
+  });
+
+  it('keeps the limit, per student, while the database gives no verdict', async () => {
+    const down = async () => ({ data: null, error: { message: 'Could not find the function' } });
+    const heavy = studentWithRpc(down);
+    for (let i = 0; i < CONFIG.limit; i += 1) {
+      expect((await enforceUserRateLimit(heavy, CONFIG)).allowed).toBe(true);
+    }
+    const spent = await enforceUserRateLimit(heavy, CONFIG);
+    expect(spent).toMatchObject({ allowed: false, remaining: 0, degraded: true });
+    expect(spent.retryAfterSeconds).toBeGreaterThan(0);
+
+    // Someone else, and the same student on another feature, are unaffected.
+    expect((await enforceUserRateLimit(studentWithRpc(down), CONFIG)).allowed).toBe(true);
+    expect((await enforceUserRateLimit(heavy, { ...CONFIG, namespace: 'tutor' })).allowed).toBe(true);
   });
 
   it('survives an unparseable reset_at instead of emitting NaN headers', async () => {

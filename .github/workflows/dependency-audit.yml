@@ -1,0 +1,29 @@
+name: Dependency audit
+
+# Asks npm whether any installed package has a known high or critical flaw.
+# Separate from CI on purpose: a flaw published today should not block a pull
+# request that has nothing to do with it, but it must still turn this red.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths: ['package.json', 'package-lock.json', '.npmrc', '.github/workflows/dependency-audit.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Known high or critical flaws
+        run: npm audit --audit-level=high
+      - name: Packages carry the registry's signature
+        run: npm ci --ignore-scripts && npm audit signatures

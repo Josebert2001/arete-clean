@@ -24,6 +24,14 @@
 --    roster in the first place, just checked directly instead of requiring
 --    it to have run.
 
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 -- ── 1. check_in(): validate p_lng too, not just p_lat
 CREATE OR REPLACE FUNCTION check_in(
   p_session_id  UUID,

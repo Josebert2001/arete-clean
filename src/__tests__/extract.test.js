@@ -38,6 +38,7 @@ vi.mock('pdf-parse', () => ({
 }));
 
 import handler, { tidyText } from '../../api/extract.js';
+import { officeFile } from './stubs/zip.js';
 
 afterAll(() => {
   if (mocks.originalUrl === undefined) delete process.env.VITE_SUPABASE_URL;
@@ -286,8 +287,8 @@ describe('POST /api/extract', () => {
   it.each([
     // Spaces collapse; line breaks survive, for an admin turning it into class notes.
     ['txt', 'Raw   text\nfrom storage', 'Raw text\nfrom storage'],
-    ['docx', 'document bytes', 'Word text'],
-    ['pdf', 'PDF bytes', 'PDF text'],
+    ['docx', officeFile('word'), 'Word text'],
+    ['pdf', '%PDF-1.7 bytes', 'PDF text'],
   ])('extracts .%s from verified storage bytes', async (ext, content, expected) => {
     download.mockResolvedValue({ data: bytes(content), error: null });
     const req = request();
@@ -312,11 +313,10 @@ describe('POST /api/extract', () => {
     const req = request();
     req.body.filePath = req.body.filePath.replace(/\.txt$/, '.png');
     req.body.fileType = 'png';
+    download.mockResolvedValue({ data: bytes(Buffer.from([0x89, 0x50, 0x4e, 0x47])), error: null });
     const res = await call(req);
     expect(res.statusCode).toBe(200);
     expect(rpc).toHaveBeenCalledWith('my_course_material_object', { p_path: req.body.filePath });
-    // Ownership is still proven for an image, but with no OCR provider its bytes are never read.
-    expect(download).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ file_type: 'png', extracted_text: null }));
   });
 
@@ -371,14 +371,54 @@ describe('POST /api/extract', () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ file_size: null }));
   });
 
-  // Ownership is proven before the download, so a storage hiccup only costs
-  // the tutor text: the row is still registered, and the caller is told.
-  it('registers with null text and extracted: false when the download fails', async () => {
+  // A file that could not be read was not checked, so nobody else may open it.
+  it('does not register a file it could not download and check', async () => {
     download.mockResolvedValue({ data: null, error: { status: 503, message: 'Storage unavailable' } });
     const res = await call();
-    expect(res.statusCode).toBe(200);
-    expect(res.body.extracted).toBe(false);
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
+    expect(res.statusCode).toBe(503);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses and deletes a file that carries a macro, before reading its text', async () => {
+    download.mockResolvedValue({ data: bytes(officeFile('word', { 'word/vbaProject.bin': 'x' })), error: null });
+    const req = request();
+    req.body.filePath = req.body.filePath.replace(/\.txt$/, '.docx');
+    req.body.fileType = 'docx';
+    const res = await call(req);
+    expect(res.statusCode).toBe(422);
+    expect(res.body.error).toMatch(/Save it as a PDF/);
+    expect(removeObject).toHaveBeenCalledWith([req.body.filePath]);
+    expect(mocks.mammothExtract).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file stored as a web page', async () => {
+    download.mockResolvedValue({ data: { ...bytes('notes'), type: 'text/html' }, error: null });
+    expect((await call()).statusCode).toBe(422);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses and deletes a list of students', async () => {
+    download.mockResolvedValue({ data: bytes([1, 2, 3, 4, 5].map(n => `20/SC/CO/100${n} 65`).join('\n')), error: null });
+    const res = await call();
+    expect(res.statusCode).toBe(422);
+    expect(res.body.error).toMatch(/registration numbers/);
+    expect(removeObject).toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('reads a Notepad “Unicode” text file', async () => {
+    download.mockResolvedValue({ data: bytes(Buffer.from('\ufeffWeek 1', 'utf16le')), error: null });
+    expect((await call()).statusCode).toBe(200);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: 'Week 1' }));
+  });
+
+  it.each(['zip', 'doc', 'ppt', 'xls'])('no longer accepts .%s', async (ext) => {
+    const req = request();
+    req.body.filePath = req.body.filePath.replace(/\.txt$/, `.${ext}`);
+    req.body.fileType = ext;
+    expect((await call(req)).statusCode).toBe(400);
+    expect(download).not.toHaveBeenCalled();
   });
 
   it('still refuses a non-owner even when the download would fail', async () => {
@@ -434,6 +474,7 @@ describe('POST /api/extract', () => {
     const req = request();
     req.body.filePath = req.body.filePath.replace(/\.txt$/, '.pdf');
     req.body.fileType = 'pdf';
+    download.mockResolvedValue({ data: bytes('%PDF-1.7 corrupt'), error: null });
     mocks.pdfParse.mockRejectedValue(new Error('corrupt PDF'));
     const res = await call(req);
     expect(res.statusCode).toBe(200);
@@ -506,10 +547,10 @@ describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
   });
 
-  it('never sends a file whose bytes do not match its extension', async () => {
+  it('refuses a file whose bytes do not match its extension', async () => {
     download.mockResolvedValue({ data: bytes('PK\u0003\u0004 a zip renamed to png'), error: null });
     const res = await call(upload('png'));
-    expect(res.body.extracted).toBe(false);
+    expect(res.statusCode).toBe(422);
     expect(mocks.generate).not.toHaveBeenCalled();
   });
 
@@ -530,18 +571,18 @@ describe('POST /api/extract — OCR for photos and scanned PDFs', () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ extracted_text: null }));
   });
 
-  it('skips OCR for an image over the inline size limit without downloading it', async () => {
+  it('skips OCR for an image over the inline size limit', async () => {
     ownedObject.size = 13 * 1024 * 1024;
+    download.mockResolvedValue({ data: bytes(PNG), error: null });
     const res = await call(upload('png'));
     expect(res.statusCode).toBe(200);
-    expect(download).not.toHaveBeenCalled();
     expect(mocks.generate).not.toHaveBeenCalled();
   });
 
   it('does not OCR file types Gemini cannot read', async () => {
+    download.mockResolvedValue({ data: bytes('GIF89a'), error: null });
     const res = await call(upload('gif'));
     expect(res.statusCode).toBe(200);
-    expect(download).not.toHaveBeenCalled();
     expect(mocks.generate).not.toHaveBeenCalled();
   });
 });

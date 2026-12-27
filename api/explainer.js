@@ -12,6 +12,7 @@ import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, den
 import { captureApiError } from './_lib/sentry.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { denyIfOverDailyQuota } from './_lib/plan.js';
+import { spendAiBudget, sendAiBudgetSpent } from './_lib/budget.js';
 import { buildModelChain, hasAnyProvider, generateTextWithFallback } from './_lib/model.js';
 
 // Shared by both modes. The students these listings are set for were handed a
@@ -144,8 +145,8 @@ export default async function handler(req, res) {
     message: 'You have used your code-explanation allowance for now. Please wait a few minutes and try again.',
   })) return;
 
-  // Free-tier daily allowance — lifted by Premium, inert until billing is on.
-  // See api/_lib/plan.js.
+  // Per-student daily allowance: the plan's once billing is on, a fair-use cap
+  // before that. See api/_lib/plan.js.
   if (await denyIfOverDailyQuota(req, res, student, 'explainer')) return;
 
   // Code explanation benefits from the strong model.
@@ -174,9 +175,13 @@ export default async function handler(req, res) {
   // paste-your-own Code Explainer page is unaffected by the new mode.
   const study = mode === 'study';
 
+  // Charged last, so a refused or invalid request never uses the shared limit.
+  const budget = await spendAiBudget();
+  if (!budget.allowed) return sendAiBudgetSpent(req, res, 'explainer');
+
   try {
     const outcome = await generateTextWithFallback({
-      chain,
+      chain: budget.economy ? buildModelChain('light') : chain,
       system: study ? STUDY_SYSTEM_PROMPT : SYSTEM_PROMPT,
       prompt: buildExplainPrompt(code, language, mode),
       // Reasoning tokens share this budget. Both caps that keep them from eating

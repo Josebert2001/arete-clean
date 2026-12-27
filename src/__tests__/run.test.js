@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  read: vi.fn(), save: vi.fn(), quota: vi.fn(),
   student: vi.fn(), ipLimit: vi.fn(), userLimit: vi.fn(), capture: vi.fn(),
 }));
 vi.mock('../../api/_lib/supabase.js', () => ({ getStudentFromRequest: mocks.student }));
@@ -14,6 +15,10 @@ vi.mock('../../api/_lib/request-policy.js', async () => {
     logRequest: vi.fn(), denyIfUserRateLimited: mocks.userLimit,
   };
 });
+vi.mock('../../api/_lib/runCache.js', async () => ({
+  ...(await vi.importActual('../../api/_lib/runCache.js')), readRun: mocks.read, saveRun: mocks.save,
+}));
+vi.mock('../../api/_lib/plan.js', () => ({ denyIfOverDailyQuota: mocks.quota }));
 import handler from '../../api/run.js';
 
 function response() {
@@ -40,6 +45,8 @@ describe('api/run', () => {
     mocks.student.mockResolvedValue({ user: { id: 'student' } });
     mocks.ipLimit.mockReturnValue({ allowed: true, remaining: 9, resetAt: Date.now() + 600000 });
     mocks.userLimit.mockResolvedValue(false);
+    mocks.read.mockResolvedValue(null);
+    mocks.quota.mockResolvedValue(false);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(ok({ output: '1\n', cpuTime: '0.01', memory: '10' })).mockResolvedValueOnce(ok({ used: 3 })));
   });
   afterEach(() => {
@@ -115,6 +122,25 @@ describe('api/run', () => {
     expect(options.signal).toBeInstanceOf(AbortSignal);
     expect(fetch.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal);
     expect(JSON.stringify(res.body)).not.toMatch(/private-id|private-secret/);
+  });
+  it('serves a saved run without spending the runner or the student’s allowance', async () => {
+    mocks.read.mockResolvedValueOnce({ output: '1', kind: 'success', status: 'Success' });
+    expect((await call()).body).toMatchObject({ output: '1', kind: 'success', saved: true });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(mocks.quota).not.toHaveBeenCalled();
+  });
+  it('saves a real run, but never a runner error', async () => {
+    await call();
+    expect(mocks.save).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f]{64}$/), expect.objectContaining({ output: '1\n', kind: 'success' }));
+    mocks.save.mockClear();
+    fetch.mockReset().mockResolvedValueOnce(ok({ error: 'Credit limit reached' })).mockResolvedValueOnce(ok({ used: 20 }));
+    await call();
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+  it('stops a student over their own daily allowance before the runner', async () => {
+    mocks.quota.mockImplementationOnce(async (_req, res) => { res.status(429).json({ kind: 'fair_use' }); return true; });
+    expect((await call()).code).toBe(429);
+    expect(fetch).not.toHaveBeenCalled();
   });
   it('recognizes the upstream daily quota without leaking its error', async () => {
     fetch.mockReset().mockResolvedValueOnce(ok({ error: 'Credit limit reached: private-secret' })).mockResolvedValueOnce(ok({ used: 20 }));

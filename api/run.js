@@ -44,6 +44,7 @@ import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, logRequest, den
 import { captureApiError } from './_lib/sentry.js';
 import { getStudentFromRequest } from './_lib/supabase.js';
 import { denyIfOverDailyQuota } from './_lib/plan.js';
+import { readRun, runKey, saveRun } from './_lib/runCache.js';
 
 const RATE_LIMIT = {
   namespace: 'run',
@@ -96,10 +97,6 @@ export default async function handler(req, res) {
     message: 'You have used your code-run allowance for now. Please wait a few minutes and try again.',
   })) return;
 
-  // Free-tier daily allowance — lifted by Premium, inert until billing is on.
-  // See api/_lib/plan.js.
-  if (await denyIfOverDailyQuota(req, res, student, 'run')) return;
-
   const provider = process.env.RUNNER_PROVIDER || 'jdoodle';
   if (provider !== 'jdoodle' && provider !== 'judge0') {
     return res.status(503).json({ error: 'Code runner provider is not configured correctly.' });
@@ -140,6 +137,18 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Unsupported language. Use java, python, c or cpp.' });
     }
     const lang = LANGUAGES[language];
+
+    // The same program with the same input has the same output, so serve the
+    // saved result. It costs no shared run, so it costs the student none either.
+    const key = provider === 'jdoodle'
+      ? runKey({ ...lang, source: source_code, stdin }) : null;
+    const saved = await readRun(key);
+    if (saved) return res.status(200).json({ ...saved, saved: true });
+
+    // Per-student daily allowance: the plan's once billing is on, a fair-use cap
+    // before that. Charged only for a real run. See api/_lib/plan.js.
+    if (await denyIfOverDailyQuota(req, res, student, 'run')) return;
+
     if (provider === 'judge0') {
       const result = await runJudge0(source_code, language, stdin);
       return res.status(200).json(result);
@@ -185,8 +194,9 @@ export default async function handler(req, res) {
           : "The code runner hit an unexpected error. Please try again in a moment.",
         kind: isLimit ? 'limit' : 'runtime_error',
         status: isLimit ? 'Daily limit reached' : 'Error',
-        creditsUsed: DAILY_LIMIT,
-        creditsRemaining: 0,
+        // Only a spent allowance means no runs are left.
+        creditsUsed: isLimit ? DAILY_LIMIT : creditsUsed,
+        creditsRemaining: isLimit ? 0 : creditsUsed !== null ? Math.max(0, DAILY_LIMIT - creditsUsed) : null,
       });
     }
 
@@ -207,7 +217,7 @@ export default async function handler(req, res) {
       kind = 'empty';
     }
 
-    return res.status(200).json({
+    const result = {
       output: output.trim() ? output : '(no output)',
       kind,
       status: kind === 'success' ? 'Success'
@@ -216,6 +226,10 @@ export default async function handler(req, res) {
             : 'No output',
       time: data.cpuTime,
       memory: data.memory,
+    };
+    await saveRun(key, result);
+    return res.status(200).json({
+      ...result,
       creditsUsed: creditsUsed ?? null,
       creditsRemaining: creditsUsed !== null ? Math.max(0, DAILY_LIMIT - creditsUsed) : null,
     });
