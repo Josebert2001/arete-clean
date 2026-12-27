@@ -74,7 +74,7 @@ All AI endpoints run on a **multi-provider fallback chain** (Gemini → Groq →
 | AI Tutor | `/tutor` | Full-page chat that knows every course and module, calibrated to the student's year; can look up a student's own progress and course/module detail as tools | 8 / 10 min / IP |
 | Code Explainer | `/explainer` | Paste Java, Python, C, or C++ and get a plain-English breakdown | 8 / 10 min / IP |
 | Course AI Chat | every course page | A course-scoped assistant embedded in `CourseDetail`, pinned to that course's code and title | 8 / 10 min / IP |
-| Explain This | lecture notes & course text (signed-in only) | Highlight a passage → live web search (Groq `compound-mini`) → inline plain-language explanation with cited sources | 4 / 10 min / IP |
+| Explain This | lecture notes & course text (signed-in only) | Highlight a passage → inline plain-language explanation | 4 / 10 min / IP |
 | Simplify This | lecture notes | Rewrites a dense section in plain English; result is cached in the browser | 8 / 10 min / IP |
 | Material Extraction | course materials upload (signed-in only) | Extracts text from uploaded `.txt`/`.docx`/`.pdf` files so the tutor can reference them | 20 / 10 min / IP |
 
@@ -97,7 +97,7 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 - **Cheatsheet** — quick syntax reference across Java, Python, and C
 - **Dark mode** — full light/dark theme, persisted and synced to the mobile browser chrome color
 - **Progress tracking** — per-track and per-course, with a dashboard view
-- **Error monitoring** — Sentry on both frontend and API (optional, no-ops if unset)
+- **Error monitoring** — Sentry on both frontend and API (optional, no-ops if unset). Reports carry no student data; `/admin` shows whether alerts are on
 
 ---
 
@@ -165,7 +165,7 @@ GEMINI_API_KEY=              # Google AI Studio — free tier, leads the chain (
 # or GOOGLE_GENERATIVE_AI_API_KEY as an alias
 GEMINI_MODEL_STRONG=         # optional override, default gemini-3.5-flash
 GEMINI_MODEL_LIGHT=          # optional override, default gemini-3.5-flash-lite
-GROQ_API_KEY=                 # console.groq.com — fast fallback, powers Explain This (compound-mini)
+GROQ_API_KEY=                 # console.groq.com — fast fallback
 OPENROUTER_API_KEY=           # optional — best-effort last resort via openrouter/free
 
 # --- Code playground ---

@@ -13,9 +13,9 @@ vi.mock('../components/useProgress', () => ({
   useProgress: () => ({ isComplete: (id) => solved.has(id), markComplete }),
 }));
 
-const reporter = vi.hoisted(() => ({ klass: null, report: null }));
+const reporter = vi.hoisted(() => ({ klass: null, report: null, submitAnswer: null }));
 vi.mock('../components/useClassroom', () => ({
-  useClassReporter: () => ({ klass: reporter.klass, report: reporter.report, stuck: null, setStuck: vi.fn(), reportFailed: false }),
+  useClassReporter: () => ({ klass: reporter.klass, report: reporter.report, submitAnswer: reporter.submitAnswer, stuck: null, setStuck: vi.fn(), reportFailed: false }),
 }));
 
 // A stand-in for v86: records what the page asks of the emulator.
@@ -193,6 +193,7 @@ describe('LinuxLab page', () => {
     markComplete.mockClear();
     reporter.klass = null;
     reporter.report = vi.fn(async () => true);
+    reporter.submitAnswer = vi.fn(async () => true);
   });
 
   const renderPage = () => render(<MemoryRouter><LinuxLab /></MemoryRouter>);
@@ -255,7 +256,7 @@ describe('LinuxLab page', () => {
 
     fireEvent.change(input, { target: { value: realAnswers().answers.base64 } });
     fireEvent.submit(input.closest('form'));
-    await waitFor(() => expect(reporter.report).toHaveBeenCalledWith('step', { step: 'base64' }));
+    await waitFor(() => expect(reporter.submitAnswer).toHaveBeenCalledWith('base64', realAnswers().answers.base64, 'step'));
     expect(reporter.report).not.toHaveBeenCalledWith('flag_solved');
   });
 

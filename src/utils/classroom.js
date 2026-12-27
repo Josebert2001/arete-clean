@@ -25,6 +25,10 @@ export const BOARD_POLL_MS = 10_000;
  * undefined when the student has not touched the room); `totalSteps` is the
  * room's step count from trackMeta.
  *
+ * `checked` is how many of the task's answers the database itself checked
+ * (migration 20261222151500). A solve the browser only claimed says "not
+ * checked". Without that migration `checked` is missing and nothing is said.
+ *
  * Status order is progress order: solved beats a wrong flag beats a quiz
  * beats reading, so a cell never looks like it went backwards.
  */
@@ -33,7 +37,8 @@ export function cellState(cell, totalSteps, kind = 'room') {
   if (kind === 'lab') return labCellState(cell, totalSteps);
   const wrong = Number(cell.flag_wrong) || 0;
   if (cell.solved) {
-    return { status: 'solved', label: wrong ? `Solved · ${wrong} wrong ${wrong === 1 ? 'try' : 'tries'}` : 'Solved' };
+    const word = cell.checked === 0 ? 'Solved, not checked' : 'Solved';
+    return { status: cell.checked === 0 ? 'claimed' : 'solved', label: wrong ? `${word} · ${wrong} wrong ${wrong === 1 ? 'try' : 'tries'}` : word };
   }
   if (wrong > 0) return { status: 'flag', label: `Flag: ${wrong} wrong ${wrong === 1 ? 'try' : 'tries'}` };
   if (cell.quiz_total) return { status: 'quiz', label: `Quiz ${cell.quiz_score}/${cell.quiz_total}` };
@@ -50,11 +55,16 @@ export function cellState(cell, totalSteps, kind = 'room') {
 function labCellState(cell, totalMissions) {
   const wrong = Number(cell.flag_wrong) || 0;
   const wrongText = `${wrong} wrong ${wrong === 1 ? 'answer' : 'answers'}`;
-  if (cell.solved) return { status: 'solved', label: wrong ? `All solved · ${wrongText}` : 'All solved' };
+  const unchecked = cell.checked != null && cell.checked < (cell.solved ? (totalMissions ?? 1) : (Number(cell.steps) || 0));
+  if (cell.solved) {
+    const word = unchecked ? `All solved, ${cell.checked} checked` : 'All solved';
+    return { status: unchecked ? 'claimed' : 'solved', label: wrong ? `${word} · ${wrongText}` : word };
+  }
   const solved = Number(cell.steps) || 0;
   if (solved > 0) {
     const of = totalMissions ? `${Math.min(solved, totalMissions)}/${totalMissions}` : String(solved);
-    return { status: 'reading', label: wrong ? `${of} missions · ${wrongText}` : `${of} missions` };
+    const word = unchecked ? `${of} missions, ${cell.checked} checked` : `${of} missions`;
+    return { status: 'reading', label: wrong ? `${word} · ${wrongText}` : word };
   }
   if (wrong > 0) return { status: 'flag', label: wrongText };
   if (cell.opened) return { status: 'opened', label: 'Opened the lab' };

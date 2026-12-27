@@ -35,6 +35,18 @@ if (!ALLOWED_ORIGIN) {
   );
 }
 
+// sentry.js is loaded only when it has something to send: it is a heavy import,
+// and api/google/status and connect must stay quick on a cold start.
+async function signal(name, tags) {
+  if (!process.env.SENTRY_DSN) return;
+  try {
+    const { captureSignal } = await import('./sentry.js');
+    await captureSignal(name, tags);
+  } catch (err) {
+    console.error('request-policy: could not send signal:', err);
+  }
+}
+
 const RATE_LIMIT_STORE_KEY = Symbol.for('arete.rateLimitStore');
 
 function getStore() {
@@ -91,6 +103,10 @@ export function applyApiHeaders(res) {
 }
 
 export function enforceRateLimit(req, { namespace, limit, windowMs }) {
+  return chargeInMemory(`${namespace}:${getClientIp(req)}`, { limit, windowMs });
+}
+
+function chargeInMemory(key, { limit, windowMs }) {
   const store = getStore();
   const now = Date.now();
 
@@ -98,7 +114,6 @@ export function enforceRateLimit(req, { namespace, limit, windowMs }) {
     cleanupExpiredEntries(store, now);
   }
 
-  const key = `${namespace}:${getClientIp(req)}`;
   const existing = store.get(key);
 
   if (!existing || now >= existing.resetAt) {
@@ -150,23 +165,26 @@ export function setRateLimitHeaders(res, { limit, remaining, resetAt }) {
 // and keys the bucket off auth.uid() internally — so `student.db` (the caller's
 // own RLS-scoped client) is enough and no service-role key is needed here.
 //
-// FAILS OPEN, deliberately. Migrations in this project are applied by hand, so
-// deployed code can legitimately run against a database where the function does
-// not exist yet; a database hiccup must not take the tutor down either. When
-// this can't reach a verdict the request proceeds on the in-memory limiter that
-// already ran, and the failure is logged rather than swallowed.
-export async function enforceUserRateLimit(student, { namespace, limit, windowMs }) {
-  const windowSeconds = Math.ceil(windowMs / 1000);
-  const fallback = {
-    allowed: true,
-    limit,
-    remaining: limit - 1,
-    resetAt: Date.now() + windowMs,
-    retryAfterSeconds: windowSeconds,
-    degraded: true,
-  };
+// FALLS BACK, never off. Migrations in this project are applied by hand, so
+// deployed code can meet a database where the function does not exist yet, and a
+// database hiccup must not take the tutor down. When Postgres gives no verdict
+// the same limit is counted per student in this instance's memory instead. That
+// is weaker (each instance counts for itself and a cold start forgets), but one
+// account can no longer spend without any per-student limit. It is logged every
+// time and signalled to Sentry (at most hourly), because nothing else shows it.
+async function degradedVerdict(student, { namespace, limit, windowMs }, reason) {
+  console.error(`consume_rate_limit(${namespace}) gave no verdict, counting in memory:`, reason);
+  await signal('student-rate-limit-off', { namespace });
+  // `student:` keeps these apart from the per-IP buckets in the same store.
+  const key = `student:${namespace}:${student?.user?.id ?? 'unknown'}`;
+  return { ...chargeInMemory(key, { limit, windowMs }), degraded: true };
+}
 
-  if (!student?.db) return fallback;
+export async function enforceUserRateLimit(student, config) {
+  const { namespace, limit, windowMs } = config;
+  const windowSeconds = Math.ceil(windowMs / 1000);
+
+  if (!student?.db) return degradedVerdict(student, config, 'no database client');
 
   try {
     const { data, error } = await student.db.rpc('consume_rate_limit', {
@@ -176,15 +194,13 @@ export async function enforceUserRateLimit(student, { namespace, limit, windowMs
     });
 
     if (error) {
-      console.error(`consume_rate_limit(${namespace}) failed, allowing request:`, error.message);
-      return fallback;
+      return degradedVerdict(student, config, error.message);
     }
 
     // The function RETURNS TABLE, so PostgREST hands back an array of one row.
     const row = Array.isArray(data) ? data[0] : data;
     if (!row || typeof row.allowed !== 'boolean') {
-      console.error(`consume_rate_limit(${namespace}) returned an unexpected shape, allowing request`);
-      return fallback;
+      return degradedVerdict(student, config, 'unexpected response shape');
     }
 
     const resetAt = new Date(row.reset_at).getTime();
@@ -199,8 +215,7 @@ export async function enforceUserRateLimit(student, { namespace, limit, windowMs
       degraded: false,
     };
   } catch (err) {
-    console.error(`consume_rate_limit(${namespace}) threw, allowing request:`, err);
-    return fallback;
+    return degradedVerdict(student, config, err);
   }
 }
 
@@ -219,8 +234,23 @@ export async function denyIfUserRateLimited(req, res, student, config, { route, 
   return true;
 }
 
+// One refusal is a student in a hurry; this many on one route of one instance
+// is a script. The count is per instance, so a real attack is larger than it says.
+const BURST = { limit: 40, windowMs: 10 * 60 * 1000 };
+const refusals = new Map();
+
+function noteRefusal(route) {
+  const now = Date.now();
+  const seen = refusals.get(route);
+  const current = seen && now - seen.since < BURST.windowMs ? seen : { since: now, count: 0 };
+  current.count += 1;
+  refusals.set(route, current);
+  if (current.count === BURST.limit) void signal(`many-refused-requests:${route}`, { route });
+}
+
 // Abuse-monitoring signal only — call when a request is denied, not on every request.
 export function logRequest(req, route, extra = {}) {
   const ip = getClientIp(req);
   console.error(JSON.stringify({ route, ip, ts: Date.now(), method: req.method, ...extra }));
+  noteRefusal(route);
 }

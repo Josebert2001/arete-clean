@@ -29,6 +29,15 @@
 -- 1a. Roles. Kept OFF `profiles` because the existing "Users manage own profile"
 -- policy is FOR ALL, so a role column there would be self-assignable from the
 -- browser. No row here = an ordinary student; existing accounts need no backfill.
+
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS user_roles (
   user_id    UUID        PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   role       TEXT        NOT NULL CHECK (role IN ('lecturer', 'admin')),

@@ -292,8 +292,8 @@ export default function TrackModuleDetail() {
             moduleId={mod.id}
             alreadySolved={flagSolved}
             onWrong={() => classroom.report('flag_wrong')}
-            onSolve={() => {
-              classroom.report('flag_solved');
+            onSolve={(flag) => {
+              classroom.submitAnswer('flag', flag, 'flag_solved');
               stepProgress.markComplete(stepId(mod.id, 'flag'));
               completeModule();
             }}

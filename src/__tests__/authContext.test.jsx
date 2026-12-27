@@ -1,19 +1,24 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 // Shared handle so the test can drive the mocked Supabase auth client: fire
 // arbitrary auth events and count how many times the profile row was fetched.
 const mocks = vi.hoisted(() => ({
-  state: { listener: null, profileSelects: 0, session: { user: { id: 'u1' } }, profileError: null, missingColumn: null },
+  state: { listener: null, profileSelects: 0, session: { user: { id: 'u1' } }, profileError: null, missingColumn: null, outage: false, signOut: null },
 }));
 
 vi.mock('../lib/supabase', () => ({
   isConfigured: true,
+  storedUser: () => ({ id: 'u1' }),
+  userDuringOutage: (error) => (error ? { id: 'u1' } : null),
   getAccessToken: async () => null,
   supabase: {
     auth: {
-      getSession: async () => ({ data: { session: mocks.state.session } }),
+      signOut: (...args) => mocks.state.signOut(...args),
+      getSession: () => mocks.state.pending ?? Promise.resolve(mocks.state.outage
+        ? { data: { session: null }, error: { message: 'unreachable' } }
+        : { data: { session: mocks.state.session }, error: null }),
       onAuthStateChange: (cb) => {
         mocks.state.listener = cb;
         return { data: { subscription: { unsubscribe: () => {} } } };
@@ -42,10 +47,11 @@ vi.mock('../lib/supabase', () => ({
 const renders = [];
 
 function Probe() {
-  const { user, profile, authLoading, profileLoading, learningModeAvailable } = useAuth();
+  const { user, profile, authLoading, profileLoading, learningModeAvailable, signOut } = useAuth();
   renders.push({ user, profile, authLoading, profileLoading });
   return (
     <div>
+      <button onClick={signOut}>Sign out</button>
       <span data-testid="mode">{learningModeAvailable ? 'available' : 'unavailable'}</span>
       <span data-testid="uid">{user?.id ?? 'none'}</span>
       <span data-testid="name">{profile?.full_name ?? 'none'}</span>
@@ -62,6 +68,8 @@ beforeEach(() => {
   mocks.state.session = { user: { id: 'u1' } };
   mocks.state.profileError = null;
   mocks.state.missingColumn = null;
+  mocks.state.outage = false;
+  mocks.state.pending = null;
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -140,6 +148,42 @@ describe('AuthContext session handling', () => {
     expect(screen.getByTestId('name')).toHaveTextContent('Ada');
   });
 
+  // The database paused or over a free-plan limit, or no network an hour after
+  // the last refresh: the session cannot be renewed but is not gone.
+  it('keeps the student and cached profile through an outage, then recovers', async () => {
+    localStorage.setItem('arete-profile-cache', JSON.stringify({ id: 'u1', full_name: 'Ada' }));
+    mocks.state.outage = true;
+    renderProvider();
+    await act(async () => { await mocks.state.listener('INITIAL_SESSION', null); });
+    await waitFor(() => expect(screen.getByTestId('uid')).toHaveTextContent('u1'));
+    expect(screen.getByTestId('name')).toHaveTextContent('Ada');
+    expect(mocks.state.profileSelects).toBe(0);
+    expect(renders.every(r => r.authLoading || r.user)).toBe(true);
+
+    await act(async () => { await mocks.state.listener('TOKEN_REFRESHED', mocks.state.session); });
+    await waitFor(() => expect(mocks.state.profileSelects).toBe(1));
+    expect(screen.getByTestId('uid')).toHaveTextContent('u1');
+  });
+
+  it('stops waiting for a refresh that hangs, and signs out if it is then rejected', async () => {
+    localStorage.setItem('arete-profile-cache', JSON.stringify({ id: 'u1', full_name: 'Ada' }));
+    let settle;
+    mocks.state.pending = new Promise((resolve) => { settle = resolve; });
+    renderProvider();
+    expect(screen.getByTestId('uid')).toHaveTextContent('none');
+    await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('Ada'), { timeout: 4800 });
+    await act(async () => { settle({ data: { session: null }, error: null }); });
+    expect(screen.getByTestId('uid')).toHaveTextContent('none');
+    expect(screen.getByTestId('name')).toHaveTextContent('none');
+  }, 10000);
+
+  it('does not send a student without a cached profile to setup during an outage', async () => {
+    mocks.state.outage = true;
+    renderProvider();
+    await waitFor(() => expect(renders.at(-1).authLoading).toBe(false));
+    expect(screen.getByTestId('uid')).toHaveTextContent('none');
+  });
+
   // Deploy-order guard: the frontend shipped before the learning_mode
   // migration was applied. Without the fallback every profile fetch failed, so
   // every student without a cached profile was sent to setup — where saving
@@ -157,5 +201,28 @@ describe('AuthContext session handling', () => {
     await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('Ada'));
     expect(screen.getByTestId('mode')).toHaveTextContent('available');
     expect(mocks.state.profileSelects).toBe(1);
+  });
+});
+
+describe('signing out', () => {
+  const signOutWith = async (reply) => {
+    mocks.state.signOut = vi.fn(async () => reply);
+    renderProvider();
+    await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('Ada'));
+    sessionStorage.setItem('arete-tutor-chat-v1', '[]');
+    expect(localStorage.getItem('arete-profile-cache')).not.toBeNull();
+    await act(async () => { fireEvent.click(screen.getByText('Sign out')); });
+  };
+
+  it('signs out everywhere and clears what this device kept', async () => {
+    await signOutWith({ error: null });
+    expect(mocks.state.signOut.mock.calls).toEqual([[]]);
+    expect(localStorage.getItem('arete-profile-cache')).toBeNull();
+    expect(sessionStorage.getItem('arete-tutor-chat-v1')).toBeNull();
+  });
+
+  it('still removes the session from this device when the server is unreachable', async () => {
+    await signOutWith({ error: { message: 'offline' } });
+    expect(mocks.state.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
   });
 });

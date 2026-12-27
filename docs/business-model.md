@@ -12,7 +12,8 @@ goes into any pitch, grant application, or pricing page._
 > `supabase/migrations/20261108000000_premium_billing.sql`, set
 > `PAYSTACK_SECRET_KEY` in Vercel, and register the webhook
 > `https://www.aretecyb.tech/api/paystack-webhook` in the Paystack dashboard.
-> Test with `sk_test_…` keys first. Next levers, not yet built: course-rep class
+> Test with `sk_test_…` keys on a preview deployment first: the live site treats a
+> test key as billing off, because test cards pay without any money moving. Next levers, not yet built: course-rep class
 > passes (rep buys for a cohort at a discount), a one-off 7-day trial in exam
 > season, and admin-console grants for sponsor-funded cohorts.
 

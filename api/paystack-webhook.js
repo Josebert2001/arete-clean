@@ -25,7 +25,7 @@
 
 import { isValidWebhookSignature, paystackConfigured } from './_lib/paystack.js';
 import { settlePayment, revokePayment, REFERENCE_PATTERN } from './_lib/billing.js';
-import { captureApiError } from './_lib/sentry.js';
+import { captureApiError, captureSignal } from './_lib/sentry.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -74,22 +74,38 @@ export default async function handler(req, res) {
   } catch (err) {
     if (err.statusCode === 413) return res.status(413).json({ error: 'Webhook body too large.' });
     console.error('paystack-webhook: reading body failed:', err);
+    await captureApiError(err, { route: 'paystack-webhook', phase: 'read-body' });
     return res.status(500).json({ error: 'Could not read event.' });
   }
   if (!isValidWebhookSignature(raw, signature)) {
     console.error(JSON.stringify({ route: 'paystack-webhook', denied: 'bad_signature', hasSignature: Boolean(signature) }));
+    await captureSignal('paystack-bad-signature', { route: 'paystack-webhook' });
     return res.status(401).json({ error: 'Invalid signature.' });
   }
 
   const event = parsedBodyOf(raw);
-  const refund = event?.event === 'refund.processed';
-  const reference = refund
+  // A dispute (chargeback) settled for the student gives the money back, like a refund.
+  const dispute = typeof event?.event === 'string' && event.event.startsWith('charge.dispute.');
+  const disputeLost = event?.event === 'charge.dispute.resolve' && event?.data?.resolution === 'merchant-accepted';
+  const refund = event?.event === 'refund.processed' || disputeLost;
+  const reference = refund || dispute
     ? (event?.data?.transaction_reference ?? event?.data?.transaction?.reference ?? event?.data?.reference)
     : event?.data?.reference;
 
   // Acknowledge everything we do not act on, or Paystack keeps retrying it.
-  if ((event?.event !== 'charge.success' && !refund) || typeof reference !== 'string' || !REFERENCE_PATTERN.test(reference)) {
+  if ((event?.event !== 'charge.success' && !refund && !dispute) || typeof reference !== 'string' || !REFERENCE_PATTERN.test(reference)) {
     return res.status(200).json({ received: true, ignored: true });
+  }
+
+  // Opened, or closed in our favour: nothing to change, but a person should
+  // look, because Paystack gives only hours to answer an open one.
+  if (dispute && !disputeLost) {
+    if (event.event === 'charge.dispute.create') {
+      const err = new Error('billing: a payment was disputed; answer it in the Paystack dashboard');
+      console.error(err.message, { reference });
+      await captureApiError(err, { route: 'billing-dispute', reference });
+    }
+    return res.status(200).json({ received: true, status: 'noted' });
   }
 
   try {

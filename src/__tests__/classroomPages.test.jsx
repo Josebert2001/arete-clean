@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClassroomTeach from '../pages/ClassroomTeach';
 import Classroom from '../pages/Classroom';
 import ClassBanner from '../components/ClassBanner';
 import { resetClassroomCache, useClassReporter } from '../components/useClassroom';
+import { supabase } from '../lib/supabase';
 import { renderHook } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({ lecturer: {}, calls: [], replies: {} }));
@@ -120,7 +121,7 @@ describe('student classroom', () => {
     mocks.replies.student_my_classes = { data: [{ id: 'class-1', title: 'CYB 100L tutorial', tutor: 'Mr Okon',
       tasks: ['sec-intro'], messages: [{ id: 'm1', body: 'Start with room 1', to_me: false }], stuck: null }], error: null };
     show();
-    expect(screen.getByText(/not what you typed/)).toBeInTheDocument();
+    expect(screen.getByText(/not what the wrong ones were/)).toBeInTheDocument();
     expect(await screen.findByText('Room 1: The Security Mindset')).toBeInTheDocument();
     expect(screen.getByText('Start with room 1')).toBeInTheDocument();
   });
@@ -185,6 +186,44 @@ describe('class banner', () => {
 });
 
 describe('class reporter', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const inClass = async () => {
+    mocks.replies.student_my_classes = { data: [{ id: 'class-1', title: 'T', tutor: 'Mr Okon', tasks: ['sec-intro'], messages: [], stuck: null }], error: null };
+    mocks.replies.student_report_class_event = { data: 1, error: null };
+    const { result } = renderHook(() => useClassReporter('sec-intro'));
+    await waitFor(() => expect(result.current.klass).not.toBeNull());
+    return result;
+  };
+  const solvedReports = (spy) => spy.mock.calls.filter(([name, args]) => name === 'student_report_class_event' && args.p_kind === 'flag_solved');
+
+  it('has the database check a right flag, and claims nothing extra', async () => {
+    const spy = vi.spyOn(supabase, 'rpc');
+    mocks.replies.student_submit_class_answer = { data: 'recorded', error: null };
+    const result = await inClass();
+    await act(async () => { expect(await result.current.submitAnswer('flag', 'ARETE{x}', 'flag_solved')).toBe(true); });
+    expect(spy).toHaveBeenCalledWith('student_submit_class_answer', { p_module: 'sec-intro', p_step: 'flag', p_answer: 'ARETE{x}' });
+    expect(solvedReports(spy)).toHaveLength(0);
+  });
+
+  it.each([
+    ['the migration is not applied', { data: null, error: { code: 'PGRST202' } }],
+    ['the database holds no answer for the room', { data: 'unknown', error: null }],
+  ])('reports an unchecked solve when %s', async (_why, reply) => {
+    const spy = vi.spyOn(supabase, 'rpc');
+    mocks.replies.student_submit_class_answer = reply;
+    const result = await inClass();
+    await act(async () => { await result.current.submitAnswer('flag', 'ARETE{x}', 'flag_solved'); });
+    expect(solvedReports(spy)).toHaveLength(1);
+    expect(JSON.stringify(solvedReports(spy))).not.toContain('ARETE{x}');
+  });
+
+  it('says so when the answer could not be delivered', async () => {
+    mocks.replies.student_submit_class_answer = { data: null, error: { code: '', message: 'network' } };
+    const result = await inClass();
+    await act(async () => { await result.current.submitAnswer('flag', 'ARETE{x}', 'flag_solved'); });
+    expect(result.current.reportFailed).toBe(true);
+  });
+
   it('does not claim the tutor knows when the class dropped the event', async () => {
     mocks.replies.student_my_classes = { data: [{ id: 'class-1', title: 'T', tutor: 'Mr Okon', tasks: ['sec-intro'], messages: [], stuck: null }], error: null };
     mocks.replies.student_report_class_event = { data: 0, error: null };

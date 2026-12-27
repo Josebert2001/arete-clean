@@ -75,8 +75,12 @@ export default function CodePlayground({ initialCode = '', language = 'java', st
       } else if (data.kind === 'limit' || data.responseStatus === 429) {
         setOutput(data.output || data.error || 'Daily run limit reached. Please try again later.');
         setKind('limit');
-        setCreditsRemaining(0);
-        saveCachedCredits(0);
+        // Only the runner itself can say the shared runs are gone. Pressing Run
+        // too often is a wait of a few minutes, not the end of the day.
+        if (data.creditsRemaining === 0) {
+          setCreditsRemaining(0);
+          saveCachedCredits(0);
+        }
       } else if (data.error) {
         setOutput(data.error + (data.detail ? `\n\n${data.detail}` : ''));
         setKind('runtime_error');
@@ -156,8 +160,8 @@ export default function CodePlayground({ initialCode = '', language = 'java', st
           </button>
           <button
             onClick={run}
-            disabled={running || creditsRemaining === 0}
-            title={creditsRemaining === 0 ? 'Daily run limit reached — try again tomorrow' : 'Run code (Ctrl+Enter)'}
+            disabled={running}
+            title={creditsRemaining === 0 ? 'Shared runs are used up for today. Unchanged examples may still run' : 'Run code (Ctrl+Enter)'}
             className="inline-flex items-center gap-1.5 rounded-md bg-ember-500 px-3 py-1.5 text-sm font-semibold text-cream transition-colors hover:bg-ember-400 disabled:opacity-60"
           >
             {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}

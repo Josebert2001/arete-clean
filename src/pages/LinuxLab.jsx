@@ -181,7 +181,7 @@ function Mission({ mission, index, solved, onSolve, onWrong }) {
     if (!answer.trim()) return;
     const ok = await checkMissionAnswer(mission, answer);
     if (ok === null) setResult('unsupported');
-    else if (ok) { setResult('right'); onSolve(mission.id); }
+    else if (ok) { setResult('right'); onSolve(mission.id, answer.trim()); }
     else { setResult('wrong'); onWrong(mission.id); }
   };
 
@@ -230,15 +230,17 @@ export default function LinuxLab() {
   const [openPath] = useState(() =>
     (LINUX_LAB_MISSIONS.find((m) => !progress.isComplete(m.id)) ?? LINUX_LAB_MISSIONS[0]).path);
   // When the Linux Lab is a task in an open class, the tutor's board gets each
-  // mission solved, a count of wrong answers (never the text) and "I'm stuck".
+  // mission solved (with the right answer, for the database to check), a count
+  // of wrong answers (never the text) and "I'm stuck".
   // Nothing typed into the machine itself is ever sent.
   const classroom = useClassReporter(LINUX_LAB_TASK_ID);
 
-  const solve = (id) => {
+  const solve = async (id, answer) => {
     progress.markComplete(id);
     if (!classroom.klass) return;
-    classroom.report('step', { step: id });
+    // Read before waiting on the network: progress moves on meanwhile.
     const nowSolved = new Set(LINUX_LAB_MISSIONS.filter((m) => progress.isComplete(m.id)).map((m) => m.id)).add(id);
+    await classroom.submitAnswer(id, answer, 'step');
     if (nowSolved.size === LINUX_LAB_MISSIONS.length) classroom.report('flag_solved');
   };
   const wrong = () => { if (classroom.klass) classroom.report('flag_wrong'); };
@@ -263,7 +265,7 @@ export default function LinuxLab() {
             stuck={classroom.stuck}
             onStuck={classroom.setStuck}
             reportFailed={classroom.reportFailed}
-            sees="which missions you solve and how many wrong answers you try (not what you typed). Never what you type into the Linux machine"
+            sees="which missions you solve and how many wrong answers you try (not what the wrong answers were). Never what you type into the Linux machine"
             anywhere="Somewhere in the lab"
           />
         </div>

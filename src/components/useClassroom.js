@@ -120,6 +120,28 @@ export function useClassReporter(moduleId) {
     return delivered;
   }, [klass, moduleId]);
 
+  // A right answer goes to the database to be checked against its own hash, so
+  // the board can tell a checked solve from a claimed one. `fallbackKind` is
+  // sent as an ordinary (unchecked) report when the database cannot check it:
+  // the migration is not applied yet, or it holds no answer for this task.
+  // Call only with an answer this page already found right; a wrong one is
+  // never sent.
+  const submitAnswer = useCallback(async (stepKey, answer, fallbackKind) => {
+    if (!klass || !supabase) return false;
+    const { data, error } = await supabase.rpc('student_submit_class_answer', {
+      p_module: moduleId, p_step: stepKey, p_answer: answer,
+    });
+    if (!error && data === 'recorded') {
+      setReportFailed(false);
+      return true;
+    }
+    if (error && !isMissingFunction(error)) {
+      setReportFailed(true);
+      return false;
+    }
+    return report(fallbackKind, { step: stepKey });
+  }, [klass, moduleId, report]);
+
   // "Opened" once per room per visit.
   useEffect(() => {
     if (!klass || opened.current === moduleId) return;
@@ -141,5 +163,5 @@ export function useClassReporter(moduleId) {
     }
   }, [report, klass, moduleId]);
 
-  return { klass, report, stuck, setStuck, reportFailed };
+  return { klass, report, submitAnswer, stuck, setStuck, reportFailed };
 }
