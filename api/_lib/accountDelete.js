@@ -2,7 +2,7 @@ import { applyApiHeaders, enforceRateLimit, setRateLimitHeaders, denyIfUserRateL
 import { getStudentFromRequest } from './supabase.js';
 import { serviceRoleClient, serviceRoleConfigured } from './serviceRole.js';
 import { getRefreshTokenForUser } from './googleAuth.js';
-import { captureApiError } from './sentry.js';
+import { captureApiError, captureSignal } from './sentry.js';
 
 const RATE_LIMIT = { namespace: 'account-delete', limit: 2, windowMs: 24 * 60 * 60 * 1000 };
 
@@ -22,7 +22,10 @@ export default async function handler(req, res) {
     route: 'account-delete', message: 'Account deletion request limit reached. Please try again tomorrow.',
   })) return;
   if (req.body?.confirm !== 'DELETE') return res.status(400).json({ error: 'Type DELETE to confirm.' });
-  if (!serviceRoleConfigured()) return res.status(503).json({ error: 'Account deletion is unavailable right now.' });
+  if (!serviceRoleConfigured()) {
+    await captureSignal('account-deletion-not-configured', { route: 'account-delete' });
+    return res.status(503).json({ error: 'Account deletion is unavailable right now.' });
+  }
 
   const userId = student.user.id;
   const db = serviceRoleClient();

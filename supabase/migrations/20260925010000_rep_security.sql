@@ -19,6 +19,15 @@
 
 
 -- ═══ 1. Approval step ═══════════════════════════════════════════════════════
+
+-- Not for re-running: 20261102010000_lecturer_removal_requests.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regclass('public.lecturer_removal_requests') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261102010000_lecturer_removal_requests.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 ALTER TABLE lecturer_invites DROP CONSTRAINT IF EXISTS lecturer_invites_status_check;
 ALTER TABLE lecturer_invites ADD CONSTRAINT lecturer_invites_status_check
   CHECK (status IN ('pending','awaiting_approval','accepted','revoked','removed'));

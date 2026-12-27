@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ generate: vi.fn(), budget: vi.fn(), chain: [{ name: 'gemini-lite' }] }));
-vi.mock('../../api/_lib/supabase.js', () => ({ getStudentFromRequest: async () => ({ user: { id: 'u1' } }) }));
+const mocks = vi.hoisted(() => ({ generate: vi.fn(), budget: vi.fn(), chain: [{ name: 'gemini-lite' }], student: 0 }));
+vi.mock('../../api/_lib/supabase.js', () => ({ getStudentFromRequest: async () => ({ user: { id: `u${mocks.student += 1}` } }) }));
 vi.mock('../../api/_lib/sentry.js', () => ({ captureApiError: vi.fn() }));
 vi.mock('../../api/_lib/plan.js', () => ({ denyIfOverDailyQuota: async () => false }));
 vi.mock('../../api/_lib/budget.js', async () => ({ ...(await vi.importActual('../../api/_lib/budget.js')), spendAiBudget: mocks.budget }));

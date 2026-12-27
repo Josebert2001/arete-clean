@@ -16,7 +16,7 @@
 //  AI features, and one on the shared code runner, so that a single account
 //  cannot use up what everyone shares.
 //
-//  FAILS OPEN, like the limiter it sits on. If the Premium lookup errors (say
+//  FAILS OPEN, unlike the limiter it sits on. If the Premium lookup errors (say
 //  the migration has not been applied yet) we cannot tell a paying student from
 //  a free one, and charging a paying student's quota is the worse mistake.
 // ============================================================================

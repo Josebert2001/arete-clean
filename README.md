@@ -97,7 +97,7 @@ Sign-in is **Google OAuth** or a Supabase email **magic link** (no password, no 
 - **Cheatsheet** — quick syntax reference across Java, Python, and C
 - **Dark mode** — full light/dark theme, persisted and synced to the mobile browser chrome color
 - **Progress tracking** — per-track and per-course, with a dashboard view
-- **Error monitoring** — Sentry on both frontend and API (optional, no-ops if unset)
+- **Error monitoring** — Sentry on both frontend and API (optional, no-ops if unset). Reports carry no student data; `/admin` shows whether alerts are on
 
 ---
 
