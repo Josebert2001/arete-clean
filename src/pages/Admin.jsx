@@ -7,6 +7,7 @@ import { getDepartment } from '../data/departments';
 import NewOfferingForm from '../components/NewOfferingForm';
 import SecondStepGate, { SecondStepDevices } from '../components/SecondStep';
 import SchemaHealth from '../components/SchemaHealth';
+import MonitoringStatus from '../components/MonitoringStatus';
 import ClassNoteReview from '../components/ClassNoteReview';
 import { rpcAction } from '../utils/rpcAction';
 import { FEATURE_LABELS, formatNaira } from '../data/plans';
@@ -119,6 +120,7 @@ function AdminConsole() {
 
       <SchemaHealth />
       <SecondStepDevices />
+      <MonitoringStatus />
       <StaffPanel staff={staff} reps={reps} aides={aidesReady ? aides : null} tutors={tutorsReady ? tutors : null} onChange={changed} />
       <RepsPanel reps={reps} onChange={changed} />
       <AidesPanel aides={aides} ready={aidesReady} onChange={changed} />
