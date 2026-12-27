@@ -30,6 +30,14 @@
 --    0 even though classes had genuinely been held. held_sessions_count()
 --    gives the lecturer that number independent of roster state.
 
+-- Not for re-running: 20261222000000_security_hardening.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.limit_progress_rows()') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222000000_security_hardening.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 -- ── 1. discover_open_sessions(): match check_in()'s exact eligibility rule
 CREATE OR REPLACE FUNCTION discover_open_sessions()
 RETURNS TABLE (

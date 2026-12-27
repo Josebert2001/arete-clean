@@ -210,9 +210,9 @@ function departmentLabelFor(departmentSlug, departmentOther) {
 // profile (first name, level, department) so the tutor can address them
 // naturally, pitch explanations at the right year, and scope the course
 // catalogue to their own programme. The profile read is RLS-scoped to the
-// student's own row; a lookup failure is non-fatal — we fall back to email
-// only and the default (Cybersecurity) catalogue.
-async function buildStudentContext(student) {
+// student's own row; a lookup failure is non-fatal — we fall back to no
+// name or level and the default (Cybersecurity) catalogue.
+export async function buildStudentContext(student) {
   let profile = null;
   try {
     const { data } = await student.db
@@ -222,7 +222,7 @@ async function buildStudentContext(student) {
       .maybeSingle();
     profile = data || null;
   } catch {
-    // Profile is optional enrichment — ignore and continue with email only.
+    // Profile is optional enrichment — ignore and continue without it.
   }
 
   const firstName = profile?.full_name ? sanitizeContextValue(profile.full_name).split(/\s+/)[0] : '';
@@ -236,8 +236,9 @@ async function buildStudentContext(student) {
     level && `they are a ${level} student`,
   ].filter(Boolean).join(', ');
 
-  const email = student.user.email || 'no email on record';
-  const text = `\n\nSTUDENT CONTEXT: The student is signed in (${email}).${
+  // The prompt goes to an outside AI provider, so it carries a first name and a
+  // level and nothing that identifies the account. Never add the email here.
+  const text = `\n\nSTUDENT CONTEXT: The student is signed in.${
     identity ? ` Personalise to them — ${identity}; address them by first name when it fits naturally, and calibrate depth to their level.` : ''
   } Their saved module progress and quiz scores are available through the getStudentProgress tool.`;
 
@@ -336,8 +337,8 @@ export default async function handler(req, res) {
 
   try {
     // `student` is guaranteed by the auth gate above. A profile lookup failure
-    // inside buildStudentContext is still non-fatal — it falls back to email
-    // only and the default (Cybersecurity) catalogue.
+    // inside buildStudentContext is still non-fatal — it falls back to no
+    // name or level and the default (Cybersecurity) catalogue.
     const { text: studentContext, departmentSlug, departmentLabel } = await buildStudentContext(student);
 
     // Stream plain text so the frontend renders chunks as they arrive. The
