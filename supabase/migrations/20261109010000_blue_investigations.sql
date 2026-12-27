@@ -1,7 +1,7 @@
 -- Apply after career placement. Keep CAREER_ASSESSMENT_ENABLED=false until
 -- practitioner review, assignment and preview integration checks are complete.
 BEGIN;
-CREATE TABLE public.career_case_invitations (
+CREATE TABLE IF NOT EXISTS public.career_case_invitations (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   invited_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL DEFAULT now() + interval '7 days',
@@ -11,8 +11,9 @@ ALTER TABLE public.career_case_invitations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.career_case_invitations FROM anon, authenticated;
 GRANT SELECT ON public.career_case_invitations TO authenticated;
 GRANT ALL ON public.career_case_invitations TO service_role;
+DROP POLICY IF EXISTS career_invitation_read ON public.career_case_invitations;
 CREATE POLICY career_invitation_read ON public.career_case_invitations FOR SELECT TO authenticated USING (user_id = (SELECT auth.uid()));
-CREATE TABLE public.career_case_attempts (
+CREATE TABLE IF NOT EXISTS public.career_case_attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   case_version text NOT NULL CHECK (case_version IN ('blue-case-a-v1', 'blue-case-b-v1')),
@@ -25,21 +26,21 @@ CREATE TABLE public.career_case_attempts (
   deadline_at timestamptz NOT NULL DEFAULT now() + interval '7 days',
   UNIQUE (user_id, case_version)
 );
-CREATE UNIQUE INDEX career_one_active_case ON public.career_case_attempts(user_id) WHERE status = 'in_progress';
-CREATE TABLE public.career_case_submissions (
+CREATE UNIQUE INDEX IF NOT EXISTS career_one_active_case ON public.career_case_attempts(user_id) WHERE status = 'in_progress';
+CREATE TABLE IF NOT EXISTS public.career_case_submissions (
   attempt_id uuid PRIMARY KEY REFERENCES public.career_case_attempts(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   report jsonb NOT NULL CHECK (jsonb_typeof(report) = 'object'),
   simulation jsonb NOT NULL,
   submitted_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE public.career_review_assignments (
+CREATE TABLE IF NOT EXISTS public.career_review_assignments (
   attempt_id uuid NOT NULL REFERENCES public.career_case_attempts(id) ON DELETE CASCADE,
   reviewer_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   assigned_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (attempt_id, reviewer_id)
 );
-CREATE TABLE public.career_case_reviews (
+CREATE TABLE IF NOT EXISTS public.career_case_reviews (
   attempt_id uuid PRIMARY KEY REFERENCES public.career_case_attempts(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   reviewer_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -56,18 +57,22 @@ ALTER TABLE public.career_case_reviews ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.career_case_attempts, public.career_case_submissions, public.career_review_assignments, public.career_case_reviews FROM anon, authenticated;
 GRANT SELECT ON public.career_case_attempts, public.career_case_submissions, public.career_review_assignments, public.career_case_reviews TO authenticated;
 GRANT ALL ON public.career_case_attempts, public.career_case_submissions, public.career_review_assignments, public.career_case_reviews TO service_role;
+DROP POLICY IF EXISTS career_assignment_read ON public.career_review_assignments;
 CREATE POLICY career_assignment_read ON public.career_review_assignments FOR SELECT TO authenticated USING (reviewer_id = (SELECT auth.uid()));
+DROP POLICY IF EXISTS career_case_read ON public.career_case_attempts;
 CREATE POLICY career_case_read ON public.career_case_attempts FOR SELECT TO authenticated USING (
   user_id = (SELECT auth.uid()) OR EXISTS (SELECT 1 FROM public.career_review_assignments a WHERE a.attempt_id = career_case_attempts.id AND a.reviewer_id = (SELECT auth.uid()))
 );
+DROP POLICY IF EXISTS career_submission_read ON public.career_case_submissions;
 CREATE POLICY career_submission_read ON public.career_case_submissions FOR SELECT TO authenticated USING (
   user_id = (SELECT auth.uid()) OR EXISTS (SELECT 1 FROM public.career_review_assignments a WHERE a.attempt_id = career_case_submissions.attempt_id AND a.reviewer_id = (SELECT auth.uid()))
 );
+DROP POLICY IF EXISTS career_review_read ON public.career_case_reviews;
 CREATE POLICY career_review_read ON public.career_case_reviews FOR SELECT TO authenticated USING (
   user_id = (SELECT auth.uid()) OR (reviewer_id = (SELECT auth.uid()) AND EXISTS (SELECT 1 FROM public.career_review_assignments a WHERE a.attempt_id = career_case_reviews.attempt_id AND a.reviewer_id = (SELECT auth.uid())))
 );
 
-CREATE FUNCTION public.start_career_case(p_user_id uuid, p_case_version text, p_simulation jsonb)
+CREATE OR REPLACE FUNCTION public.start_career_case(p_user_id uuid, p_case_version text, p_simulation jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE saved public.career_case_attempts;
 BEGIN
@@ -89,7 +94,7 @@ BEGIN
   RETURN to_jsonb(saved);
 END $$;
 
-CREATE FUNCTION public.submit_career_case(p_user_id uuid, p_attempt_id uuid, p_revision integer, p_report jsonb)
+CREATE OR REPLACE FUNCTION public.submit_career_case(p_user_id uuid, p_attempt_id uuid, p_revision integer, p_report jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE attempt public.career_case_attempts; saved public.career_case_submissions;
 BEGIN
@@ -112,7 +117,7 @@ BEGIN
   RETURN to_jsonb(saved);
 END $$;
 
-CREATE FUNCTION public.update_career_simulation(p_user_id uuid, p_attempt_id uuid, p_revision integer, p_simulation jsonb)
+CREATE OR REPLACE FUNCTION public.update_career_simulation(p_user_id uuid, p_attempt_id uuid, p_revision integer, p_simulation jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE saved public.career_case_attempts;
 BEGIN
@@ -123,7 +128,7 @@ BEGIN
   RETURN to_jsonb(saved);
 END $$;
 
-CREATE FUNCTION public.save_career_case_draft(p_user_id uuid, p_attempt_id uuid, p_revision integer, p_draft jsonb)
+CREATE OR REPLACE FUNCTION public.save_career_case_draft(p_user_id uuid, p_attempt_id uuid, p_revision integer, p_draft jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE saved public.career_case_attempts;
 BEGIN
@@ -134,7 +139,7 @@ BEGIN
   RETURN to_jsonb(saved);
 END $$;
 
-CREATE FUNCTION public.publish_career_review(p_reviewer_id uuid, p_attempt_id uuid, p_levels jsonb, p_feedback jsonb, p_result jsonb)
+CREATE OR REPLACE FUNCTION public.publish_career_review(p_reviewer_id uuid, p_attempt_id uuid, p_levels jsonb, p_feedback jsonb, p_result jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE attempt public.career_case_attempts; saved public.career_case_reviews;
 BEGIN
