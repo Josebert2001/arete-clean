@@ -466,6 +466,15 @@ export const SCHEMA_MANIFEST = [
     ],
   },
   {
+    file: '20261222030000_atomic_row_limits.sql', risk: 'security',
+    what: 'Limits on saved progress and feedback hold when requests arrive together',
+    missing: 'A student sending many requests at once can store a little more than the limit.',
+    checks: [
+      { kind: 'source', name: 'limit_progress_rows', snippet: "hashtextextended('progress-rows:'" },
+      { kind: 'source', name: 'limit_feedback_rows', snippet: "hashtextextended('feedback-rows:'" },
+    ],
+  },
+  {
     file: '20261223000000_admin_second_step.sql', risk: 'security',
     what: 'Admin rights need a second sign-in step',
     missing: 'The admin page asks for a code but the database does not, so anyone who gets into an admin\'s email account still has admin rights. Set up your own device on this page before running it.',
