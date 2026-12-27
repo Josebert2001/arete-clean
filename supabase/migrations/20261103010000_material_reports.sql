@@ -3,6 +3,14 @@
 -- The owner-executed course_materials_visible view bypasses base-table RLS,
 -- so the hidden filter belongs in the view itself.
 
+-- Not for re-running: 20261222060000_upload_safety.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.material_path_unused(text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222060000_upload_safety.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 ALTER TABLE public.course_materials
   ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'visible',
   ADD COLUMN IF NOT EXISTS moderated_by uuid,

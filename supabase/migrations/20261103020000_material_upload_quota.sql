@@ -3,6 +3,14 @@
 -- Run manually; idempotent. The 40-object ceiling leaves room for in-flight
 -- uploads and failures while the daily sweep clears old orphans.
 
+-- Not for re-running: 20261222060000_upload_safety.sql replaced part of
+-- this file, and running it again would bring the older, weaker version back.
+DO $$ BEGIN
+  IF to_regprocedure('public.material_path_unused(text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'This file was replaced by 20261222060000_upload_safety.sql. Nothing was changed.';
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.material_upload_allowed()
 RETURNS boolean LANGUAGE sql SECURITY DEFINER STABLE
 SET search_path = public, storage, pg_temp AS $$
