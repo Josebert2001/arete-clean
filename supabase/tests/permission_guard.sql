@@ -31,6 +31,11 @@ BEGIN
     AND (btrim(coalesce(with_check, qual)) = 'true' OR btrim(coalesce(qual, '')) = 'true');
   ASSERT v_bad IS NULL, 'A write rule lets everyone through: ' || v_bad;
 
+  SELECT string_agg(tablename || ' / ' || policyname, ', ') INTO v_bad FROM pg_policies
+  WHERE schemaname IN ('public', 'storage') AND cmd = 'SELECT' AND permissive = 'PERMISSIVE' AND btrim(qual) = 'true'
+    AND tablename <> 'catalogue_courses'; -- the published course list
+  ASSERT v_bad IS NULL, 'Every signed-in student can read every row of: ' || v_bad;
+
   -- Functions below run with their owner's rights (SECURITY DEFINER).
   SELECT string_agg(p.oid::regprocedure::text, ', ') INTO v_bad FROM pg_proc p
   WHERE pronamespace = 'public'::regnamespace AND prosecdef

@@ -456,6 +456,15 @@ export const SCHEMA_MANIFEST = [
     ],
   },
   {
+    file: '20261222010000_hidden_files_and_class_codes.sql', risk: 'security',
+    what: 'Hides the text of reported files, and the live class code from students who have checked in',
+    missing: 'Students can still read the text of a file that was hidden after reports, and a class\'s live check-in code.',
+    checks: [
+      { kind: 'policy', table: 'public.course_materials', name: 'read visible or own materials' },
+      { kind: 'policy', table: 'public.class_sessions', name: 'students read ended attended sessions' },
+    ],
+  },
+  {
     file: '20261222020000_visitors_no_database_access.sql', risk: 'security',
     what: 'People who are not signed in have no access to the database at all',
     missing: 'Visitors are still turned away, but only by each table and function checking for itself.',
@@ -485,6 +494,18 @@ export const SCHEMA_MANIFEST = [
       { kind: 'relation', name: 'public.code_run_cache' },
       { kind: 'no_privilege', table: 'public.app_daily_usage', role: 'authenticated', privilege: 'UPDATE' },
       { kind: 'no_privilege', table: 'public.code_run_cache', role: 'authenticated', privilege: 'SELECT' },
+    ],
+  },
+  {
+    file: '20261222060000_upload_safety.sql', risk: 'security',
+    what: 'Fairer reporting of shared files, and storage that only takes checked file types',
+    missing: 'Any three accounts can hide a good file, and the AI Tutor keeps reading a file students have reported.',
+    checks: [
+      { kind: 'column', table: 'public.course_materials', column: 'tutor_paused' },
+      { kind: 'function', name: 'report_counts' },
+      { kind: 'function', name: 'material_path_unused' },
+      { kind: 'source', name: 'hide_material_after_report', snippet: 'public.report_counts(r.reporter)' },
+      { kind: 'no_privilege', role: 'authenticated', privilege: 'INSERT', table: 'public.material_reports' },
     ],
   },
   {
