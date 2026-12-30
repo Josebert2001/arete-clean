@@ -157,7 +157,7 @@ export default function AboutPreview() {
         <p className="text-sm text-coffee-700 leading-relaxed">
           Nothing. Course outlines, recommended textbooks and study tips are public and need no
           account. The lecture notes, question banks, AI tutor and progress tracking need a free
-          account — sign in with your university or personal email and a one-time code arrives;
+          account — sign in with Google, or enter your email and we send you a sign-in link;
           there is no password and no payment.
         </p>
       </section>
