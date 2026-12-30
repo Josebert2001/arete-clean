@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Sparkles, BookOpen, Coffee, Code2, Terminal, GraduationCap, Shield, Search, X } from 'lucide-react';
 import { useCatalogue } from '../data/useCatalogue';
 import { YEAR_LEVELS } from '../data/departments';
@@ -481,6 +481,7 @@ export default function Courses() {
   );
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
   // ?q= is how the home page's search box arrives here.
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -501,7 +502,9 @@ export default function Courses() {
   // profile default. null level = show the level picker; null semester (for
   // a returning level) = show the semester picker — but only once per level,
   // since it's remembered after that.
-  const paramLevel = parseLevel(searchParams.get('level'));
+  // Public links name a level as a fragment (/courses#level-200), which is an
+  // anchor on the signed-out list. The same link can open here, so read it too.
+  const paramLevel = parseLevel(searchParams.get('level') ?? hash.replace('#level-', ''));
   const activeLevel = paramLevel !== null ? paramLevel : (getStoredLevel() ?? profileLevel);
   const paramSemester = typeof activeLevel === 'number' ? parseSemester(searchParams.get('semester')) : null;
   const activeSemester = paramSemester !== null ? paramSemester : getStoredSemester(activeLevel);
