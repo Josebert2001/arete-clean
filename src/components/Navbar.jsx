@@ -5,7 +5,6 @@ import AuthButton from './AuthButton';
 import InstallAppButton from './InstallAppButton';
 import ThemeToggle from './ThemeToggle';
 import { useAuth } from '../context/AuthContext';
-import { usePlan } from '../context/PlanContext';
 import { useLecturer } from './useLecturer';
 import { useAideQueue } from './useAideQueue';
 import { useProtectionGaps } from './useProtectionGaps';
@@ -133,7 +132,6 @@ export default function Navbar() {
   const aideQueue = useAideQueue(Boolean(aideScope?.active) && !isLecturer);
   const aideTodo = (aideQueue?.waiting ?? 0) + (aideQueue?.reported ?? 0);
   const protectionGaps = useProtectionGaps(role === 'admin');
-  const plan = usePlan();
 
   useEffect(() => {
     if (!open) return;
@@ -160,8 +158,6 @@ export default function Navbar() {
     ...(!independent ? [{ to: '/courses', label: 'Courses' }] : []),
     { to: '/lab', label: 'Code Lab', also: ['/tracks', '/install', '/explainer', '/cheatsheet'] },
     { to: '/tutor', label: 'AI Tutor' },
-    ...(plan.status === 'ready' && plan.enabled === true && !plan.isPremium
-      ? [{ to: '/premium', label: 'Premium' }] : []),
   ];
 
   // Occasional links, grouped under "More". Attendance links depend on role:

@@ -22,7 +22,6 @@ import {
   SITE_URL,
 } from '../data/publicCatalogue';
 import { tracks, installHowToJsonLd } from '../data/installGuides';
-import { PREMIUM_PASS, formatNaira } from '../data/plans';
 
 // The answer-engine surface. None of this shows up as a broken screen when it
 // regresses — it shows up as a course that stops being cited, or as Google
@@ -143,13 +142,13 @@ describe('descriptions', () => {
 });
 
 describe('FAQ', () => {
-  it('explains the free materials and optional paid pass in the visible and structured answer', () => {
+  it('says everything is free, and is honest about the fair-use limit', () => {
     const answer = SITE_FAQS.find((f) => f.q === 'Is Areté free?').a;
-    expect(answer).toMatch(/outlines, lecture notes and flashcards are free/);
+    expect(answer).toMatch(/^Yes, all of it\./);
+    expect(answer).toMatch(/no paid plan/);
+    expect(answer).toMatch(/daily fair-use limit/);
     expect(answer).toMatch(/one-time email/);
-    expect(answer).toMatch(/optional Premium/);
-    expect(answer).toContain(formatNaira(PREMIUM_PASS.priceKobo));
-    expect(answer).not.toMatch(/no payment|completely free/i);
+    expect(answer).not.toMatch(/Premium|₦/);
     expect(siteFaqJsonLd().mainEntity.find((f) => f.name === 'Is Areté free?').acceptedAnswer.text).toBe(answer);
   });
 

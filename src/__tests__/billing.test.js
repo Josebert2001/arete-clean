@@ -21,6 +21,10 @@ vi.mock('../../api/_lib/serviceRole.js', () => ({
 vi.mock('../../api/_lib/supabase.js', () => ({ getStudentFromRequest: mocks.student }));
 vi.mock('../../api/_lib/sentry.js', () => ({ captureApiError: mocks.capture, captureSignal: vi.fn() }));
 
+// Areté is free, so PAYMENTS_ENABLED is off (freeForEveryone.test.jsx holds it
+// there). These tests switch it on to keep the dormant payment code honest.
+vi.mock('../data/plans.js', async (importOriginal) => ({ ...(await importOriginal()), PAYMENTS_ENABLED: true }));
+
 import { isValidWebhookSignature, verifyTransaction } from '../../api/_lib/paystack.js';
 import { settlePayment, revokePayment, createCheckout, newReference, REFERENCE_PATTERN } from '../../api/_lib/billing.js';
 import { PREMIUM_DAILY_LIMITS, UNBILLED_DAILY_LIMITS } from '../data/plans';

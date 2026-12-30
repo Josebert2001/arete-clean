@@ -12,6 +12,7 @@ import { useProgress } from '../components/useProgress';
 import { READING_STORAGE_KEY, readCountFor } from '../components/useReadingProgress';
 import CoursePicker from '../components/CoursePicker';
 import { usePageTitle } from '../utils/usePageTitle';
+import { courseMatches } from '../utils/courseSearch';
 
 const trackIcons = { java: Coffee, python: Code2, c: Terminal };
 
@@ -480,7 +481,8 @@ export default function Courses() {
   );
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState('');
+  // ?q= is how the home page's search box arrives here.
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [typeFilter, setTypeFilter] = useState('all');
   const [semesterFilter, setSemesterFilter] = useState(0);
   const [mineOnly, setMineOnly] = useState(false);
@@ -590,11 +592,7 @@ export default function Courses() {
       if (typeFilter === 'interactive' && !c.hasInteractiveModules) return false;
       if (typeFilter === 'resources' && c.hasInteractiveModules) return false;
       if (selectedSet && !selectedSet.has(c.slug)) return false;
-      if (trimmedQuery) {
-        const haystack = [c.code, c.title, c.description, ...(c.topics || [])].join(' ').toLowerCase();
-        if (!haystack.includes(trimmedQuery)) return false;
-      }
-      return true;
+      return courseMatches(c, trimmedQuery);
     };
     const inLevel = courses.filter(c => matches(c, false));
     const anyLevel = typeof activeLevel === 'number' ? courses.filter(c => matches(c, true)) : inLevel;

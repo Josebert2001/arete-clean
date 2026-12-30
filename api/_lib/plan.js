@@ -10,7 +10,9 @@
 //  Postgres and shared across every lambda instance — no new counter table.
 //
 //  BEFORE BILLING IS ON
-//  Billing needs PAYSTACK_SECRET_KEY and the service-role key. Until then there
+//  Areté is free: PAYMENTS_ENABLED in src/data/plans.js is false, which keeps
+//  billing off whatever keys are set. (Switched on, it would also need
+//  PAYSTACK_SECRET_KEY and the service-role key.) Until then there
 //  is no way to buy Premium, so the free-tier numbers do not apply and nobody is
 //  sold an upgrade. Each student still has one generous daily cap across all the
 //  AI features, and one on the shared code runner, so that a single account
@@ -22,14 +24,14 @@
 //  fair-use allowance: never the free one on a guess, and never no limit.
 // ============================================================================
 
-import { FREE_DAILY_LIMITS, PREMIUM_DAILY_LIMITS, UNBILLED_DAILY_LIMITS, FEATURE_LABELS, DAY_MS } from '../../src/data/plans.js';
+import { PAYMENTS_ENABLED, FREE_DAILY_LIMITS, PREMIUM_DAILY_LIMITS, UNBILLED_DAILY_LIMITS, FEATURE_LABELS, DAY_MS } from '../../src/data/plans.js';
 import { paystackConfigured } from './paystack.js';
 import { serviceRoleConfigured } from './serviceRole.js';
 import { envLimit } from './budget.js';
 import { enforceUserRateLimit, logRequest } from './request-policy.js';
 
 export function billingEnabled() {
-  return paystackConfigured() && serviceRoleConfigured();
+  return PAYMENTS_ENABLED && paystackConfigured() && serviceRoleConfigured();
 }
 
 // { premium: boolean, premiumUntil: ISO string | null, unknown: boolean }

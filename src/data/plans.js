@@ -1,3 +1,13 @@
+// Areté is free. Decided 30 December 2026: no paid plan, no locked feature.
+//
+// PAYMENTS_ENABLED is the switch, and it is off. While it is off, billingEnabled()
+// (api/_lib/plan.js) is false whatever keys are set in Vercel, so there is no
+// checkout and no free-tier cap, and the browser never asks about a plan. What
+// still applies is UNBILLED_DAILY_LIMITS: one fair-use cap per student, because
+// the AI and the code runner are shared. The rest of this file, and the Premium
+// code that reads it, is dormant and was never live.
+export const PAYMENTS_ENABLED = false;
+
 // Areté Premium — the one place prices and daily limits live.
 //
 // Read by BOTH sides: the browser (pricing page, client-side gates on quizzes,
@@ -57,7 +67,7 @@ export const PREMIUM_DAILY_LIMITS = Object.freeze({
   run: 40,
 });
 
-// Per student per 24 hours while billing is off: one cap across all the AI
+// Per student per 24 hours, the only limits in force: one cap across all the AI
 // features together, and one on the shared code runner (20 runs a day for the
 // whole app). Far above normal study; it stops one account using up the rest.
 export const UNBILLED_DAILY_LIMITS = Object.freeze({ ai: 100, run: 5 });

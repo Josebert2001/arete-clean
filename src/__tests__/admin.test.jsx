@@ -184,33 +184,20 @@ describe('Admin page', () => {
     expect(await screen.findByText('Dr Ada')).toBeInTheDocument();
   });
 
-  it('renders aggregate payments, passes and usage', async () => {
+  it('renders usage and no payment figures: Areté is free', async () => {
     render(<Admin />);
-    const panel = within(screen.getByRole('heading', { name: 'Premium and usage' }).closest('section'));
-    expect(await panel.findByText('₦10,000')).toBeInTheDocument();
+    const panel = within(screen.getByRole('heading', { name: 'Usage' }).closest('section'));
+    expect(await panel.findByText('Weekly active students')).toBeInTheDocument();
     for (const [label, value] of [
-      ['Successful revenue · last 30 days', '₦7,500'],
-      ['Active passes', '3'], ['Passes expiring · next 14 days', '1'],
       ['Signups · last 7 days', '12'], ['Signups · last 30 days', '45'],
-      ['Weekly active students', '20'], ['Active passes / weekly active', '15%'],
+      ['Weekly active students', '20'],
     ]) {
       expect(within(panel.getByText(label).parentElement).getByText(value)).toBeInTheDocument();
     }
-    expect(panel.getByText('success: 4')).toBeInTheDocument();
-    expect(panel.getByText('pending: 2')).toBeInTheDocument();
-    expect(panel.getByText('refunded: 1')).toBeInTheDocument();
-    expect(panel.getByRole('row', { name: '2026-10 ₦2,500' })).toBeInTheDocument();
-    expect(panel.getByRole('row', { name: '2026-11 ₦7,500' })).toBeInTheDocument();
+    expect(panel.queryByText(/₦|revenue|passes/i)).toBeNull();
     expect(panel.getByText('AI Tutor messages: 8')).toBeInTheDocument();
     expect(panel.getByText('code runs: 6')).toBeInTheDocument();
     expect(mocks.state.rpcCalls).toContainEqual({ name: 'admin_billing_summary', args: undefined });
-  });
-
-  it('shows no conversion when there are no weekly active students', async () => {
-    mocks.state.billingSummary.usage.weekly_active = 0;
-    mocks.state.billingSummary.conversion = null;
-    render(<Admin />);
-    expect(await screen.findByText('—')).toBeInTheDocument();
   });
 
   it.each([
@@ -219,7 +206,7 @@ describe('Admin page', () => {
   ])('shows the migration note for a missing summary RPC: %j', async (error) => {
     mocks.state.billingError = error;
     render(<Admin />);
-    expect(await screen.findByText('Apply migration 20261108030000 to see payments.')).toBeInTheDocument();
+    expect(await screen.findByText('Apply migration 20261108030000 to see usage.')).toBeInTheDocument();
     expect(screen.getByText('Dr Ada')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Courses' })).toBeInTheDocument();
   });
@@ -228,7 +215,7 @@ describe('Admin page', () => {
     mocks.state.billingError = { code: '42501', message: 'Permission denied' };
     mocks.state.billingReject = reject;
     render(<Admin />);
-    expect(await screen.findByText('Could not load payments and usage. Please reload the page.')).toBeInTheDocument();
+    expect(await screen.findByText('Could not load usage. Please reload the page.')).toBeInTheDocument();
     expect(screen.getByText('Dr Ada')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Invite log' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create course' })).toBeEnabled();

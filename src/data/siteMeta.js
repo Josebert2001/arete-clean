@@ -66,6 +66,6 @@ export const TERMS_PAGE = {
   title: 'Terms of Service · Areté',
   description:
     'The terms for using Areté, an independent, student-built study platform that is not an ' +
-    'official University of Uyo service: accounts, acceptable use, uploads, AI answers, the free ' +
-    'plan and Premium.',
+    'official University of Uyo service: accounts, acceptable use, uploads, AI answers and ' +
+    'fair use. Areté is free.',
 };

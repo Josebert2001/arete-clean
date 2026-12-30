@@ -22,7 +22,7 @@ export default function TermsOfService({ LinkAs = 'a', contact = null }) {
         Legal
       </span>
       <h1 className="display-heading text-3xl sm:text-4xl text-ink mb-2">Terms of Service</h1>
-      <p className="text-xs text-coffee-500 mb-10">Last updated: 8 November 2026</p>
+      <p className="text-xs text-coffee-500 mb-10">Last updated: 30 December 2026</p>
 
       <p className="text-sm text-coffee-700 leading-relaxed mb-8">
         By using Areté, you agree to these terms. Please read them — if something here doesn't work for you, contact
@@ -73,29 +73,18 @@ export default function TermsOfService({ LinkAs = 'a', contact = null }) {
       <Section title="6. Third-party services">
         <p>
           Some features rely on external services — code execution (JDoodle), AI providers (Groq, Google Gemini,
-          OpenRouter), payments (Paystack), and, if you connect it, Google Calendar. Your use of those features is also subject to
+          OpenRouter) and, if you connect it, Google Calendar. Your use of those features is also subject to
           those providers' own terms. See our <AnyLink as={LinkAs} to="/privacy" className="font-medium text-ink underline hover:text-ember">Privacy Policy</AnyLink> for the full list.
         </p>
       </Section>
 
-      <Section title="7. Free plan, Premium, and availability">
+      <Section title="7. Cost, fair use, and availability">
         <p>
-          Lecture notes, course outlines and flashcards are free. On the free plan, the AI tools, practice quizzes,
-          written exam prep, code runs and some Security challenges have daily allowances, listed
-          on the <AnyLink as={LinkAs} to="/premium" className="font-medium text-ink underline hover:text-ember">Premium page</AnyLink>.
+          Areté is free. There is no paid plan, and we do not ask for card or bank details. AI help and code runs
+          have a daily fair-use limit per student, because everyone shares them.
         </p>
         <p>
-          Premium is an optional one-time payment, processed by Paystack, that increases those daily allowances for the
-          period shown at checkout. It does not renew automatically. Buying again while Premium adds a new period
-          after the current one ends. Premium belongs to your account and cannot be transferred. Deleting your
-          account ends any remaining Premium time. A refunded payment ends the Premium time it bought. Premium is subject to reasonable fair-use limits shown on the Premium page.
-        </p>
-        <p>
-          If you were charged but Premium did not switch on, or you were charged twice for the same purchase,
-          contact us with your payment reference and we will activate Premium or refund the duplicate charge.
-        </p>
-        <p>
-          The service is provided on a best-effort basis with no uptime guarantee, on every plan. Some limits apply
+          The service is provided on a best-effort basis with no uptime guarantee. Some limits apply
           to everyone (for example, the Code Playground shares a daily pool of executions across all students), and
           features may be temporarily unavailable when a provider is down.
         </p>

@@ -306,7 +306,7 @@ export const SCHEMA_MANIFEST = [
   {
     file: '20261108000000_premium_billing.sql', risk: 'feature',
     what: 'Premium payments and passes',
-    missing: 'Premium cannot be bought or granted. Apply before turning payments on.',
+    missing: 'Nothing while Areté is free. Needed only if payments are ever switched on.',
     checks: [
       { kind: 'relation', name: 'public.premium_passes' },
       { kind: 'function', name: 'grant_premium_pass' },
@@ -321,13 +321,13 @@ export const SCHEMA_MANIFEST = [
   {
     file: '20261108020000_premium_refunds.sql', risk: 'feature',
     what: 'Removing Premium after a refund',
-    missing: 'A refunded student keeps Premium.',
+    missing: 'Nothing while Areté is free. Needed only if payments are ever switched on.',
     checks: [{ kind: 'function', name: 'revoke_premium_pass' }],
   },
   {
     file: '20261108030000_admin_billing_summary.sql', risk: 'feature',
-    what: 'Billing summary on this page',
-    missing: 'The billing summary does not load.',
+    what: 'Usage summary on this page',
+    missing: 'The usage summary does not load.',
     checks: [{ kind: 'function', name: 'admin_billing_summary' }],
   },
   {

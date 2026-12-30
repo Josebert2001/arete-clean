@@ -43,18 +43,19 @@ describe('navbar sign-in on a phone', () => {
 
 describe('the prerendered home page', () => {
   // The static copy is what a phone shows before JavaScript arrives, and what
-  // Google indexes. It must carry the account links above the doors too.
+  // Google indexes. It must carry the search and the sign-up link too.
   const html = renderToStaticMarkup(<HomeLanding signedOut />);
 
-  it('puts "Create a free account" and "Sign in" before the first door', () => {
-    const door = html.indexOf("I&#x27;m a UniUyo student");
-    expect(door).toBeGreaterThan(0);
-    expect(html.indexOf('Create a free account')).toBeGreaterThan(0);
-    expect(html.indexOf('Create a free account')).toBeLessThan(door);
-    expect(html.indexOf('Sign in')).toBeLessThan(door);
+  it('puts the course search and "Create a free account" ahead of everything else', () => {
+    const next = html.indexOf('Not a UniUyo student?');
+    expect(next).toBeGreaterThan(0);
+    for (const text of ['Course code or title', 'Create a free account']) {
+      expect(html.indexOf(text), text).toBeGreaterThan(0);
+      expect(html.indexOf(text), text).toBeLessThan(next);
+    }
   });
 
-  it('shows the sign-in line once, not again below the doors', () => {
+  it('shows the sign-in line once, not twice', () => {
     expect(html).not.toContain('Already have an account?');
   });
 });
