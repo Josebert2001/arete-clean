@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import CoursePublic from '../pages/CoursePublic';
 
@@ -29,6 +29,7 @@ describe('the public course list', () => {
     Element.prototype.scrollIntoView = function scrollIntoView() { scrolled(this.id); };
     open('/courses#level-200');
     await screen.findByRole('searchbox', {}, slow);
-    expect(scrolled).toHaveBeenCalledWith('level-200');
+    // The page scrolls in an effect, which can run just after the list appears.
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith('level-200'), slow);
   }, 20000);
 });
