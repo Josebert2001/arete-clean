@@ -15,7 +15,7 @@ Goal: a tutor runs cybersecurity tutorial classes inside Areté. Students do all
 
 ## What the tutor sees
 
-Only during an open class, and only on that class's tasks: room opened, steps ticked, the latest quiz score, the number of wrong flags (never the text typed), solved, and "I'm stuck" with the step. In the Linux Lab, when it is a class task: missions solved, the number of wrong answers (never the text) and "I'm stuck" with the mission. Never what the student types into the Linux machine, private step notes, reading progress or AI tutor chats. Leaving a class deletes the student's events in it; deleting a class deletes everything in it.
+Only during an open class, and only on that class's tasks: room opened, steps read to the end or ticked, the latest quiz score, the number of wrong flags (never the text typed), solved, and "I'm stuck" with the step. In the Linux Lab, when it is a class task: missions solved, the number of wrong answers (never the text) and "I'm stuck" with the mission. Never what the student types into the Linux machine, private step notes, lecture-note reading or AI tutor chats. Leaving a class deletes the student's events in it; deleting a class deletes everything in it.
 
 ## Open decisions
 

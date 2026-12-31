@@ -13,7 +13,7 @@ import { Eye, HandHelping, MessageSquare } from 'lucide-react';
  */
 export default function ClassBanner({
   klass, steps, stuck, onStuck, reportFailed,
-  sees = 'your steps, quiz score and flag attempts on this room',
+  sees = 'your steps (read or ticked), quiz score and flag attempts on this room',
   anywhere = 'Somewhere in this room',
 }) {
   const [stepKey, setStepKey] = useState('');

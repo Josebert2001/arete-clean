@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ gatesActive: false }));
+const mocks = vi.hoisted(() => ({ gatesActive: false, klass: null, report: null }));
 
 const room = (id, number, title) => ({
   id, number, title, subtitle: `${title} subtitle`, difficulty: 3, estimatedHours: 2,
@@ -24,6 +24,11 @@ vi.mock('../data/useTrack', () => ({ useTrack: () => ({ track, status: 'ready' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('../context/PlanContext', () => ({ usePlan: () => ({ gatesActive: mocks.gatesActive }) }));
 vi.mock('../lib/supabase', () => ({ supabase: null }));
+vi.mock('../components/useClassroom', () => ({
+  useClassReporter: () => ({
+    klass: mocks.klass, report: mocks.report, submitAnswer: vi.fn(), stuck: null, setStuck: vi.fn(), reportFailed: false,
+  }),
+}));
 vi.mock('../data/plans', async importOriginal => ({ ...await importOriginal(), FREE_CTF_ROOMS: 2 }));
 vi.mock('../components/CodeBlock', () => ({ default: ({ code }) => <pre>{code}</pre> }));
 vi.mock('../components/CodePlayground', () => ({ default: () => <div>playground</div> }));
@@ -54,6 +59,8 @@ const rail = () => screen.getByRole('navigation', { name: 'Steps in this module'
 beforeEach(() => {
   localStorage.clear();
   mocks.gatesActive = false;
+  mocks.klass = null;
+  mocks.report = vi.fn();
   window.scrollTo = vi.fn();
 });
 
@@ -209,5 +216,68 @@ describe('guided module page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Room Two' })).toBeInTheDocument();
     expect(screen.queryByText('First idea body.')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Show the explanation' })).toHaveLength(2);
+  });
+});
+
+// Barry's class test, 31 December 2026: students read the room, nobody pressed
+// "Mark done", and the tutor's board said "Opened" for everyone.
+describe('reading steps during a class', () => {
+  let observers;
+  // Shows (or hides) every observed element, as if it were on screen.
+  const onScreen = isIntersecting => act(() => { observers.forEach(o => o.live && o.callback([{ isIntersecting }])); });
+  const read = (ms) => { onScreen(true); act(() => { vi.advanceTimersByTime(ms); }); };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    observers = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback) { this.callback = callback; this.live = true; observers.push(this); }
+      observe() {}
+      disconnect() { this.live = false; }
+    });
+    mocks.klass = { id: 'c1', title: 'Test class', tutor: 'Barry', messages: [] };
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('ticks and reports each step read to the end, once, and never the tasks', () => {
+    open();
+    read(20_000);
+    read(20_000);
+    expect(mocks.report.mock.calls).toEqual([
+      ['step', { step: 'learn-1' }], ['step', { step: 'learn-2' }], ['step', { step: 'code' }],
+    ]);
+    expect(within(rail()).getByText('3 of 6')).toBeInTheDocument();
+  });
+
+  it('does not count a quick scroll past', () => {
+    open();
+    read(3_000);
+    onScreen(false);
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(mocks.report).not.toHaveBeenCalled();
+  });
+
+  it('leaves a step the student unticked alone', () => {
+    open();
+    read(20_000);
+    mocks.report.mockClear();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Done' })[0]);
+    read(60_000);
+    expect(mocks.report).not.toHaveBeenCalled();
+    expect(within(rail()).getByText('2 of 6')).toBeInTheDocument();
+  });
+
+  it('ticks nothing by itself outside a class, or while the text is folded', () => {
+    mocks.klass = null;
+    const first = open();
+    read(60_000);
+    expect(mocks.report).not.toHaveBeenCalled();
+    first.unmount();
+
+    mocks.klass = { id: 'c1', title: 'Test class', tutor: 'Barry', messages: [] };
+    open();
+    fireEvent.click(screen.getByRole('radio', { name: /Some guidance/ }));
+    read(60_000);
+    expect(mocks.report).not.toHaveBeenCalled();
   });
 });
