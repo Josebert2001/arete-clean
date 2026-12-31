@@ -1,5 +1,4 @@
 import { INSTITUTION, SITE_URL } from './siteMeta.js';
-import { PREMIUM_PASS, formatNaira } from './plans.js';
 import { trackMeta } from './trackMeta.js';
 
 // Its own module, not part of publicCatalogue.js, because the live home page
@@ -72,9 +71,10 @@ export const SITE_FAQS = [
   {
     q: 'Is Areté free?',
     a:
-      `Course outlines, lecture notes and flashcards are free. Sign in with a one-time email ` +
-      `code, with no password. An optional Premium Semester Pass costs ${formatNaira(PREMIUM_PASS.priceKobo)} ` +
-      `and raises the daily limits on AI tools, with unlimited quizzes and exam practice.`,
+      `Yes, all of it. Course outlines, lecture notes, flashcards, quizzes, exam practice, the ` +
+      `coding tracks, every security room and the AI tutor are free, and there is no paid plan. ` +
+      `AI help and code runs have a daily fair-use limit per student, because everyone shares ` +
+      `them. Sign in with Google or a one-time email link; there is no password.`,
   },
   {
     q: 'Do I need an account to read a course outline?',

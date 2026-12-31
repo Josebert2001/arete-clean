@@ -36,6 +36,10 @@ function describeLocation(path) {
     if (track && module) return `${track.label} · ${module.title}`;
     if (track) return `the ${track.label} track`;
   }
+  // Named from the slug ("uuy-cyb-121" → "UUY-CYB 121"): the dashboard must not
+  // download a catalogue to print one course code.
+  const course = /^\/courses\/((?:[a-z]+-)?[a-z]{3})-(\d{3})\b/.exec(path || '');
+  if (course) return `${course[1].toUpperCase()} ${course[2]}`;
   if (path?.startsWith('/courses/')) return 'your course notes';
   if (path?.startsWith('/courses')) return 'the course hub';
   const fixed = {

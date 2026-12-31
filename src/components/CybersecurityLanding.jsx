@@ -1,6 +1,5 @@
 import { ArrowRight, Shield, Flag, Terminal, CheckCircle2 } from 'lucide-react';
 import { SECURITY_SIGN_IN } from '../utils/learningEntry';
-import { PREMIUM_PASS, FREE_CTF_ROOMS, formatNaira } from '../data/plans';
 import { trackMeta } from '../data/trackMeta';
 
 const topics = [
@@ -31,7 +30,7 @@ export default function CybersecurityLanding({ sample }) {
             <a href="/careers" className="btn-ghost">Find your career direction <ArrowRight size={16} /></a>
             <a href="#try-it" className="btn-ghost">Try an exercise first</a>
           </div>
-          <p className="text-xs text-coffee-600 mt-4">Google or email sign-in · No card needed to start</p>
+          <p className="text-xs text-coffee-600 mt-4">Google or email sign-in · Free, no card needed</p>
         </div>
         <div className="bg-ink text-cream rounded-2xl overflow-hidden border border-coffee-700">
           <div className="flex items-center justify-between gap-3 border-b border-cream/20 p-5 font-mono text-xs"><span className="flex items-center gap-2"><Terminal size={15} /> YOUR FIRST INVESTIGATION</span><Flag size={16} /></div>
@@ -69,10 +68,9 @@ export default function CybersecurityLanding({ sample }) {
         <div className="max-w-2xl bg-paper border border-coffee-200 rounded-2xl p-6 sm:p-8">
           <Flag size={23} className="text-rust mb-5" />
           <h2 className="font-display text-2xl font-bold text-ink mb-3">Start as a learner</h2>
-          <p className="text-coffee-700 leading-relaxed mb-5">The first {FREE_CTF_ROOMS} challenges are included in the free plan. Every room has theory and practice questions. Premium adds the remaining challenges and lifts personal daily allowances.</p>
-          <p className="flex items-center gap-2 text-sm text-coffee-700 mb-5"><CheckCircle2 size={16} className="text-moss shrink-0" /> {formatNaira(PREMIUM_PASS.priceKobo)} for {PREMIUM_PASS.durationDays} days · One-time payment</p>
+          <p className="text-coffee-700 leading-relaxed mb-5">Every room comes with theory, practice questions and its flag challenge.</p>
+          <p className="flex items-center gap-2 text-sm text-coffee-700 mb-5"><CheckCircle2 size={16} className="text-moss shrink-0" /> All {trackMeta.security.moduleCount} rooms are free. There is no paid plan.</p>
           <a href={SECURITY_SIGN_IN} className="btn-primary">Create your free account <ArrowRight size={15} /></a>
-          <a href="/premium" className="block mt-4 text-sm text-coffee-700 underline underline-offset-4">Check Premium availability and allowances</a>
         </div>
       </section>
 

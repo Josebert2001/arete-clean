@@ -1,5 +1,6 @@
-import { ArrowRight, GraduationCap, ShieldCheck, LogIn } from 'lucide-react';
+import { ArrowRight, ChevronDown, Search, ShieldCheck } from 'lucide-react';
 import { trackMeta } from '../data/trackMeta';
+import { HOME_COURSES } from '../data/homeCourses';
 import { SITE_FAQS } from '../data/siteFaqs';
 import { SECURITY_SIGN_IN } from '../utils/learningEntry';
 import AnyLink from './AnyLink';
@@ -9,151 +10,181 @@ import AnyLink from './AnyLink';
 //   * Home.jsx renders it live, with react-router's <Link>.
 //   * HomePreview renders it at build time into dist/index.html, with <a>.
 //
-// They used to be two different pages. A visitor arriving from Google (and
-// anyone on a slow connection, for the seconds before the JavaScript loads) saw
-// a long text-only page with no navigation bar, which then turned into the
-// two-door page below, and a signed-in student then got their dashboard: three
-// "home pages". Sharing one component is what keeps the crawler's copy and the
-// student's copy from drifting apart again.
+// They used to be two different pages, which students met one after the other.
+// Sharing one component keeps the crawler's copy and the student's copy from
+// drifting apart again. So: no hooks, no context, no router here — the same
+// rules as every *Preview. Links go through `LinkAs`, which is <a> by default
+// and react-router's Link when Home passes it in; the search is a plain GET
+// form, so it works before the JavaScript loads, and Home passes `onSearch` to
+// keep it inside the app once it has.
 //
-// So: no hooks, no context, no router here — the same rules as every *Preview.
-// Links go through `LinkAs`, which is <a> by default and react-router's Link
-// when Home passes it in.
+// The page opens on the thing a student came to do — find a course — rather
+// than on a question about who they are. Someone who is not a student has their
+// own panel beside it, which names no level and no course code.
 
-// The two doors. Each says who it is for in its own words, so nobody has to
-// decode the other audience's vocabulary (levels, SIWES, capture-the-flag).
-const HOME_DOORS = [
-  {
-    key: 'student',
-    icon: GraduationCap,
-    eyebrow: 'University of Uyo',
-    title: "I'm a UniUyo student",
-    body: 'Your courses, 100L to 400L, with what you need for the exam.',
-    points: [
-      'Outlines, textbooks and study tips for every course on Areté',
-      'Lecture notes and practice questions for a growing set of courses',
-      'Java, Python and C tracks for your programming courses',
-    ],
-    to: '/courses',
-    cta: 'Find my courses',
-    signIn: '/signin',
-  },
-  {
-    key: 'independent',
-    icon: ShieldCheck,
-    eyebrow: 'Learning on my own',
-    title: "I'm learning cybersecurity or coding",
-    body: 'No university needed. Start in your browser, at your own pace.',
-    points: [
-      `${trackMeta.security.moduleCount} hands-on security rooms, each ending in a flag to capture`,
-      'Guided Java, Python and C paths with code you run in the browser',
-      'An AI tutor that gives hints, not just answers',
-    ],
-    to: '/cybersecurity',
-    cta: 'Try a free exercise',
-    signIn: SECURITY_SIGN_IN,
-  },
+const LEVELS = [
+  { level: 100, year: '1st year' },
+  { level: 200, year: '2nd year' },
+  { level: 300, year: '3rd year' },
+  { level: 400, year: 'Final year' },
 ];
 
-export default function HomeLanding({ LinkAs = 'a', signedOut = true, children = null }) {
+const ROOMS = trackMeta.security.moduleCount;
+
+export default function HomeLanding({ LinkAs = 'a', signedOut = true, onSearch, children = null }) {
   return (
-    <div className="max-w-5xl mx-auto px-6 pt-16 pb-20">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-14 pb-16">
 
-      {/* ── ONE QUESTION ──────────────────────────────────────────────
-          Two audiences arrive here: University of Uyo students, and people
-          learning cybersecurity or coding on their own. Everything else sits
-          behind the answer, or below the fold. */}
-      <section className="animate-fade-up text-center">
-        <div className="flex items-end justify-center gap-3 mb-4">
-          <h1 className="display-heading text-5xl sm:text-7xl text-ink tracking-tight">Areté</h1>
-          <span className="font-display text-lg text-coffee-600 italic hidden sm:inline mb-2">ἀρετή</span>
-        </div>
-        <p className="display-heading text-2xl sm:text-3xl text-coffee-700 leading-snug mb-2">
-          Learn it properly, one step at a time.
-        </p>
-        {/* The one line that says what this is, in the words students search
-            with. Without it the first screen named neither "UniUyo" nor
-            "lecture notes", and the snippet Google builds from the page's
-            opening text had nothing to match. */}
-        <p className="text-base text-coffee-700 max-w-2xl mx-auto">
-          Free lecture notes, course outlines and practice questions for University of Uyo
-          (UniUyo) students, plus cybersecurity and coding you can learn on your own.
-        </p>
-        {/* Account links come before the doors. On a phone the doors start
-            below the first screen, so with these lower down a visitor saw no
-            way to sign up or sign in at all. */}
-        {signedOut && (
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-            {/* Sign-up depends on the door: a non-student's goes through
-                ?learn=cybersecurity so the sign-in return lands on the security
-                track. So this button does not sign anyone up itself; it takes
-                the visitor down to the two doors, each with its own sign-up.
-                A plain fragment link, which works the same with or without the
-                router. */}
-            <a href="#home-doors" className="btn-primary text-sm inline-flex items-center gap-1.5">
-              Create a free account <ArrowRight size={14} />
-            </a>
-            <AnyLink as={LinkAs} to="/signin" className="inline-flex items-center gap-1 text-sm font-medium text-ink underline underline-offset-4">
-              <LogIn size={13} aria-hidden="true" /> Sign in
-            </AnyLink>
-          </div>
-        )}
-        <p className="text-base text-coffee-600 mt-6">Which describes you?</p>
-      </section>
+      {/* No entrance animation: the static copy would play it, then the app
+          would replace it and play it again, so the page blinked. */}
+      <section className="grid grid-cols-1 lg:grid-cols-[1.7fr_1fr] gap-10 lg:gap-14">
 
-      <section id="home-doors" className="mt-10 scroll-mt-24 grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-up" style={{ animationDelay: '100ms' }}>
-        {HOME_DOORS.map(({ key, icon: Icon, eyebrow, title, body, points, to, cta, signIn }) => (
-          <div key={key} className="flex flex-col rounded-2xl border border-coffee-200 bg-paper p-6 sm:p-8">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-coffee-600 mb-4">
-              <Icon size={14} /> {eyebrow}
+        {/* ── UniUyo students: find a course ── */}
+        <div>
+          <h1 className="display-heading text-4xl sm:text-6xl text-ink">
+            Find your course.<br />Start studying.
+          </h1>
+          {/* The one line that says what this is, in the words students search
+              with; Google builds its snippet from the page's opening text. */}
+          <p className="mt-4 text-base sm:text-lg text-coffee-700 max-w-xl leading-relaxed">
+            Free lecture notes, course outlines and practice questions for University of Uyo
+            (UniUyo) students.
+          </p>
+
+          <form action="/courses" method="get" role="search" onSubmit={onSearch} className="mt-6 max-w-xl">
+            <label htmlFor="home-course-search" className="block text-sm font-semibold text-ink mb-2">
+              Course code or title
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="home-course-search"
+                type="search"
+                name="q"
+                autoComplete="off"
+                placeholder="e.g. GST 121"
+                className="min-w-0 flex-1 rounded-md border border-coffee-400 bg-paper px-4 py-3 text-base text-ink placeholder:text-coffee-500 focus:border-ink"
+              />
+              <button type="submit" className="btn-primary shrink-0">
+                <Search size={17} aria-hidden="true" /> Search
+              </button>
             </div>
-            <h2 className="display-heading text-2xl sm:text-3xl text-ink mb-3">{title}</h2>
-            <p className="text-coffee-700 leading-relaxed mb-4">{body}</p>
-            <ul className="space-y-1.5 text-sm text-coffee-700 mb-8">
-              {points.map(point => (
-                <li key={point} className="flex gap-2">
-                  <ArrowRight size={14} className="mt-0.5 shrink-0 text-ember-500" />
-                  <span>{point}</span>
+          </form>
+
+          <nav aria-label="Courses by level" className="mt-6 max-w-xl">
+            <p className="text-sm font-semibold text-ink mb-2">Or go to your level</p>
+            <ul className="grid grid-cols-4 gap-2">
+              {LEVELS.map(({ level, year }) => (
+                <li key={level}>
+                  <AnyLink
+                    as={LinkAs}
+                    to={`/courses#level-${level}`}
+                    className="block rounded-md border border-coffee-200 bg-paper px-2 py-3 text-center hover:border-ink hover:bg-coffee-100 transition-colors"
+                  >
+                    <span className="block font-display text-xl sm:text-2xl font-bold text-ink">{level}L</span>
+                    <span className="block text-xs text-coffee-700">{year}</span>
+                  </AnyLink>
                 </li>
               ))}
             </ul>
-            <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2">
-              <AnyLink as={LinkAs} to={to} className="btn-primary text-sm inline-flex items-center gap-1.5">
-                {cta} <ArrowRight size={14} />
-              </AnyLink>
-              {signedOut && (
-                <AnyLink as={LinkAs} to={signIn} className="text-sm font-medium text-coffee-700 underline underline-offset-4 hover:text-ink">
-                  Create a free account
-                </AnyLink>
-              )}
-            </div>
-          </div>
-        ))}
+          </nav>
+
+          {signedOut && (
+            <p className="mt-6 text-sm text-coffee-700 max-w-xl leading-relaxed">
+              Outlines are open to everyone.{' '}
+              <AnyLink as={LinkAs} to="/signin" className="font-semibold text-ink underline underline-offset-4">
+                Create a free account
+              </AnyLink>{' '}
+              for the full notes, quizzes and AI tutor.
+            </p>
+          )}
+        </div>
+
+        {/* ── Everyone else ── */}
+        <section
+          aria-labelledby="home-independent"
+          className="self-start rounded-2xl bg-coffee-100 p-6 sm:p-8 lg:mt-2"
+        >
+          <ShieldCheck size={22} className="text-rust mb-4" aria-hidden="true" />
+          <h2 id="home-independent" className="display-heading text-2xl sm:text-3xl text-ink">
+            Not a UniUyo student?
+          </h2>
+          <p className="mt-3 text-coffee-700 leading-relaxed">
+            Learn cybersecurity or coding on your own, in your browser: {ROOMS} security rooms with
+            a flag to capture in each, and Java, Python and C from the first line.
+          </p>
+          <AnyLink as={LinkAs} to="/cybersecurity" className="btn-primary mt-6 text-sm">
+            Try a security exercise <ArrowRight size={15} aria-hidden="true" />
+          </AnyLink>
+          {/* Its own sign-up link: ?learn=cybersecurity is what lands a
+              non-student on the security track instead of the course hub. */}
+          {signedOut && (
+            <AnyLink
+              as={LinkAs}
+              to={SECURITY_SIGN_IN}
+              className="mt-4 block text-sm font-semibold text-ink underline underline-offset-4"
+            >
+              Create a free learner account
+            </AnyLink>
+          )}
+        </section>
       </section>
 
       {children}
 
-      {/* Below the fold, on the live page and the crawler's copy alike. These
-          answers are also the FAQPage JSON-LD on "/", and Google treats FAQ
-          markup whose answers are not on the page as a violation — so they are
-          rendered, in full, for everyone. The first answer is the definitional
-          sentence an answer engine lifts for "what is Areté"; the fourth says
-          Areté is not the university's official platform. */}
-      <section className="mt-20 border-t border-coffee-200 pt-12" aria-labelledby="home-faq">
-        <h2 id="home-faq" className="display-heading text-2xl text-ink mb-6">Questions students ask</h2>
-        <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
-          {SITE_FAQS.map(({ q, a }) => (
-            <div key={q}>
-              <dt className="font-semibold text-ink mb-1.5">{q}</dt>
-              <dd className="text-sm text-coffee-700 leading-relaxed">{a}</dd>
-            </div>
+      {/* ── Real courses, one tap away ── */}
+      <section className="mt-16 sm:mt-20" aria-labelledby="home-ready">
+        <h2 id="home-ready" className="display-heading text-2xl sm:text-3xl text-ink">Ready to study now</h2>
+        <p className="mt-2 text-coffee-700">These have lecture notes and practice questions.</p>
+        <ul className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-x-10 border-t border-coffee-200">
+          {HOME_COURSES.map(({ slug, code, title, topics, questions }) => (
+            <li key={slug} className="border-b border-coffee-200">
+              <AnyLink as={LinkAs} to={`/courses/${slug}`} className="group flex items-center gap-4 py-4">
+                <span className="w-[4.5rem] shrink-0 font-mono text-sm font-semibold text-rust">{code}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink group-hover:underline underline-offset-4">{title}</span>
+                  <span className="block text-sm text-coffee-700">{topics} note topics, {questions} questions</span>
+                </span>
+                <ArrowRight size={16} className="shrink-0 text-coffee-500 group-hover:text-ink transition-colors" aria-hidden="true" />
+              </AnyLink>
+            </li>
           ))}
-        </dl>
-        <p className="mt-8 text-sm text-coffee-700">
-          <AnyLink as={LinkAs} to="/courses" className="underline underline-offset-4 hover:text-ink">All course outlines</AnyLink>
-          <span className="mx-2 opacity-50" aria-hidden="true">·</span>
+        </ul>
+        <AnyLink as={LinkAs} to="/courses" className="mt-5 inline-block text-sm font-semibold text-ink underline underline-offset-4">
+          See all courses
+        </AnyLink>
+      </section>
+
+      {/* ── Free ── The fair-use line is part of the claim: api/_lib/plan.js
+          still caps AI requests and code runs per student per day. */}
+      <section className="mt-16 sm:mt-20 rounded-2xl bg-ink text-cream p-6 sm:p-10 grid grid-cols-1 md:grid-cols-[auto_1fr] gap-4 md:gap-12 md:items-center" aria-labelledby="home-free">
+        <h2 id="home-free" className="display-heading text-3xl sm:text-4xl">All of it is free.</h2>
+        <p className="leading-relaxed max-w-2xl">
+          Every note, quiz, exam question, security room and coding track. There is no paid plan
+          and we never ask for a card. AI help and code runs have a daily limit per student, so
+          that there is enough for everyone.
+        </p>
+      </section>
+
+      {/* These answers are also the FAQPage JSON-LD on "/", so they are all in
+          the page for everyone, in both copies. Each folds behind its question:
+          written out, they were six phone screens of text. The first answer is
+          the sentence an answer engine lifts for "what is Areté"; the fourth
+          says Areté is not the university's official platform. */}
+      <section className="mt-16 sm:mt-20 max-w-3xl" aria-labelledby="home-faq">
+        <h2 id="home-faq" className="display-heading text-2xl sm:text-3xl text-ink mb-5">Questions students ask</h2>
+        <div className="border-t border-coffee-200">
+          {SITE_FAQS.map(({ q, a }) => (
+            <details key={q} className="group border-b border-coffee-200">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                <span>{q}</span>
+                <ChevronDown size={17} className="shrink-0 text-coffee-600 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <p className="pb-5 text-coffee-700 leading-relaxed">{a}</p>
+            </details>
+          ))}
+        </div>
+        <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-coffee-700">
           <AnyLink as={LinkAs} to="/about" className="underline underline-offset-4 hover:text-ink">Who builds Areté</AnyLink>
-          <span className="mx-2 opacity-50" aria-hidden="true">·</span>
           <AnyLink as={LinkAs} to="/install" className="underline underline-offset-4 hover:text-ink">Set up Java, Python and C</AnyLink>
         </p>
       </section>
