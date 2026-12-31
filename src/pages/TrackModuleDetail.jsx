@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useTrack } from '../data/useTrack';
 import { useProgress } from '../components/useProgress';
+import { useAutoMarkRead } from '../components/useReadingProgress';
 import { useMissionNotes, useGuidanceMode } from '../components/useMissionNotes';
 import { useAuth } from '../context/AuthContext';
 import CodeBlock from '../components/CodeBlock';
@@ -55,6 +56,26 @@ function Reveal({ label, forceOpen, children }) {
   );
 }
 
+// Ticks a reading step once the learner has reached its end and spent time on
+// it (same rule as the lecture notes). Used only while the room is a class
+// task: students read without pressing "Mark done", and their tutor's board
+// then said "Opened" for the whole class.
+function AutoRead({ active, charCount, onRead, children }) {
+  const { panelRef, sentinelRef } = useAutoMarkRead({ active, charCount, onRead });
+  return (
+    <div ref={panelRef}>
+      {children}
+      <div ref={sentinelRef} aria-hidden="true" className="h-px" />
+    </div>
+  );
+}
+
+// Roughly how much there is to read in a reading step, for the time it needs.
+function readingLength(mod, step) {
+  if (step.kind === 'learn') return step.section.body.length;
+  return mod.codeExamples.reduce((sum, ex) => sum + ex.code.length + ex.explanation.length, 0);
+}
+
 function StepNote({ stepKey, prompt, value, onChange }) {
   const [open, setOpen] = useState(Boolean(value));
   const id = `note-${stepKey}`;
@@ -101,6 +122,8 @@ export default function TrackModuleDetail() {
   const { notes, setNote } = useMissionNotes(user?.id, mod?.id);
   const [mode, setMode] = useGuidanceMode();
   const [justCompleted, setJustCompleted] = useState(false);
+  // Steps unticked by hand on this visit: never ticked again automatically.
+  const [unticked, setUnticked] = useState(() => new Set());
   const { gatesActive } = usePlan();
 
   const allSteps = useMemo(() => buildMissionSteps(mod), [mod]);
@@ -162,11 +185,18 @@ export default function TrackModuleDetail() {
 
   const toggleStep = (key) => {
     const fullId = stepId(mod.id, key);
-    if (stepProgress.isComplete(fullId)) stepProgress.markIncomplete(fullId);
-    else {
+    if (stepProgress.isComplete(fullId)) {
+      stepProgress.markIncomplete(fullId);
+      setUnticked(previous => new Set(previous).add(fullId));
+    } else {
       stepProgress.markComplete(fullId);
       classroom.report('step', { step: key });
     }
+  };
+  // Read to the end during a class. Never unticks: the step may have been
+  // ticked by hand, or on another device, while the timer ran.
+  const markRead = (key) => {
+    if (!stepProgress.isComplete(stepId(mod.id, key))) toggleStep(key);
   };
   const completeModule = () => {
     if (done) return;
@@ -506,6 +536,10 @@ export default function TrackModuleDetail() {
               // The flag step is ticked by capturing the flag, never by hand:
               // its tick is what unlocks a solved room and what the write-up
               // reports as "captured".
+              // Only with the text unfolded ("Step by step"): in the other
+              // modes scrolling past a folded step is not reading it.
+              const autoRead = Boolean(classroom.klass) && guided && !ticked
+                && (step.kind === 'learn' || step.kind === 'code') && !unticked.has(stepId(mod.id, step.key));
               const tickable = step.kind !== 'brief' && step.kind !== 'wrap' && step.kind !== 'flag';
               // Keyed per module: the Next link reuses this page, and without
               // it a solved flag panel, an open hint or a half-done quiz from
@@ -533,7 +567,11 @@ export default function TrackModuleDetail() {
                       </button>
                     )}
                   </div>
-                  {renderBody(step)}
+                  {step.kind === 'learn' || step.kind === 'code' ? (
+                    <AutoRead active={autoRead} charCount={readingLength(mod, step)} onRead={() => markRead(step.key)}>
+                      {renderBody(step)}
+                    </AutoRead>
+                  ) : renderBody(step)}
                   {notePrompt[step.kind] && (
                     <StepNote
                       key={`${mod.id}-${step.key}`}

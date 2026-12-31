@@ -305,6 +305,11 @@ function ClassBoard({ classId }) {
             </table>
           </div>
         )}
+        <p className="mt-2 text-sm text-coffee-700">
+          “Opened” means the student is in the room but has not finished a step yet. A cell moves on when they read a
+          step to the end, tick it, finish the quiz, try the flag or solve a Linux mission. Work done before they
+          joined this class is not shown.
+        </p>
         <p className="mt-2 text-xs text-coffee-600">
           Flags and lab answers are checked by the site; one marked “not checked” is only what the student's
           browser reported. Steps and quiz scores are always self-reported. Use this board to help students
