@@ -37,7 +37,7 @@ describe('the home page Google indexes is the home page a visitor sees', () => {
     const live = container;
     const prerendered = textOf(renderToStaticMarkup(<HomePreview />));
 
-    const headings = (root) => [...root.querySelectorAll('h1, h2, dt')].map(h => h.textContent.trim());
+    const headings = (root) => [...root.querySelectorAll('h1, h2, summary')].map(h => h.textContent.trim());
     const links = (root) => [...root.querySelectorAll('a')].map(a => [a.textContent.trim(), a.getAttribute('href')]);
 
     expect(headings(prerendered)).toEqual(headings(live));

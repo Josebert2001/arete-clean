@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import CoursePreview from '../components/CoursePreview';
 import CourseIndexPreview from '../components/CourseIndexPreview';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../data/publicCatalogue';
 import { loadPublicNotes } from '../data/publicNotes';
 import { usePageMeta } from '../utils/usePageTitle';
+import { courseMatches } from '../utils/courseSearch';
 
 // What a signed-out visitor sees at /courses and /courses/:slug. The same two
 // components are rendered into static HTML at build time by
@@ -28,6 +29,10 @@ export default function CoursePublic() {
   const { slug } = useParams();
   const [entries, setEntries] = useState(null);
   const [failed, setFailed] = useState(false);
+  const { hash } = useLocation();
+  const [searchParams] = useSearchParams();
+  // ?q= is how the home page's search box arrives here.
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
 
   useEffect(() => {
     let active = true;
@@ -66,6 +71,13 @@ export default function CoursePublic() {
   }, [entry]);
   const notes = entry && noteState.slug === entry.course.slug ? noteState.notes : null;
 
+  // The home page's level links are fragments (/courses#level-200). The browser
+  // resolves one only on a full page load, and the list is not there yet then.
+  useEffect(() => {
+    if (slug || !entries || !/^#level-\d+$/.test(hash)) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [slug, entries, hash]);
+
   // Must match what scripts/prerender.mjs baked into this page's head, or the
   // crawl and the render pass disagree about the title. Both read the strings
   // from publicCatalogue.js for that reason.
@@ -103,7 +115,14 @@ export default function CoursePublic() {
     );
   }
 
-  return <CourseIndexPreview groups={groupByLevel(entries)} />;
+  return (
+    <CourseIndexPreview
+      groups={groupByLevel(entries.filter((e) => courseMatches(e.course, query)))}
+      total={entries.length}
+      query={query}
+      onQueryChange={setQuery}
+    />
+  );
 }
 
 function CourseNotFound() {

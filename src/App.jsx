@@ -7,7 +7,6 @@ import Footer from './components/Footer';
 import FloatingHelp from './components/FloatingHelp';
 import FeedbackPrompt from './components/FeedbackPrompt';
 import PWAUpdatePrompt from './components/PWAUpdatePrompt';
-import UpgradeToast from './components/UpgradeToast';
 import AccountOfflineNotice from './components/AccountOfflineNotice';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -56,7 +55,6 @@ const Admin = lazy(() => import('./pages/Admin'));
 const CourseRep = lazy(() => import('./pages/CourseRep'));
 const AcademicAide = lazy(() => import('./pages/AcademicAide'));
 const Invitations = lazy(() => import('./pages/Invitations'));
-const Premium = lazy(() => import('./pages/Premium'));
 const Classroom = lazy(() => import('./pages/Classroom'));
 const ClassroomTeach = lazy(() => import('./pages/ClassroomTeach'));
 const LinuxLab = lazy(() => import('./pages/LinuxLab'));
@@ -343,8 +341,8 @@ export default function App() {
             <Route path="/about" element={<About />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
-            {/* Public so a signed-out student can see the price; checkout itself needs sign-in. */}
-            <Route path="/premium" element={<Premium />} />
+            {/* Areté is free: old links to the pricing page go home. */}
+            <Route path="/premium" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
@@ -362,7 +360,6 @@ export default function App() {
       {/* Campus Places launcher (CampusMapFloatingButton) is paused until the
           places have real coordinates — re-add the import and this line then. */}
       <PWAUpdatePrompt />
-      <UpgradeToast />
     </div>
     </StudyDaysProvider>
     </PlanProvider>

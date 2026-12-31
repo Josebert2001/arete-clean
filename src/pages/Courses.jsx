@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Sparkles, BookOpen, Coffee, Code2, Terminal, GraduationCap, Shield, Search, X } from 'lucide-react';
 import { useCatalogue } from '../data/useCatalogue';
 import { YEAR_LEVELS } from '../data/departments';
@@ -12,6 +12,7 @@ import { useProgress } from '../components/useProgress';
 import { READING_STORAGE_KEY, readCountFor } from '../components/useReadingProgress';
 import CoursePicker from '../components/CoursePicker';
 import { usePageTitle } from '../utils/usePageTitle';
+import { courseMatches } from '../utils/courseSearch';
 
 const trackIcons = { java: Coffee, python: Code2, c: Terminal };
 
@@ -480,7 +481,9 @@ export default function Courses() {
   );
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState('');
+  const { hash } = useLocation();
+  // ?q= is how the home page's search box arrives here.
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [typeFilter, setTypeFilter] = useState('all');
   const [semesterFilter, setSemesterFilter] = useState(0);
   const [mineOnly, setMineOnly] = useState(false);
@@ -499,7 +502,9 @@ export default function Courses() {
   // profile default. null level = show the level picker; null semester (for
   // a returning level) = show the semester picker — but only once per level,
   // since it's remembered after that.
-  const paramLevel = parseLevel(searchParams.get('level'));
+  // Public links name a level as a fragment (/courses#level-200), which is an
+  // anchor on the signed-out list. The same link can open here, so read it too.
+  const paramLevel = parseLevel(searchParams.get('level') ?? hash.replace('#level-', ''));
   const activeLevel = paramLevel !== null ? paramLevel : (getStoredLevel() ?? profileLevel);
   const paramSemester = typeof activeLevel === 'number' ? parseSemester(searchParams.get('semester')) : null;
   const activeSemester = paramSemester !== null ? paramSemester : getStoredSemester(activeLevel);
@@ -590,11 +595,7 @@ export default function Courses() {
       if (typeFilter === 'interactive' && !c.hasInteractiveModules) return false;
       if (typeFilter === 'resources' && c.hasInteractiveModules) return false;
       if (selectedSet && !selectedSet.has(c.slug)) return false;
-      if (trimmedQuery) {
-        const haystack = [c.code, c.title, c.description, ...(c.topics || [])].join(' ').toLowerCase();
-        if (!haystack.includes(trimmedQuery)) return false;
-      }
-      return true;
+      return courseMatches(c, trimmedQuery);
     };
     const inLevel = courses.filter(c => matches(c, false));
     const anyLevel = typeof activeLevel === 'number' ? courses.filter(c => matches(c, true)) : inLevel;

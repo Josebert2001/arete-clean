@@ -63,7 +63,7 @@ The course hub covers the complete B.Sc. Cybersecurity programme: **57 courses**
 | C        | 12      | —             | Theory + code + playground + quiz + project |
 | Security | 18      | CYB           | Theory + quiz + **capture-the-flag challenge** |
 
-The **Security track** is 18 CTF-style rooms — CIA triad, encoding vs. encryption, classical/modern crypto, hashing, password cracking, networking, HTTP, SQL injection, the Linux CLI, digital forensics, phishing, firewalls, cross-site scripting, access control and IDOR, log analysis, password storage and salting, packet reading, and incident response. Each room ends in a flag, validated client-side (SHA-256, no backend) with escalating hints. Every challenge can be solved from the supplied browser evidence. The first four flag challenges are free; the remaining fourteen require Premium, while theory and practice content remain available under the existing free limits. The other three tracks add a runnable in-browser code playground (via JDoodle) that the Security track skips.
+The **Security track** is 18 CTF-style rooms — CIA triad, encoding vs. encryption, classical/modern crypto, hashing, password cracking, networking, HTTP, SQL injection, the Linux CLI, digital forensics, phishing, firewalls, cross-site scripting, access control and IDOR, log analysis, password storage and salting, packet reading, and incident response. Each room ends in a flag, validated client-side (SHA-256, no backend) with escalating hints. Every challenge can be solved from the supplied browser evidence. All of it is free. The other three tracks add a runnable in-browser code playground (via JDoodle) that the Security track skips.
 
 ### AI features
 
@@ -174,8 +174,6 @@ JDOODLE_CLIENT_SECRET=
 RUNNER_PROVIDER=jdoodle        # default; set judge0 for a self-hosted runner
 JUDGE0_URL=                   # base URL of self-hosted Judge0 when selected
 JUDGE0_AUTH_TOKEN=            # optional Judge0 X-Auth-Token
-PAYSTACK_SECRET_KEY=          # Premium payments; unset = billing off (no checkout, no free-tier caps)
-PAYSTACK_CALLBACK_URL=        # optional; defaults to https://www.aretecyb.tech/premium
 CRON_SECRET=                  # required by the 03:00 UTC material orphan sweep
 
 # --- Auth + database + storage ---

@@ -139,6 +139,12 @@ describe('Courses page — level resolution precedence', () => {
     );
   });
 
+  it('opens the level a public link names (/courses#level-200)', async () => {
+    localStorage.setItem(LEVEL_STORAGE_KEY, '300');
+    renderAt('/courses#level-200');
+    await waitFor(() => expect(localStorage.getItem(LEVEL_STORAGE_KEY)).toBe('200'), { timeout: 15000 });
+  });
+
   it('falls back to the level picker for a level the catalogue does not have', async () => {
     mockAuth.current = authFor({ level: '500L' });
     renderAt('/courses');

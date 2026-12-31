@@ -6,8 +6,7 @@ import { SCHEMA_MANIFEST, flattenChecks } from '../data/schemaManifest';
 
 const FLAT = flattenChecks();
 
-const mocks = vi.hoisted(() => ({ plan: {}, user: null, profile: null, aideScope: null, classTutor: false, queue: null, role: null, rpcCalls: [] }));
-vi.mock('../context/PlanContext', () => ({ usePlan: () => mocks.plan }));
+const mocks = vi.hoisted(() => ({ user: null, profile: null, aideScope: null, classTutor: false, queue: null, role: null, rpcCalls: [] }));
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, profile: mocks.profile, authEnabled: false }),
 }));
@@ -26,7 +25,6 @@ vi.mock('../lib/supabase', () => ({
 }));
 
 beforeEach(() => {
-  mocks.plan = { status: 'ready', enabled: true, isPremium: false };
   mocks.user = { id: 'student' };
   mocks.profile = null;
   mocks.aideScope = null;
@@ -36,7 +34,7 @@ beforeEach(() => {
   mocks.rpcCalls.length = 0;
 });
 
-describe('Navbar Premium link', () => {
+describe('Navbar links', () => {
   it.each(['/career', '/career-quiz', '/career/practice/blue'])(
     'keeps Careers (under More) active for %s while preserving existing navigation',
     (pathname) => {
@@ -57,34 +55,15 @@ describe('Navbar Premium link', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }));
       // The phone menu lists it in its More section.
       expect(screen.getAllByRole('link', { name: 'Careers' })).toHaveLength(1);
-      expect(screen.getAllByRole('link', { name: 'Premium' })).toHaveLength(2);
     },
   );
-  it.each([true, false])('offers Premium in both menus (signed in: %s)', (signedIn) => {
-    if (!signedIn) mocks.user = null;
-    render(
-      <MemoryRouter>
-        <Navbar />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole('link', { name: 'Premium' })).toHaveAttribute('href', '/premium');
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }));
-    expect(screen.getAllByRole('link', { name: 'Premium' })).toHaveLength(2);
-  });
 
-  it.each([{ enabled: false }, { isPremium: true }, { status: 'loading' }, { status: 'error' }])(
-    'hides the offer for %j',
-    (state) => {
-      Object.assign(mocks.plan, state);
-      render(
-        <MemoryRouter>
-          <Navbar />
-        </MemoryRouter>,
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }));
-      expect(screen.queryByRole('link', { name: 'Premium' })).not.toBeInTheDocument();
-    },
-  );
+  it.each([true, false])('sells nothing (signed in: %s)', (signedIn) => {
+    if (!signedIn) mocks.user = null;
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }));
+    expect(screen.queryByRole('link', { name: /Premium/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('Navbar academic aide count', () => {

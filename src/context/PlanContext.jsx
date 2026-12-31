@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { getBillingStatus } from '../utils/billingApi';
-import { PREMIUM_PASS } from '../data/plans';
+import { PAYMENTS_ENABLED, PREMIUM_PASS } from '../data/plans';
 
 // Who is Premium, and whether billing is switched on at all.
 //
@@ -33,11 +33,12 @@ const PlanContext = createContext({
 export function PlanProvider({ children }) {
   const { user, authLoading } = useAuth();
   const userId = user?.id ?? null;
-  const [state, setState] = useState(OFF);
+  // Areté is free, so there is no plan to ask the server about.
+  const [state, setState] = useState(PAYMENTS_ENABLED ? OFF : { ...OFF, status: 'ready' });
   const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
-    if (authLoading) return undefined;
+    if (!PAYMENTS_ENABLED || authLoading) return undefined;
     let cancelled = false;
     (async () => {
       let data;

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({ auth: {} }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => mocks.auth }));
@@ -10,53 +10,56 @@ vi.mock('../components/IndependentLearningHome', () => ({ default: () => <div>IN
 
 import Home from '../pages/Home';
 
-const renderHome = () => render(<MemoryRouter><Home /></MemoryRouter>);
+function At() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="at">{pathname}{search}</output>;
+}
+const renderHome = () => render(<MemoryRouter><Home /><At /></MemoryRouter>);
 
 describe('signed-out homepage', () => {
   beforeEach(() => {
     mocks.auth = { user: null, profile: null, authEnabled: true, authLoading: false };
   });
 
-  it('asks one question with a door for each audience', () => {
+  it('opens on finding a course: a labelled search and the four levels', () => {
     renderHome();
-    expect(screen.getByRole('heading', { name: /UniUyo student/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /learning cybersecurity or coding/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Find my courses/ })).toHaveAttribute('href', '/courses');
-    expect(screen.getByRole('link', { name: /Try a free exercise/ })).toHaveAttribute('href', '/cybersecurity');
+    const box = screen.getByRole('searchbox', { name: 'Course code or title' });
+    // A plain GET form, so it works before the JavaScript has loaded.
+    expect(box).toHaveAttribute('name', 'q');
+    expect(box.closest('form')).toHaveAttribute('action', '/courses');
+    const levels = within(screen.getByRole('navigation', { name: 'Courses by level' })).getAllByRole('link');
+    expect(levels.map(a => a.getAttribute('href'))).toEqual([100, 200, 300, 400].map(l => `/courses#level-${l}`));
+  });
+
+  it.each([['gst 121 & more', '/courses?q=gst%20121%20%26%20more'], ['  ', '/courses']])(
+    'takes a search for %j to %s inside the app',
+    (text, target) => {
+      renderHome();
+      const box = screen.getByRole('searchbox');
+      fireEvent.change(box, { target: { value: text } });
+      fireEvent.submit(box.closest('form'));
+      expect(screen.getByTestId('at')).toHaveTextContent(target);
+    },
+  );
+
+  it('gives a non-student their own panel, without levels or course codes', () => {
+    renderHome();
+    const panel = screen.getByRole('heading', { name: 'Not a UniUyo student?' }).closest('section');
+    expect(within(panel).getByRole('link', { name: /Try a security exercise/ })).toHaveAttribute('href', '/cybersecurity');
+    expect(panel.textContent).not.toMatch(/\b[1-4]00\s?L|SIWES|\b[A-Z]{3} \d{3}\b/);
   });
 
   it('signs a non-student up through the security entry, a student through the plain one', () => {
     renderHome();
-    const signUps = screen.getAllByRole('link', { name: /Create a free account/ }).map(a => a.getAttribute('href'));
-    // The first, above the doors, leads down to them rather than signing up
-    // as a student, so a non-student who taps it still reaches their own door.
-    expect(signUps).toEqual(['#home-doors', '/signin', '/signin?learn=cybersecurity']);
-    expect(document.getElementById('home-doors')).toBeInTheDocument();
-  });
-
-  it('offers sign-up and sign-in before the doors, where a phone shows them on the first screen', () => {
-    renderHome();
-    const firstSignUp = screen.getAllByRole('link', { name: /Create a free account/ })[0];
-    const signIn = screen.getByRole('link', { name: 'Sign in' });
-    const firstDoor = screen.getByRole('heading', { name: /UniUyo student/ });
-    const before = Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(firstSignUp.compareDocumentPosition(firstDoor) & before).toBeTruthy();
-    expect(signIn.compareDocumentPosition(firstDoor) & before).toBeTruthy();
-    expect(signIn).toHaveAttribute('href', '/signin');
-  });
-
-  it('no longer shows a level grid to someone who is not a student', () => {
-    renderHome();
-    expect(screen.queryByText(/Pick your level/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/SIWES/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create a free account' })).toHaveAttribute('href', '/signin');
+    expect(screen.getByRole('link', { name: 'Create a free learner account' })).toHaveAttribute('href', '/signin?learn=cybersecurity');
   });
 
   it('hides the account links when sign-in is not configured', () => {
     mocks.auth = { user: null, profile: null, authEnabled: false, authLoading: false };
     renderHome();
-    expect(screen.queryByRole('link', { name: /Create a free account/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Find my courses/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Create a free/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
   it.each([

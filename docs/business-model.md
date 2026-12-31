@@ -4,6 +4,11 @@ _Last updated: 2026-07-18. This is a living document — every `[VALIDATE]` mark
 is a number or claim that must be confirmed with real students/staff before it
 goes into any pitch, grant application, or pricing page._
 
+> **Decision, 30 Dec 2026 — Areté stays totally free.** There is no paid plan.
+> `PAYMENTS_ENABLED` in `src/data/plans.js` is `false`, which keeps checkout and
+> the free-tier caps off whatever keys are set. Everything below about Premium is
+> kept as history, not as the plan.
+
 > **Status, 8 Nov 2026 — Premium is built, switched off.** Decided: ₦2,500
 > one-time **Semester Pass** (180 days, no auto-renew), paid through Paystack
 > (card / transfer / USSD). Free-tier daily limits and the exact gating live in
